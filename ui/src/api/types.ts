@@ -390,7 +390,7 @@ export interface NeutrinoImportInfo {
 }
 
 /** the parts of an import from neutrino, each from its module */
-export type NeutrinoImportPart = 'channels' | 'tuners' | 'weather' | 'meta' | 'recordings';
+export type NeutrinoImportPart = 'channels' | 'tuners' | 'weather' | 'meta' | 'recordings' | 'logos';
 
 export type PipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type PipSize = 'small' | 'medium' | 'large';

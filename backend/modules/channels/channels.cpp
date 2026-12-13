@@ -15,9 +15,11 @@
 // module's playlists); they follow the DVB ones in "all", and the lists
 // "src-sat", "src-cable", "src-terrestrial", "src-iptv" hold each source's
 // TV channels. GET /channels/{id}/logo sends a channel's logo file (IPTV:
-// cached by the iptv module).
+// cached by the iptv module; the others, and IPTV channels without one,
+// from the logos module when it runs).
 #include "module.h"
 #include "evo/services/channels.h"
+#include "evo/services/logos.h"
 
 #include <pugixml.hpp>
 
@@ -167,12 +169,14 @@ public:
 		i.title = "Senderlisten";
 		i.version = "0.1";
 		i.features = {"channel-lists", "favorites"};
+		i.uses = {"logos"};
 		return i;
 	}
 
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
+		logos_ = ctx.services().get<evo::services::Logos>("logos");
 		Json::Value s = ctx.settings().load();
 		dir_ = ctx.dataDir();
 		// where the lists come from (zapitDir: the name of the setting when
@@ -215,6 +219,7 @@ public:
 		if (it == channels_.end())
 			return false;
 		out = it->second;
+		out.logo = logoOf(it->second);
 		return true;
 	}
 
@@ -751,7 +756,8 @@ private:
 		if (c.encrypted) j["encrypted"] = true;
 		if (c.source == "sat")
 			j["position"] = positionText(c.tp.orbitalPosition);
-		if (!c.logo.empty()) j["logo"] = c.logo;
+		std::string logo = logoOf(c);
+		if (!logo.empty()) j["logo"] = logo;
 		if (c.source == "iptv") {
 			j["url"] = c.url;
 			if (!c.playlistId.empty()) j["playlistId"] = c.playlistId;
@@ -832,13 +838,14 @@ private:
 		ctx.http().add("GET", "/channels/{id}/logo", [this](const Request &r) {
 			std::lock_guard<std::mutex> l(m_);
 			auto it = channels_.find(r.params.at("id"));
-			if (it == channels_.end() || it->second.logo.empty() || access(it->second.logo.c_str(), R_OK) != 0)
+			std::string f = it == channels_.end() ? "" : logoOf(it->second);
+			if (f.empty() || access(f.c_str(), R_OK) != 0)
 				return Response::error(404, "no-logo", "Kein Logo");
 			Response res;
-			res.file = it->second.logo;
-			const std::string &f = it->second.logo;
+			res.file = f;
 			std::string ext = f.substr(f.rfind('.') + 1);
-			res.contentType = ext == "svg" ? "image/svg+xml" : ext == "jpg" || ext == "jpeg" ? "image/jpeg" : ext == "webp" ? "image/webp" : "image/png";
+			res.contentType = ext == "svg" ? "image/svg+xml" : ext == "jpg" || ext == "jpeg" ? "image/jpeg"
+					: ext == "webp" ? "image/webp" : ext == "gif" ? "image/gif" : "image/png";
 			return res;
 		});
 		ctx.http().add("GET", "/channels/{id}", [this](const Request &r) {
@@ -901,6 +908,15 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
+	evo::services::Logos *logos_ = nullptr; // optional
+
+	/** the channel's own logo (IPTV), else what the logos module finds */
+	std::string logoOf(const Channel &c) const
+	{
+		if (!c.logo.empty())
+			return c.logo;
+		return logos_ ? logos_->find(c) : std::string();
+	}
 	std::string dir_, importDir_;
 	mutable std::mutex m_;
 	// what the lists show: the DVB ones (from the files) and external_

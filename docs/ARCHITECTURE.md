@@ -376,11 +376,13 @@ stay as far as their channels are left).
 | recordings | `network_nfs_recordingdir` | `recordings.json` `dir` |
 | weather | `weather_location`, `weather_city`, `weather_api_key`, `weather_api_version` (when `weather_enabled`) | `weather.json`, `weather.secret.json` |
 | metadata | `tmdb_api_key` (when `tmdb_enabled`) | `metadata.secret.json` |
+| logos | `logo_hdd_dir` | `logos.json` `dirs` |
 
 After that evo neither reads nor writes neutrino's files at run time — with
-one exception: the satellite names come from neutrino's
+two exceptions: the satellite names come from neutrino's
 `/var/tuxbox/config/satellites.xml` as it is (read only, setting
-`satellitesXml`). `GET /api/channels/import` tells when evo last took the
+`satellitesXml`), and the channel logos from neutrino's logo directories
+(see "Channel logos"). `GET /api/channels/import` tells when evo last took the
 lists and whether neutrino's are newer.
 
 The interface shows the lists in two groups, as neutrino keeps them
@@ -689,6 +691,34 @@ restarts the interface in the background (`ifdown; ifup` a second after
 the answer). Checked on the hd51: reading, refusing a bad address, saving
 unchanged settings (no restart); a real change was not tried on the test
 box (it would take it off the network).
+
+### Channel logos: the logos module
+modules/logos finds a channel's logo as neutrino does
+(`CPictureViewer::GetLogoName`, the rules in `modules/logos/names.cpp`):
+the file names, in this order, are the channel's name, its "special" form
+(lower case, umlauts spelled out, separators as `-`), the channel id as
+neutrino writes it (`%llx` of tsid, onid, sid — ZDF HD `3f300012b66`) and
+enigma2's picon names (`1_0_<type>_<sid>_<tsid>_<onid>_<namespace>_0_0_0`,
+satellite channels only); the extensions `.svg .png .jpg .gif .webp` come
+first, a `.svg` under any name wins. The directories, in this order:
+evo's own `/var/tuxbox/evo/logos/` (logos put there win), `logos.json`
+`dirs` (neutrino's `logo_hdd_dir`, see "Taken from neutrino") and
+neutrino's `/var/tuxbox/icons/logo` and
+`/usr/share/tuxbox/neutrino/icons/logo`, read where they are. Event logos
+(neutrino's `events/`) are not used.
+
+The directories are listed once into memory (no file access per channel;
+results cached per channel) and listed again when one's time changes
+(checked at most every 10 s) or on `POST /api/logos/rescan`;
+`GET /api/logos` {dirs: [{path, kind own|user|neutrino, files}], logos},
+event `logos` after a rescan or an import. The module offers service
+`logos` (`include/evo/services/logos.h`); the channels module (`uses`)
+asks it for every channel without a logo of its own (IPTV brings its
+cached tvg-logo), so the lists carry `logo` and
+`GET /api/channels/{id}/logo` sends the file. Without the module the
+interface shows its monograms, as before. Checked on the hd51: neutrino's
+3356 logos, 640 of the 2896 TV channels have one; the whole TV list in
+0.26 s (0.13 s cached).
 
 ### Weather: the weather module
 The current weather for the home screen (`GET /api/weather`: `{location,

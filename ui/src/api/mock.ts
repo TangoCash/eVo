@@ -376,7 +376,8 @@ let metaSettings: MetaSettings = {
 const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	// name, title, depends, uses, features
 	['player', 'Wiedergabe (libstb-hal)', [], [], ['player']],
-	['channels', 'Senderlisten', [], [], ['channel-lists', 'favorites']],
+	['logos', 'Senderlogos', [], [], ['channel-logos']],
+	['channels', 'Senderlisten', [], ['logos'], ['channel-lists', 'favorites']],
 	['dvb', 'Live-TV (DVB-S/S2, DVB-C, DVB-T/T2)', ['player', 'channels'], ['epg'], ['live-tv', 'tuners', 'scan', 'sat', 'cable', 'terrestrial', 'unicable', 'positioner', 'fbc']],
 	['iptv', 'IPTV (M3U, XMLTV)', ['player', 'channels'], ['epg'], ['iptv']],
 	['epg', 'TV-Programm (EIT, XMLTV)', ['channels'], ['dvb', 'iptv'], ['epg', 'xmltv']],

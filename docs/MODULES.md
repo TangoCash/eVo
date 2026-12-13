@@ -70,7 +70,8 @@ Rules:
 | Module | depends | uses | Features | Libraries |
 |---|---|---|---|---|
 | `player` | – | – | `player`, `playback` | libeplayer3 (from libstb-hal's tree; FFmpeg, libcurl, OpenSSL) |
-| `channels` | – | – | `channel-lists`, `favorites` | pugixml (reads neutrino's zapit XML; evo's lists are JSON — never sqlite) |
+| `logos` | – | – | `channel-logos` | – (neutrino's logo directories, read where they are) |
+| `channels` | – | logos | `channel-lists`, `favorites` | pugixml (reads neutrino's zapit XML; evo's lists are JSON — never sqlite) |
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `cable`, `terrestrial`, `unicable`, `positioner`, `fbc` | libdvbsi++ |
 | `iptv` | player, channels | dvb | `iptv` | libcurl |
 | `epg` | – | channels (dvb: tuners) | `epg`, `xmltv` | own cache file; XMLTV later: libcurl, zlib |

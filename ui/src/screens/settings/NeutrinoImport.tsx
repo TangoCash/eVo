@@ -1,6 +1,6 @@
 /* Empfang → "Von Neutrino übernehmen": neutrino's channel lists, favourites,
  * tuner settings and what evo took from neutrino.conf (weather place and
- * key, TMDB key, recording directory) into evo's own files again. Each part
+ * key, TMDB key, recording directory, logo directory) into evo's own files again. Each part
  * is its module's POST /<part>/import {mode}:
  *   merge      neutrino's channels and lists added to evo's, what evo lacks filled in
  *   overwrite  neutrino's replace evo's (evo's favourites stay where their channels are left)
@@ -21,6 +21,7 @@ const PARTS: { part: NeutrinoImportPart; feature: string; label: string }[] = [
 	{ part: 'recordings', feature: 'recordings', label: 'Aufnahmeverzeichnis' },
 	{ part: 'weather', feature: 'weather', label: 'Wetter: Ort und API-Schlüssel' },
 	{ part: 'meta', feature: 'tmdb', label: 'TMDB-Schlüssel' },
+	{ part: 'logos', feature: 'channel-logos', label: 'Logo-Verzeichnis' },
 ];
 
 const n = (v: unknown) => (typeof v === 'number' ? v : 0);
@@ -40,6 +41,8 @@ function summary(part: NeutrinoImportPart, mode: Mode, r: Record<string, unknown
 			return [r.place ? 'Ort übernommen' : '', r.key ? 'Schlüssel übernommen' : ''].filter(Boolean).join(' · ') || 'unverändert';
 		case 'meta':
 			return r.key ? 'Schlüssel übernommen' : 'unverändert';
+		case 'logos':
+			return r.added && typeof r.dir === 'string' ? r.dir : 'unverändert';
 	}
 }
 
