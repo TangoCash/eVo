@@ -18,7 +18,11 @@
 // chromium's discard-framebuffer workaround for the Broadcom driver. At
 // 1920x1080 the driver's graphics memory runs out (GL_OUT_OF_MEMORY, the
 // compositor stops: black screen, seen on the hd51 opening Home): chromium
-// gets a 64 MB budget for tiles and textures then.
+// gets a 64 MB budget for tiles and textures then, and rasterises on the
+// CPU (GLES only composites): with GPU rasterisation one more compositing
+// layer (a will-change) ran out of memory again, and gradient text
+// (background-clip: text, Home's logo) was not drawn at all. Measured on the
+// hd51 at 1080p: no OOM with eight extra layers, key latency 3-32 ms.
 //
 // "screenshot" on the FIFO /tmp/evo-browser.cmd writes the page to
 // /tmp/evo-browser.screen (screen.h), for evo-grab.
@@ -112,9 +116,13 @@ int main(int argc, char **argv)
 		// 20250217 driver): chromium's workaround disable_discard_framebuffer
 		// leaves the call out
 	{
-		flags += " --ignore-gpu-blocklist --enable-gpu-rasterization --disable_discard_framebuffer";
-		if (wh.size() == 2 && wh[1].toInt() > 720 && !flags.contains("--force-gpu-mem-available-mb"))
-			flags += " --force-gpu-mem-available-mb=64";
+		flags += " --ignore-gpu-blocklist --disable_discard_framebuffer";
+		if (wh.size() == 2 && wh[1].toInt() > 720) {
+			flags += " --disable-gpu-rasterization";
+			if (!flags.contains("--force-gpu-mem-available-mb"))
+				flags += " --force-gpu-mem-available-mb=64";
+		} else
+			flags += " --enable-gpu-rasterization";
 	} else if (!flags.split(' ').contains("--disable-gpu"))
 		flags += " --disable-gpu";
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags.trimmed());

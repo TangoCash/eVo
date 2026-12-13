@@ -200,10 +200,20 @@ At 1920x1080 with `--gpu` the Broadcom driver's graphics memory runs out:
 chromium logs `GL_OUT_OF_MEMORY` (glTexImage2D), `MakeCurrent failed`, and
 the compositor stops — a black screen, on the hd51 when Home opens.
 evo-browser then passes `--force-gpu-mem-available-mb=64`, chromium's
-budget for tiles and textures: no OOM, Home, the guide and the channel list
-draw, a move in the list takes 6–26 ms as at 720p (`?keylog`, hd51,
-December 2026). Software rendering at 1080p works as well (5–22 ms, some
-~95 ms).
+budget for tiles and textures, and `--disable-gpu-rasterization`: chromium
+rasterises on the CPU and GLES only composites. GPU rasterisation within
+the budget was on the edge: one more compositing layer (a `will-change`)
+ran out of memory again, and gradient text (`background-clip: text`, Home's
+logo) was not drawn at all, while 720p draws it. With CPU rasterisation:
+no OOM even with eight extra layers, Home, the guide and the channel list
+draw complete, a move in the list takes 3–32 ms (one 190 ms; `?keylog`,
+hd51, December 2026). Full software rendering at 1080p works as well (5–22
+ms, some ~95 ms).
+
+The video planes need no change per mode: their window is set in the
+decoder's 720x576 units, and the HDMI grabber shows the same position at
+720p and 1080p (Home's preview exact in its frame; the PIP at x 1183–1820,
+y 60–420 of 1920x1080 at both, ±3 px).
 
 A changed mode waits 30 s for a yes (`POST
 /api/settings/system/resolution/confirm`, `.../revert`; settings carry
