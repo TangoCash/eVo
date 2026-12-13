@@ -2,6 +2,7 @@
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
 import type {
 	CaInfo,
+	PlaybackInfo,
 	Bouquet,
 	CiSlot,
 	MediaEntry,
@@ -55,6 +56,12 @@ export interface Backend {
 	zapRelative(step: number): Promise<Current>;
 	playRecording(id: string): Promise<void>;
 	stopPlayback(): Promise<void>;
+	/** any file or address */
+	playUrl(url: string, title?: string, kind?: 'media' | 'iptv' | 'recording', start?: number): Promise<Current>;
+	playback(): Promise<PlaybackInfo>;
+	playbackControl(action: 'pause' | 'resume' | 'toggle'): Promise<PlaybackInfo>;
+	/** seconds, relative to the position unless absolute */
+	seek(seconds: number, absolute?: boolean): Promise<PlaybackInfo>;
 	/** null: full screen */
 	videoWindow(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
 	volume(): Promise<{ volume: number; muted: boolean }>;

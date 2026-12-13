@@ -202,21 +202,28 @@ void AudioDecoder::setVolume(int v)
 {
 	if (v < 0) v = 0;
 	if (v > 100) v = 100;
+	volume_ = v;
 	int att = 63 - v * 63 / 100; // -1 dB steps, 0 = loudest
+	if (!device_ && muted_)
+		att = 63;
 	struct {
 		unsigned int left, right;
 	} mixer = {(unsigned)att, (unsigned)att};
 	std::string err;
-	if (open(err))
+	if (device_ && open(err))
 		::ioctl(fd_, _IOW('o', 14, decltype(mixer)), &mixer); // AUDIO_SET_MIXER
 	procWrite("/proc/stb/avs/0/volume", std::to_string(att));
 }
 
 void AudioDecoder::setMute(bool m)
 {
+	muted_ = m;
 	std::string err;
-	if (open(err))
-		::ioctl(fd_, k_AUDIO_SET_MUTE, m ? 1 : 0);
+	if (device_) {
+		if (open(err))
+			::ioctl(fd_, k_AUDIO_SET_MUTE, m ? 1 : 0);
+	} else
+		setVolume(volume_); // the attenuation carries the mute
 }
 
 } // namespace player

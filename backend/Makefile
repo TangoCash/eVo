@@ -15,6 +15,11 @@
 # pkg-config of its staging tree and MODULES from the menuconfig options.
 
 CXX        ?= g++
+# C sources from outside (libeplayer3 in the player module)
+ifeq ($(origin CC),default)
+CC         := gcc
+endif
+CFLAGS     ?= -O2 -g
 PKG_CONFIG ?= pkg-config
 CXXFLAGS   ?= -O2 -g
 override CXXFLAGS += -std=c++17 -Wall -Wextra -fPIC -fvisibility=hidden -Icore -Iinclude -Ilib

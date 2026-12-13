@@ -28,6 +28,8 @@ export type Action =
 	| 'fav'
 	| 'playPause'
 	| 'stop'
+	| 'rewind'
+	| 'forward'
 	| 'record'
 	| 'power'
 	| 'digit';
@@ -85,6 +87,8 @@ const byKey: Record<string, Action> = {
 	MediaPause: 'playPause',
 	' ': 'playPause',
 	MediaStop: 'stop',
+	MediaRewind: 'rewind',
+	MediaFastForward: 'forward',
 	MediaRecord: 'record',
 	Power: 'power',
 	Standby: 'power',
@@ -118,6 +122,8 @@ const byCode: Record<number, Action> = {
 	415: 'playPause',
 	19: 'playPause',
 	413: 'stop',
+	412: 'rewind',
+	417: 'forward',
 	416: 'record',
 };
 

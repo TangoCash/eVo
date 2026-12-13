@@ -66,6 +66,10 @@ export function createClient(base = ''): Backend {
 		zapRelative: (step) => post<Current>(b('/api/zap'), { step }),
 		playRecording: (id) => post(b(`/api/recordings/${id}/play`)),
 		stopPlayback: () => post(b('/api/playback/stop')),
+		playUrl: (url, title, kind = 'media', start) => post(b('/api/playback/play'), { url, title, kind, start }),
+		playback: () => get(b('/api/playback')),
+		playbackControl: (action) => post(b(`/api/playback/${action}`)),
+		seek: (seconds, absolute) => post(b('/api/playback/seek'), { seconds, relative: !absolute }),
 		// page pixels; evod maps them onto the video plane
 		videoWindow: (r) => post(b('/api/video/window'), r ? { ...r, page_width: innerWidth, page_height: innerHeight } : { full: true }),
 		volume: () => get(b('/api/volume')),
@@ -130,7 +134,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'modules'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'modules', 'playback'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

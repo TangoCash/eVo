@@ -1,27 +1,47 @@
 // The player module: owns the video and audio decoders (decoder.cpp) and
 // offers them as service "av" to the dvb module; volume, the video window
-// and stopping playback for the UI. File and stream playback (libeplayer3)
-// follows here.
+// and stopping playback for the UI.
+//
+// Files and streams (service "playback", for recordings, media, iptv) play
+// with libeplayer3 (eplayer.cpp): the module closes its decoders, hands the
+// devices to libeplayer3 and opens them again when the playback ends — at
+// the end of the file, POST /playback/stop, another playback, or live TV
+// (playLive / stopAv: reason "dvb"). Event "playback" {active, kind,
+// title, ref, reason} on start and end; the dvb module plays its channel
+// again after an end it did not cause itself. On start event "zap" carries
+// currentJson(), so the interface shows the playback like a channel.
+//
+// API: GET /playback, POST /playback/play {url, title, kind, start},
+// POST /playback/{pause,resume,toggle,stop},
+// POST /playback/seek {seconds, relative}, PUT /playback/audio {track}.
 #include "module.h"
 #include "decoder.h"
+#include "eplayer.h"
 #include "evo/services/av.h"
+#include "evo/services/playback.h"
 
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
+#include <thread>
 
 namespace {
 
 using evo::Request;
 using evo::Response;
+using evo::services::PlaybackStatus;
+using evo::services::PlayRequest;
 
-class PlayerModule : public evo::Module, public evo::services::AvOutput {
+class PlayerModule : public evo::Module, public evo::services::AvOutput, public evo::services::Playback {
 public:
 	evo::ModuleInfo info() const override
 	{
 		evo::ModuleInfo i;
 		i.name = "player";
 		i.title = "Wiedergabe (Bild und Ton)";
-		i.version = "0.1";
-		i.features = {"player"};
+		i.version = "0.2";
+		i.features = {"player", "playback"};
 		return i;
 	}
 
@@ -33,6 +53,7 @@ public:
 			ctx.log().warn("Kein Decoder: " + err);
 			return false;
 		}
+		evo::player::EPlayer::setLog([this](const std::string &l) { ctx_->log().info("eplayer3: " + l); });
 		Json::Value s = ctx.settings().load();
 		volume_ = s.get("volume", 50).asInt();
 		muted_ = s.get("muted", false).asBool();
@@ -41,58 +62,36 @@ public:
 		video_.fullscreen();
 
 		ctx.services().provide<evo::services::AvOutput>("av", this);
-
-		ctx.http().add("GET", "/volume", [this](const Request &) { return Response::json(volumeJson()); });
-		ctx.http().add("PUT", "/volume", [this](const Request &r) {
-			{
-				std::lock_guard<std::mutex> l(m_);
-				if (r.body.isMember("volume"))
-					volume_ = std::max(0, std::min(100, r.body["volume"].asInt()));
-				if (r.body.isMember("muted"))
-					muted_ = r.body["muted"].asBool();
-				audio_.setVolume(volume_);
-				audio_.setMute(muted_);
-				Json::Value s = ctx_->settings().load();
-				s["volume"] = volume_;
-				s["muted"] = muted_;
-				ctx_->settings().save(s);
-			}
-			Json::Value v = volumeJson();
-			ctx_->events().publish("volume", v);
-			return Response::json(v);
-		});
-		ctx.http().add("POST", "/video/window", [this](const Request &r) {
-			std::lock_guard<std::mutex> l(m_);
-			const Json::Value &b = r.body;
-			if (b.get("full", false).asBool() || !b.isMember("width")) {
-				video_.fullscreen();
-				return Response::noContent();
-			}
-			double pw = b.get("page_width", 1280).asDouble(), ph = b.get("page_height", 720).asDouble();
-			if (pw <= 0 || ph <= 0)
-				return Response::error(400, "bad-window", "page_width/page_height fehlen");
-			auto sx = [&](double v) { return (int)(v * 720.0 / pw + 0.5); };
-			auto sy = [&](double v) { return (int)(v * 576.0 / ph + 0.5); };
-			video_.window(sx(b["x"].asDouble()), sy(b["y"].asDouble()), sx(b["width"].asDouble()), sy(b["height"].asDouble()));
-			return Response::noContent();
-		});
-		ctx.http().add("POST", "/playback/stop", [this](const Request &) {
-			stop();
-			return Response::noContent();
-		});
+		ctx.services().provide<evo::services::Playback>("playback", this);
+		routes(ctx.http());
+		if (!evo::player::EPlayer::available())
+			ctx.log().info("ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe");
+		running_ = true;
+		watcher_ = std::thread([this] { watch(); });
 		return true;
 	}
 
 	void stop() override
 	{
+		{
+			std::lock_guard<std::mutex> l(wm_);
+			running_ = false;
+		}
+		wcv_.notify_all();
+		if (watcher_.joinable())
+			watcher_.join();
+		endPlayback("stopped");
 		std::lock_guard<std::mutex> l(m_);
 		video_.stop();
 		audio_.stop();
+		evo::player::EPlayer::setLog(nullptr);
 	}
 
-	/* AvOutput */
+	/* ------------------------------------------------------------ AvOutput */
+
 	bool playLive(const evo::services::LiveStream &s, std::string &error) override
 	{
+		endPlayback("dvb"); // live TV takes the decoders back
 		std::lock_guard<std::mutex> l(m_);
 		video_.stop(false);
 		audio_.stop();
@@ -118,6 +117,8 @@ public:
 	bool switchAudio(uint16_t pid, int type) override
 	{
 		std::lock_guard<std::mutex> l(m_);
+		if (playing_)
+			return false;
 		std::string err;
 		audio_.stop();
 		bool ok = audio_.start(lastDemux_, pid, type, err);
@@ -125,9 +126,227 @@ public:
 		return ok;
 	}
 
+	void stopAv() override
+	{
+		endPlayback("dvb");
+		std::lock_guard<std::mutex> l(m_);
+		video_.stop();
+		audio_.stop();
+		pcr_.close();
+	}
+
 	void videoInfo(int &w, int &h, int &fps) override { video_.info(w, h, fps); }
 
+	/* ------------------------------------------------------------ Playback */
+
+	bool play(const PlayRequest &r, std::string &error) override
+	{
+		if (!evo::player::EPlayer::available()) {
+			error = "Ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe";
+			return false;
+		}
+		endPlayback("stopped");
+		bool ok;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			// the devices to libeplayer3, as cPlayback does with cVideo/cAudio
+			pcr_.close();
+			video_.stop();
+			audio_.stop();
+			video_.close();
+			audio_.close();
+			audio_.setDeviceAccess(false);
+			ok = ep_.start(r.url, r.headers, error);
+			if (ok) {
+				playing_ = true;
+				req_ = r;
+				pendingSeek_ = std::max<int64_t>(0, r.startSeconds);
+				startedAt_ = std::chrono::steady_clock::now();
+				audio_.setVolume(volume_);
+				audio_.setMute(muted_);
+			} else
+				reopenLocked();
+		}
+		if (!ok) {
+			ctx_->log().warn("Wiedergabe " + r.url + ": " + error);
+			return false;
+		}
+		ctx_->log().info("Wiedergabe: " + (r.title.empty() ? r.url : r.title));
+		ctx_->events().publish("playback", eventJson(r, true, ""));
+		Json::Value z;
+		z["current"] = currentJson();
+		ctx_->events().publish("zap", z);
+		return true;
+	}
+
+	void stopPlayback() override { endPlayback("stopped"); }
+
+	PlaybackStatus status() override
+	{
+		std::lock_guard<std::mutex> l(m_);
+		return statusLocked();
+	}
+
+	Json::Value currentJson() override
+	{
+		std::lock_guard<std::mutex> l(m_);
+		Json::Value j;
+		if (!playing_) {
+			j["state"] = "none";
+			j["channel"] = Json::nullValue;
+			return j;
+		}
+		PlaybackStatus s = statusLocked();
+		j["state"] = s.kind == "iptv" || s.kind == "recording" ? s.kind : "media";
+		j["channel"] = s.channel.isObject() ? s.channel : Json::Value(Json::nullValue);
+		int cur = 0;
+		auto tracks = ep_.audioTracks(cur);
+		if (!tracks.empty()) {
+			Json::Value a(Json::arrayValue);
+			int sel = 0;
+			for (size_t i = 0; i < tracks.size(); i++) {
+				Json::Value t;
+				t["id"] = (int)i;
+				t["language"] = tracks[i].language.empty() ? "und" : tracks[i].language;
+				t["codec"] = tracks[i].codec;
+				a.append(t);
+				if (tracks[i].id == cur)
+					sel = (int)i;
+			}
+			j["audio"]["tracks"] = a;
+			j["audio"]["selected"] = sel;
+		}
+		int w = 0, h = 0, fps = 0;
+		video_.info(w, h, fps);
+		if (w > 0) {
+			j["video"]["width"] = w;
+			j["video"]["height"] = h;
+			if (fps > 0)
+				j["video"]["fps"] = fps;
+		}
+		j["playback"] = playbackJson(s);
+		return j;
+	}
+
+	bool selectAudio(int track) override
+	{
+		std::lock_guard<std::mutex> l(m_);
+		if (!playing_)
+			return false;
+		int cur = 0;
+		auto tracks = ep_.audioTracks(cur);
+		if (track < 0 || track >= (int)tracks.size())
+			return false;
+		return ep_.selectAudio(tracks[track].id);
+	}
+
 private:
+	// m_ held
+	PlaybackStatus statusLocked()
+	{
+		PlaybackStatus s;
+		if (!playing_)
+			return s;
+		s.active = true;
+		s.paused = ep_.paused();
+		s.kind = req_.kind;
+		s.title = req_.title;
+		s.ref = req_.ref;
+		s.url = req_.url;
+		s.channel = req_.channel;
+		ep_.position(s.positionMs, s.durationMs);
+		return s;
+	}
+
+	static Json::Value playbackJson(const PlaybackStatus &s)
+	{
+		Json::Value j;
+		j["active"] = s.active;
+		if (!s.active)
+			return j;
+		j["kind"] = s.kind;
+		j["title"] = s.title;
+		j["ref"] = s.ref;
+		j["paused"] = s.paused;
+		j["position"] = (Json::Int64)(s.positionMs / 1000);
+		j["duration"] = (Json::Int64)(s.durationMs / 1000);
+		return j;
+	}
+
+	static Json::Value eventJson(const PlayRequest &r, bool active, const std::string &reason)
+	{
+		Json::Value e;
+		e["active"] = active;
+		e["kind"] = r.kind;
+		e["title"] = r.title;
+		e["ref"] = r.ref;
+		if (!reason.empty())
+			e["reason"] = reason;
+		return e;
+	}
+
+	// m_ held: the devices back to the module's decoders
+	void reopenLocked()
+	{
+		std::string err;
+		audio_.setDeviceAccess(true);
+		if (!video_.open(err) || !audio_.open(err))
+			ctx_->log().warn("Decoder nach der Wiedergabe: " + err);
+		video_.fullscreen();
+		audio_.setVolume(volume_);
+		audio_.setMute(muted_);
+	}
+
+	/** ends a running playback; event "playback" (outside m_) */
+	void endPlayback(const std::string &reason)
+	{
+		PlayRequest r;
+		int64_t posMs = 0, durMs = 0;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (!playing_)
+				return;
+			r = req_;
+			ep_.position(posMs, durMs);
+			ep_.stop();
+			playing_ = false;
+			reopenLocked();
+		}
+		ctx_->log().info("Wiedergabe beendet (" + reason + ")");
+		Json::Value e = eventJson(r, false, reason);
+		// where it stopped (the recordings module keeps it for resume)
+		e["position"] = (Json::Int64)(posMs / 1000);
+		e["duration"] = (Json::Int64)(durMs / 1000);
+		ctx_->events().publish("playback", e);
+	}
+
+	/** end of the file; the resume position once it plays */
+	void watch()
+	{
+		std::unique_lock<std::mutex> wl(wm_);
+		while (running_) {
+			wcv_.wait_for(wl, std::chrono::milliseconds(300));
+			if (!running_)
+				break;
+			wl.unlock();
+			bool ended = false;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (playing_) {
+					// libeplayer3 takes a seek only once it plays (cPlayback's init_jump)
+					if (pendingSeek_ > 0 && std::chrono::steady_clock::now() - startedAt_ > std::chrono::milliseconds(1000)) {
+						ep_.seek(pendingSeek_, true);
+						pendingSeek_ = 0;
+					}
+					ended = ep_.ended();
+				}
+			}
+			if (ended)
+				endPlayback("ended");
+			wl.lock();
+		}
+	}
+
 	Json::Value volumeJson()
 	{
 		Json::Value v;
@@ -136,14 +355,129 @@ private:
 		return v;
 	}
 
+	void routes(evo::Router &h)
+	{
+		h.add("GET", "/volume", [this](const Request &) { return Response::json(volumeJson()); });
+		h.add("PUT", "/volume", [this](const Request &r) {
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (r.body.isMember("volume"))
+					volume_ = std::max(0, std::min(100, r.body["volume"].asInt()));
+				if (r.body.isMember("muted"))
+					muted_ = r.body["muted"].asBool();
+				audio_.setVolume(volume_);
+				audio_.setMute(muted_);
+				Json::Value s = ctx_->settings().load();
+				s["volume"] = volume_;
+				s["muted"] = muted_;
+				ctx_->settings().save(s);
+			}
+			Json::Value v = volumeJson();
+			ctx_->events().publish("volume", v);
+			return Response::json(v);
+		});
+		h.add("POST", "/video/window", [this](const Request &r) {
+			std::lock_guard<std::mutex> l(m_);
+			const Json::Value &b = r.body;
+			if (b.get("full", false).asBool() || !b.isMember("width")) {
+				video_.fullscreen();
+				return Response::noContent();
+			}
+			double pw = b.get("page_width", 1280).asDouble(), ph = b.get("page_height", 720).asDouble();
+			if (pw <= 0 || ph <= 0)
+				return Response::error(400, "bad-window", "page_width/page_height fehlen");
+			auto sx = [&](double v) { return (int)(v * 720.0 / pw + 0.5); };
+			auto sy = [&](double v) { return (int)(v * 576.0 / ph + 0.5); };
+			video_.window(sx(b["x"].asDouble()), sy(b["y"].asDouble()), sx(b["width"].asDouble()), sy(b["height"].asDouble()));
+			return Response::noContent();
+		});
+		h.add("GET", "/playback", [this](const Request &) { return Response::json(playbackJson(status())); });
+		h.add("POST", "/playback/{action}", [this](const Request &r) {
+			const std::string a = r.params.at("action");
+			if (a == "play") {
+				// any file or address {url, title, kind, start}; recordings,
+				// media and iptv call the service with what they know
+				PlayRequest p;
+				p.url = r.body.get("url", "").asString();
+				if (p.url.empty())
+					return Response::error(400, "bad-request", "url fehlt");
+				p.title = r.body.get("title", "").asString();
+				p.kind = r.body.get("kind", "media").asString();
+				p.startSeconds = r.body.get("start", 0).asInt64();
+				std::string err;
+				if (!play(p, err))
+					return Response::error(500, "playback", err);
+				return Response::json(currentJson());
+			}
+			if (a == "stop") {
+				// a file: it ends (dvb plays the channel again); live TV: off
+				bool playing;
+				{
+					std::lock_guard<std::mutex> l(m_);
+					playing = playing_;
+				}
+				if (playing)
+					endPlayback("stopped");
+				else {
+					std::lock_guard<std::mutex> l(m_);
+					video_.stop();
+					audio_.stop();
+				}
+				return Response::noContent();
+			}
+			bool ok = false;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (!playing_)
+					return Response::error(409, "not-playing", "Es läuft keine Wiedergabe");
+				if (a == "pause")
+					ok = ep_.pause();
+				else if (a == "resume")
+					ok = ep_.resume();
+				else if (a == "toggle")
+					ok = ep_.paused() ? ep_.resume() : ep_.pause();
+				else if (a == "seek") {
+					int64_t sec = r.body.get("seconds", 0).asInt64();
+					bool absolute = !r.body.get("relative", true).asBool();
+					if (ep_.paused())
+						ep_.resume();
+					pendingSeek_ = 0;
+					ok = ep_.seek(sec, absolute);
+				} else
+					return Response::error(404, "unknown-action", "Unbekannte Aktion " + a);
+			}
+			if (!ok)
+				return Response::error(500, "playback", "Die Wiedergabe nimmt " + a + " nicht an");
+			return Response::json(playbackJson(status()));
+		});
+		h.add("PUT", "/playback/audio", [this](const Request &r) {
+			if (!selectAudio(r.body.get("track", 0).asInt()))
+				return Response::error(409, "audio", "Tonspur nicht umschaltbar");
+			return Response::noContent();
+		});
+	}
+
 	evo::Context *ctx_ = nullptr;
 	std::mutex m_;
 	evo::player::VideoDecoder video_;
 	evo::player::AudioDecoder audio_;
 	evo::dvb::DemuxFilter pcr_;
+	evo::player::EPlayer ep_;
 	int volume_ = 50;
 	bool muted_ = false;
 	int lastDemux_ = 0;
+
+	// the file or stream playing, under m_
+	bool playing_ = false;
+	PlayRequest req_;
+	int64_t pendingSeek_ = 0;
+	std::chrono::steady_clock::time_point startedAt_;
+
+	// watcher thread
+	std::mutex wm_;
+	std::condition_variable wcv_;
+	bool running_ = false;
+	std::thread watcher_;
 };
 
 } // namespace

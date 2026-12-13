@@ -139,6 +139,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			} else if (e.type === 'modules') setModules({ modules: e.modules, features: e.features });
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			// the box plays the channel again after a playback (event zap)
+			else if (e.type === 'playback' && !e.active && e.reason === 'ended') toast(`${e.title || 'Wiedergabe'} ist zu Ende`);
 			else if (e.type === 'standby') {
 				setStandby(e.on);
 				// standby lands in live TV; waking up shows the infobar there

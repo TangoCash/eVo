@@ -18,6 +18,7 @@
 #include "psi.h"
 #include "evo/services/av.h"
 #include "evo/services/channels.h"
+#include "evo/services/playback.h"
 #include "evo/services/tuners.h"
 
 #include <atomic>
@@ -86,6 +87,7 @@ public:
 		ctx_ = &ctx;
 		av_ = ctx.services().get<evo::services::AvOutput>("av");
 		channels_ = ctx.services().get<evo::services::ChannelList>("channels");
+		playback_ = ctx.services().get<evo::services::Playback>("playback");
 		if (!av_ || !channels_) {
 			ctx.log().warn("dvb braucht die Module player und channels");
 			return false;
@@ -137,6 +139,15 @@ public:
 			standbyWanted_ = e.get("on", false).asBool() ? 1 : 0;
 			wcv_.notify_all();
 		});
+		// a file or stream (player module) ended: the channel again, unless
+		// live TV ended it itself (reason "dvb") — on the worker as well
+		playbackToken_ = ctx.events().subscribe("playback", [this](const Json::Value &e) {
+			if (e.get("active", false).asBool() || e.get("reason", "").asString() == "dvb")
+				return;
+			std::lock_guard<std::mutex> l(wm_);
+			rezapWanted_ = true;
+			wcv_.notify_all();
+		});
 
 		worker_ = std::thread([this] { run(); });
 		return true;
@@ -152,8 +163,9 @@ public:
 		if (worker_.joinable())
 			worker_.join();
 		ctx_->events().unsubscribe(standbyToken_);
+		ctx_->events().unsubscribe(playbackToken_);
 		std::lock_guard<std::mutex> l(zap_);
-		av_->stop();
+		av_->stopAv();
 		pmtFilter_.close();
 		for (auto &t : tuners_)
 			if (t->fe->isOpen()) {
@@ -166,6 +178,7 @@ private:
 	evo::Context *ctx_ = nullptr;
 	evo::services::AvOutput *av_ = nullptr;
 	evo::services::ChannelList *channels_ = nullptr;
+	evo::services::Playback *playback_ = nullptr; // optional
 	Json::Value settings_;
 	std::vector<std::unique_ptr<Tuner>> tuners_;
 	evo::dvb::CFBCTunerManager fbc_;
@@ -186,6 +199,8 @@ private:
 	bool quit_ = false;
 	evo::Events::Token standbyToken_ = 0;
 	int standbyWanted_ = -1; // under wm_: -1 nothing to do, 0 wake, 1 standby
+	bool rezapWanted_ = false; // under wm_: a playback ended
+	evo::Events::Token playbackToken_ = 0;
 	bool standby_ = false;   // under zap_
 
 	/* ------------------------------------------------------------- FBC */
@@ -229,11 +244,15 @@ private:
 				break;
 			int sb = standbyWanted_;
 			standbyWanted_ = -1;
+			bool rezap = rezapWanted_;
+			rezapWanted_ = false;
 			l.unlock();
 			if (sb == 1)
 				enterStandby();
 			else if (sb == 0)
 				leaveStandby();
+			if (rezap)
+				zapAgain();
 			Json::Value s;
 			{
 				std::lock_guard<std::mutex> z(zap_);
@@ -257,7 +276,7 @@ private:
 		if (standby_)
 			return;
 		standby_ = true;
-		av_->stop();
+		av_->stopAv();
 		pmtFilter_.close();
 		if (liveTuner_ >= 0) {
 			Tuner &t = *tuners_[liveTuner_];
@@ -288,6 +307,23 @@ private:
 		std::string err;
 		zapTo(c, err);
 	}
+
+	/** the current channel again (after a file playback) */
+	void zapAgain()
+	{
+		Channel c;
+		{
+			std::lock_guard<std::mutex> l(zap_);
+			if (standby_ || !haveCurrent_)
+				return;
+			c = current_;
+		}
+		std::string err;
+		zapTo(c, err);
+	}
+
+	/** a file or stream plays (player module) */
+	bool playbackActive() { return playback_ && playback_->status().active; }
 
 	/* ------------------------------------------------------------- zap */
 
@@ -386,7 +422,7 @@ private:
 	{
 		std::lock_guard<std::mutex> l(zap_);
 		auto t0 = std::chrono::steady_clock::now();
-		av_->stop();
+		av_->stopAv();
 		current_ = c;
 		haveCurrent_ = true;
 		problem_.clear();
@@ -725,6 +761,8 @@ private:
 	void routes(evo::Context &ctx)
 	{
 		ctx.http().add("GET", "/current", [this](const Request &) {
+			if (playbackActive())
+				return Response::json(playback_->currentJson());
 			std::lock_guard<std::mutex> l(zap_);
 			return Response::json(currentJson());
 		});
@@ -750,6 +788,11 @@ private:
 			return Response::json(currentJson());
 		});
 		ctx.http().add("PUT", "/current/audio", [this](const Request &r) {
+			if (playbackActive()) {
+				if (!playback_->selectAudio(r.body.get("track", 0).asInt()))
+					return Response::error(404, "unknown-track", "Unbekannte Tonspur");
+				return Response::noContent();
+			}
 			std::lock_guard<std::mutex> l(zap_);
 			int want = r.body.get("track", 0).asInt(), n = 0;
 			for (const auto &st : pmt_.streams) {

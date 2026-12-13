@@ -1,0 +1,66 @@
+/* The bar over a recording, file or stream (player module): title, where it
+ * stands and how long it is. It asks the box for the position each second
+ * while it shows; LiveTV shows it after each key and keeps it while paused.
+ */
+import { useEffect, useState } from 'react';
+import { Film, HardDrive, Pause, Play, Tv } from 'lucide-react';
+import type { PlaybackInfo } from '../api/types';
+import { useApp } from '../lib/store';
+import { Progress } from '../components/display';
+import './PlaybackBar.css';
+
+export function clock(sec: number): string {
+	const s = Math.max(0, Math.floor(sec));
+	const h = Math.floor(s / 3600);
+	const m = Math.floor((s % 3600) / 60);
+	const r = String(s % 60).padStart(2, '0');
+	return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+}
+
+export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: string }) {
+	const { api } = useApp();
+	const [pb, setPb] = useState(initial);
+
+	useEffect(() => setPb((p) => ({ ...p, ...initial })), [initial]);
+	useEffect(() => {
+		let gone = false;
+		const tick = () =>
+			api.playback().then(
+				(p) => !gone && p.active && setPb(p),
+				() => undefined,
+			);
+		tick();
+		const t = window.setInterval(tick, 1000);
+		return () => {
+			gone = true;
+			window.clearInterval(t);
+		};
+	}, [api]);
+
+	const pos = pb.position ?? 0;
+	const dur = pb.duration ?? 0;
+	const Icon = pb.kind === 'recording' ? HardDrive : pb.kind === 'iptv' ? Tv : Film;
+	return (
+		<div className="pbar">
+			<div className="pbar__panel">
+				<div className="pbar__head">
+					<Icon className="pbar__kind" />
+					<span className="pbar__title">{pb.title || 'Wiedergabe'}</span>
+					{note && <span className="pbar__note">{note}</span>}
+					{pb.paused ? <Pause className="pbar__state" /> : <Play className="pbar__state" />}
+				</div>
+				{dur > 0 ? (
+					<div className="pbar__line">
+						<span className="pbar__time num">{clock(pos)}</span>
+						<Progress value={pos / dur} className="pbar__progress" />
+						<span className="pbar__time num">{clock(dur)}</span>
+						<span className="pbar__left muted num">−{clock(dur - pos)}</span>
+					</div>
+				) : (
+					<div className="pbar__line muted">Live-Stream</div>
+				)}
+				<div className="pbar__keys muted">◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende</div>
+			</div>
+		</div>
+	);
+}

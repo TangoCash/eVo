@@ -60,7 +60,20 @@ export interface Signal {
 	ber: number;
 }
 
-export type PlayState = 'live' | 'iptv' | 'recording' | 'none';
+export type PlayState = 'live' | 'iptv' | 'recording' | 'media' | 'none';
+
+/** a file or stream that plays (player module, libeplayer3); seconds */
+export interface PlaybackInfo {
+	active: boolean;
+	kind?: 'recording' | 'media' | 'iptv';
+	title?: string;
+	/** recording id or path, as the caller gave it */
+	ref?: string;
+	paused?: boolean;
+	position?: number;
+	/** 0: unknown (live stream) */
+	duration?: number;
+}
 
 export interface Current {
 	channel: Channel | null;
@@ -73,6 +86,8 @@ export interface Current {
 	subtitles?: { tracks: { id: number; language: string }[]; selected: number };
 	/** scrambled channels: what the softcam / CI module reported */
 	ca?: CaInfo;
+	/** state recording / media / iptv from a file or stream */
+	playback?: PlaybackInfo;
 }
 
 export interface CaInfo {
@@ -355,7 +370,9 @@ export type ServerEvent =
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }
-	| ({ type: 'modules' } & Modules);
+	| ({ type: 'modules' } & Modules)
+	/** a file or stream started or ended (reason: ended, stopped, error, dvb) */
+	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number };
 
 export interface MediaEntry {
 	name: string;

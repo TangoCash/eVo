@@ -45,10 +45,15 @@ public:
 	/** 0–100 */
 	void setVolume(int v);
 	void setMute(bool m);
+	/** false while another (libeplayer3) owns the audio device: volume and
+	 *  mute then only through /proc (mute = full attenuation) */
+	void setDeviceAccess(bool on) { device_ = on; }
 
 private:
 	int adapter_, dev_;
 	int fd_ = -1;
+	bool device_ = true, muted_ = false;
+	int volume_ = 50;
 	dvb::DemuxFilter dmx_;
 };
 

@@ -69,7 +69,7 @@ Rules:
 
 | Module | depends | uses | Features | Libraries |
 |---|---|---|---|---|
-| `player` | – | – | `player` | libstb-hal (cVideo/cAudio/cPlayback, libeplayer3) |
+| `player` | – | – | `player`, `playback` | libeplayer3 (from libstb-hal's tree; FFmpeg, libcurl, OpenSSL) |
 | `channels` | – | – | `channel-lists`, `favorites` | pugixml (lists as XML or JSON — never sqlite) |
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `cable`, `terrestrial`, `unicable`, `positioner`, `fbc` | libdvbsi++ |
 | `iptv` | player, channels | epg | `iptv` | libcurl |

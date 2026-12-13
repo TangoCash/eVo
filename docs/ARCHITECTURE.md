@@ -17,7 +17,7 @@ two DVB-S2 tuners, `/dev/dvb/adapter0`), built by ni-buildsystem.
  │    api/      REST + Server-Sent Events (libmicrohttpd)           │
  │    dvb/      frontends (DVB API v5), DiSEqC/LNB, scan            │
  │    si/       PAT/PMT/SDT/NIT/EIT (libdvbsi++)                    │
- │    av/       live decoding + IPTV playback (libstb-hal)          │
+ │    av/       live decoding (DVB API), files/streams (libeplayer3)│
  │    db/       channels, bouquets, favourites (XML/JSON), EPG cache │
  │    iptv/     M3U/M3U8 playlists, XMLTV                           │
  │    ca/       softcams (OSCam, NCam: DVBAPI v3), CI (libdvbci)    │
@@ -78,11 +78,13 @@ scaler stretch (cheapest), or at 1920×1080 for sharper text; the layout is
 the same. Logos and icons are SVG or sized images, never bitmaps scaled up.
 
 ### Video: the decoders' plane, not `<video>`
-Live TV and IPTV are decoded by the hardware (libstb-hal `cVideo`/`cAudio`,
-`cPlayback` with libeplayer3 for HTTP/HLS/DASH). The picture is on the video
-plane below the OSD; the page is transparent where the picture should show.
-The live preview on the home screen is a transparent hole plus
-`POST /api/video/window` (libstb-hal `cVideo::Pig`) to scale the picture into it.
+Live TV, recordings, files and IPTV are decoded by the hardware: live TV
+by the player module's own decoders on the Linux DVB API, everything else
+by libeplayer3 (see "Playback" below). The picture is on the video plane
+below the OSD; the page is transparent where the picture should show. The
+live preview on the home screen is a transparent hole plus
+`POST /api/video/window` (`/proc/stb/vmpeg/0/dst_*`) to scale the picture
+into it.
 
 ### Remote control
 `evo-browser` grabs every input device (`EVIOCGRAB`, as the HbbTV browser
@@ -236,8 +238,9 @@ Layered bottom up, scaled bilinearly, written as an RGB PNG with zlib:
 answer takes ~160 ms (GPU mode); the result matches the HDMI output.
 
 ### Backend code: reused where it fits
-- Decoders, demux, playback: **libstb-hal** (same library neutrino uses; all
-  box specifics stay there).
+- Decoders and demux: the Linux DVB API directly, modelled on enigma2;
+  file and stream playback: **libeplayer3** from libstb-hal (neutrino's
+  player).
 - Tuning, DiSEqC, LNB arithmetic, unicable, blind spots: modelled on
   **enigma2** `lib/dvb/frontend.cpp` / `sec.cpp` and neutrino's zapit
   `frontend.cpp`; scan on enigma2 `lib/dvb/scan.cpp`. Frontends are taken
@@ -433,6 +436,38 @@ has for neutrino (`[dvbapi] pmt_mode = 4`, `boxtype = dreambox`):
 Checked on the hd51: RTL HD (HD+, 11 CAIDs) descrambled by the reader of
 the box's OSCam, about 350 ms per ECM; standby stops it, waking up sends
 the service anew; the evod restart and the OSCam restart reconnect.
+
+### Playback: the player module and libeplayer3
+The player module owns the decoders. Live TV: `playLive` (service `av`,
+called by dvb) puts PES filters on the demux, as enigma2's
+`lib/dvb/decoder.cpp`. Recordings, files and streams (service `playback`,
+for the recordings, media and iptv modules; any URL with
+`POST /api/playback/play`): **libeplayer3** from libstb-hal's source tree
+(`source/tc-libstb-hal/libeplayer3`), compiled with `-fPIC` into
+`player.so` (libstb-hal's own archive is not PIC). The buildsystem hands
+its path over (`EPLAYER3_DIR` in `package/evo/evo.mk`); without it the
+module builds without playback (host builds) and `play` says so.
+`eplayer.cpp` makes the calls libstb-hal's `cPlayback`
+(`libarmbox/playback_libeplayer3.cpp`) makes — OUTPUT_ADD, PLAYBACK_OPEN,
+OUTPUT_OPEN, PLAYBACK_PLAY; PTS/LENGTH for the position, the audio manager
+for the tracks — without its cVideo/cAudio globals: before a start the
+module closes its own video0/audio0 (libeplayer3's writers open them
+themselves) and opens them again after the stop. Volume and mute then go
+through `/proc/stb/avs/0/volume` only.
+
+A watcher thread (300 ms) notices the end of the file and applies the start
+position (resume) once the playback runs, as cPlayback's `init_jump` does.
+Event `playback` `{active, kind, title, ref, reason, position, duration}`
+on start and end; reasons `ended`, `stopped`, `dvb` (live TV took the
+decoders: a zap, standby). After an end that dvb did not cause, dvb tunes
+its channel again (on its worker). While a playback runs, `GET /current`
+answers with the playback (`state` `recording`/`media`/`iptv`,
+`playback {title, paused, position, duration}`, its audio tracks, which
+`PUT /current/audio` switches), so the interface treats it like a channel.
+The interface's LiveTV shows a playback bar instead of the infobar:
+LEFT/RIGHT −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓2 min, PLAY/PAUSE,
+STOP or BACK end it. Checked on the hd51 with recordings (.ts, H.264 + AC3/
+MP2): start with resume, seek, pause, audio track, end of file → live TV.
 
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's

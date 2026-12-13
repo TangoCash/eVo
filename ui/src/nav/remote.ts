@@ -61,6 +61,8 @@ const byCode: Record<number, Action> = {
 	201: 'playPause', // KEY_PAUSECD
 	128: 'stop', // KEY_STOP
 	166: 'stop', // KEY_STOPCD
+	168: 'rewind', // KEY_REWIND
+	208: 'forward', // KEY_FASTFORWARD
 	167: 'record', // KEY_RECORD
 	116: 'power', // KEY_POWER
 	356: 'power', // KEY_POWER2

@@ -26,7 +26,8 @@ public:
 	virtual bool playLive(const LiveStream &s, std::string &error) = 0;
 	/** another audio track of the running stream */
 	virtual bool switchAudio(uint16_t pid, int type) = 0;
-	virtual void stop() = 0;
+	/** live TV off (a running file playback ends too, reason "dvb") */
+	virtual void stopAv() = 0;
 	/** picture size the decoder reports (0 while none) */
 	virtual void videoInfo(int &width, int &height, int &fps) = 0;
 };

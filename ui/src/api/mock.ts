@@ -584,6 +584,10 @@ export function createMock(): Backend {
 		},
 		playRecording: () => delay(undefined),
 		stopPlayback: () => delay(undefined),
+		playUrl: () => Promise.reject(new ApiError(501, 'mock', 'Wiedergabe gibt es nur auf dem Receiver')),
+		playback: () => delay({ active: false }),
+		playbackControl: () => delay({ active: false }),
+		seek: () => delay({ active: false }),
 		videoWindow: () => delay(undefined, 20),
 		volume: () => delay(volume, 30),
 		async setVolume(v) {

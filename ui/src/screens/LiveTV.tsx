@@ -6,6 +6,10 @@
  *   BACK             previous channel       FAV / RADIO    list of those
  *   red / green      audio / subtitles      yellow         switch source
  *   blue             favourite on/off
+ *
+ * While a recording, file or stream plays (current.playback): LEFT/RIGHT
+ * −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓/±2 min, PLAY/PAUSE, STOP or
+ * BACK ends it (the box plays the channel again), OK/INFO the bar.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
@@ -17,6 +21,7 @@ import { ChannelLogo } from '../components/display';
 import { Picker } from '../components/controls';
 import { ChannelInfo } from './ChannelInfo';
 import { ChannelList } from './ChannelList';
+import { PlaybackBar } from './PlaybackBar';
 import './LiveTV.css';
 
 export function LiveTV({ active }: { active: boolean }) {
@@ -31,6 +36,10 @@ export function LiveTV({ active }: { active: boolean }) {
 	// a zap made from inside the open channel list: its notice may show
 	const [zappedInList, setZappedInList] = useState(false);
 	const bannerTimer = useRef<number>();
+	// the playback bar: shown after each key, kept while paused
+	const [pbar, setPbar] = useState<{ note?: string } | null>(null);
+	const pbarTimer = useRef<number>();
+	const playback = current?.playback?.active ? current.playback : undefined;
 	const digitTimer = useRef<number>();
 
 	// remember the channel before the current one, for BACK
@@ -73,6 +82,65 @@ export function LiveTV({ active }: { active: boolean }) {
 		bannerTimer.current = window.setTimeout(() => setBanner('off'), (expanded ? 12 : settings.infobarSeconds) * 1000);
 	};
 
+	const showPbar = (note?: string, keep = false) => {
+		setPbar({ note });
+		window.clearTimeout(pbarTimer.current);
+		if (!keep) pbarTimer.current = window.setTimeout(() => setPbar(null), 5000);
+	};
+	// a playback starts with its bar; it goes with the playback
+	useEffect(() => {
+		if (playback && active) showPbar();
+		if (!playback) setPbar(null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [!!playback, playback?.title, active]);
+
+	const seek = (sec: number) => {
+		const label = `${sec < 0 ? '−' : '+'}${Math.abs(sec) >= 60 ? `${Math.abs(sec) / 60} Min.` : `${Math.abs(sec)} s`}`;
+		showPbar(label);
+		api.seek(sec).catch((e) => app.toast(e.message, 'error'));
+	};
+
+	const playbackKey = (action: string): boolean => {
+		switch (action) {
+			case 'left':
+				return seek(-15), true;
+			case 'right':
+				return seek(30), true;
+			case 'up':
+			case 'chUp':
+				return seek(300), true;
+			case 'down':
+			case 'chDown':
+				return seek(-300), true;
+			case 'rewind':
+				return seek(-120), true;
+			case 'forward':
+				return seek(120), true;
+			case 'playPause':
+				api.playbackControl('toggle').then(
+					(p) => showPbar(p.paused ? 'Pause' : undefined, !!p.paused),
+					(e) => app.toast(e.message, 'error'),
+				);
+				return true;
+			case 'ok':
+			case 'info':
+				if (pbar) setPbar(null);
+				else showPbar();
+				return true;
+			case 'back':
+				if (pbar) return setPbar(null), true;
+				api.stopPlayback().catch((e) => app.toast(e.message, 'error'));
+				return true;
+			case 'stop':
+				api.stopPlayback().catch((e) => app.toast(e.message, 'error'));
+				return true;
+			case 'exit':
+				setPbar(null);
+				return true;
+		}
+		return false;
+	};
+
 	const commitDigits = (text: string) => {
 		window.clearTimeout(digitTimer.current);
 		setDigits('');
@@ -93,6 +161,7 @@ export function LiveTV({ active }: { active: boolean }) {
 
 	useActions((e) => {
 		if (!active || list) return;
+		if (playback && playbackKey(e.action)) return true;
 		switch (e.action) {
 			case 'ok':
 			case 'left':
@@ -208,7 +277,9 @@ export function LiveTV({ active }: { active: boolean }) {
 				</div>
 			)}
 
-			{active && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} favorite={!!ch && favorites.has(ch.id)} />}
+			{active && playback && pbar && !list && !audioPicker && <PlaybackBar initial={playback} note={pbar.note} />}
+
+			{active && !playback && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} favorite={!!ch && favorites.has(ch.id)} />}
 
 			{digits && (
 				<div className="livetv__digits num">

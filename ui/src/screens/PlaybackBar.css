@@ -1,0 +1,89 @@
+.pbar {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	animation: fade-in var(--t-med) var(--ease);
+}
+
+/* the scrim keeps text readable over any picture (as the infobar's) */
+.pbar::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 40%;
+	background: linear-gradient(180deg, rgba(5, 6, 8, 0) 0%, rgba(5, 6, 8, 0.7) 45%, rgba(5, 6, 8, 0.92) 100%);
+}
+
+.pbar__panel {
+	position: absolute;
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: calc(var(--safe-y) + 2rem);
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	animation: slide-in-up var(--t-slow) var(--ease-out);
+}
+
+.pbar__head {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+	font-size: var(--f-xl);
+	font-weight: 600;
+}
+
+.pbar__kind {
+	width: 1.75rem;
+	height: 1.75rem;
+	color: var(--c-accent);
+	flex: none;
+}
+
+.pbar__title {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	min-width: 0;
+}
+
+.pbar__note {
+	font-size: var(--f-md);
+	font-weight: 500;
+	color: var(--c-accent-strong);
+	flex: none;
+}
+
+.pbar__state {
+	margin-left: auto;
+	width: 2rem;
+	height: 2rem;
+	flex: none;
+}
+
+.pbar__line {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	font-size: var(--f-md);
+}
+
+.pbar__progress {
+	flex: 1;
+}
+
+.pbar__time {
+	flex: none;
+}
+
+.pbar__left {
+	flex: none;
+	width: 6rem;
+	text-align: right;
+}
+
+.pbar__keys {
+	font-size: var(--f-sm);
+}
