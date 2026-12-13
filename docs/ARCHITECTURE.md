@@ -330,6 +330,18 @@ default `--gpu`). Configuration lives in `/var/tuxbox/evo/`, never in
 neutrino's files. Tested on the hd51: after `reboot -f` evod, its five
 modules and the browser run 30 s after boot.
 
+Everything evo keeps is in `/var/tuxbox/evo/`: the settings
+(`<module>.json`, `modules.json`, `start.conf`), the channel lists
+(`channels/services.xml`, `bouquets.xml`, `ubouquets.xml` — zapit's XML;
+lists are XML or JSON, never a database), the favourites
+(`channels.json`), the tuners (`dvb.json`), the satellite list
+(`dvb/satellites.xml`) and the EPG cache (`epg/`, unless `cacheDir` puts it
+on a disk). From neutrino evo only takes copies: the channel lists and
+satellites.xml the first time (none in evo's directory yet), the lists
+again on `POST /api/channels/import` (after a scan in neutrino; event
+`channels`), the tuner settings from `zapit/frontend.conf` once per tuner.
+Neither reads or writes neutrino's files at run time.
+
 The power actions come from the interface (Settings → System: restart,
 reboot, power off, "Zu Neutrino wechseln"): the system module writes the
 exit action, only when started by start_evo (`EVO_SUPERVISED`, otherwise

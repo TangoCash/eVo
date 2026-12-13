@@ -1,7 +1,10 @@
-// The channels module: channel and bouquet lists. Until evo has its own
-// scan, the lists come from neutrino's zapit files (services.xml,
-// bouquets.xml, ubouquets.xml in /var/tuxbox/config/zapit), read-only;
-// favourites are evo's own (channels.json). Offers service "channels".
+// The channels module: channel and bouquet lists, kept in evo's own
+// directory like everything of evo (/var/tuxbox/evo/channels/: services.xml,
+// bouquets.xml, ubouquets.xml in zapit's XML format — lists are XML or JSON,
+// never a database). Until evo has its own scan they come from neutrino:
+// copied once from /var/tuxbox/config/zapit when evo has none yet, and
+// again on POST /channels/import (after a scan in neutrino). Favourites in
+// channels.json. Offers service "channels".
 #include "module.h"
 #include "evo/services/channels.h"
 
@@ -12,6 +15,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <unistd.h>
 
 namespace {
 
@@ -72,8 +76,17 @@ public:
 	{
 		ctx_ = &ctx;
 		Json::Value s = ctx.settings().load();
-		dir_ = s.get("zapitDir", "/var/tuxbox/config/zapit").asString();
+		dir_ = ctx.dataDir();
+		// where the lists come from (zapitDir: the name of the setting when
+		// evo read them there directly)
+		importDir_ = s.get("importFrom", s.get("zapitDir", "/var/tuxbox/config/zapit")).asString();
 		std::string err;
+		if (access((dir_ + "/services.xml").c_str(), F_OK) != 0) {
+			if (importLists(err))
+				ctx.log().info("Senderlisten aus " + importDir_ + " übernommen");
+			else
+				ctx.log().warn(err);
+		}
 		if (!load(err)) {
 			ctx.log().warn(err);
 			return false;
@@ -276,6 +289,51 @@ private:
 		return true;
 	}
 
+	/** copies neutrino's lists into evo's directory (each via a temporary
+	 *  file and rename: a list is never half written) */
+	bool importLists(std::string &err)
+	{
+		if (access((importDir_ + "/services.xml").c_str(), R_OK) != 0) {
+			err = "Keine Senderliste zum Übernehmen: " + importDir_ + "/services.xml";
+			return false;
+		}
+		for (const char *f : {"services.xml", "bouquets.xml", "ubouquets.xml"}) {
+			std::string from = importDir_ + "/" + f, to = dir_ + "/" + f;
+			if (access(from.c_str(), R_OK) != 0) {
+				unlink(to.c_str()); // not in neutrino (any more): not ours either
+				continue;
+			}
+			if (!copyFile(from, to)) {
+				err = "Kann " + from + " nicht nach " + to + " kopieren";
+				return false;
+			}
+		}
+		return true;
+	}
+
+	static bool copyFile(const std::string &from, const std::string &to)
+	{
+		FILE *in = fopen(from.c_str(), "rb");
+		if (!in)
+			return false;
+		std::string tmp = to + ".tmp";
+		FILE *out = fopen(tmp.c_str(), "wb");
+		bool ok = out != nullptr;
+		char b[65536];
+		size_t n;
+		while (ok && (n = fread(b, 1, sizeof b, in)) > 0)
+			ok = fwrite(b, 1, n, out) == n;
+		ok = ok && !ferror(in);
+		fclose(in);
+		if (out)
+			ok = (fclose(out) == 0) && ok;
+		if (!ok || rename(tmp.c_str(), to.c_str()) != 0) {
+			unlink(tmp.c_str());
+			return false;
+		}
+		return true;
+	}
+
 	void loadFavorites()
 	{
 		Json::Value s = ctx_->settings().load();
@@ -402,6 +460,23 @@ private:
 				return Response::error(404, "no-such-channel", "Unbekannter Sender");
 			return Response::json(channelJson(it->second, it->second.number));
 		});
+		// the lists from neutrino once more (after a scan there); evo's copy
+		// is replaced, favourites stay as far as their channels are left
+		ctx.http().add("POST", "/channels/import", [this](const Request &) {
+			std::string err;
+			if (!importLists(err) || !load(err))
+				return Response::error(500, "import-failed", err);
+			Json::Value j;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				j["channels"] = (Json::UInt64)channels_.size();
+				j["bouquets"] = (Json::UInt64)bouquets_.size();
+			}
+			ctx_->log().info("Senderlisten neu aus " + importDir_ + ": " + j["channels"].asString() + " Sender");
+			ctx_->events().publish("channels", j);
+			return Response::json(j);
+		});
+
 		ctx.http().add("PUT", "/favorites", [this](const Request &r) {
 			std::vector<std::string> ids;
 			{
@@ -421,7 +496,7 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
-	std::string dir_;
+	std::string dir_, importDir_;
 	mutable std::mutex m_;
 	std::map<std::string, Channel> channels_;
 	std::vector<Bouquet> bouquets_;
