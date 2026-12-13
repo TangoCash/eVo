@@ -7,6 +7,7 @@ import { useAsync } from '../../lib/hooks';
 import { Nav } from '../../components/Nav';
 import { Keyboard } from '../../components/Keyboard';
 import { ErrorState, Spinner } from '../../components/display';
+import { t } from '../../lib/i18n';
 
 /** A settings object from evod with local edits: changes show at once and
  *  are sent after a short pause, so stepping a slider is one request. */
@@ -26,7 +27,7 @@ export function useSettings<T extends object, P = Partial<T>>(load: () => Promis
 		saver.current(p).then(
 			(v) => res.set(v),
 			(e) => {
-				toast(`Nicht gespeichert: ${e.message}`, 'error');
+				toast(t('Nicht gespeichert: {msg}', { msg: e.message }), 'error');
 				res.reload();
 			},
 		);
@@ -88,7 +89,7 @@ export function SecretField({ id, label, hint, icon: Icon = KeyRound, isSet, sta
 					{hint && <span className="row__hint">{hint}</span>}
 				</span>
 				<span className="row__value">
-					<span className={`field ${isSet ? '' : 'field--empty'}`}>{status ?? (isSet ? '•••••••• gespeichert' : 'nicht gesetzt')}</span>
+					<span className={`field ${isSet ? '' : 'field--empty'}`}>{status ?? (isSet ? t('•••••••• gespeichert') : t('nicht gesetzt'))}</span>
 				</span>
 			</Nav>
 			{editing && (

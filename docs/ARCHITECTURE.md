@@ -861,6 +861,23 @@ on. Fonts the browser rejects silently (OTS "cmap: Failed to parse table",
 seen with several of that collection) are repaired with fontTools (cmap
 rebuilt), Slider among them.
 
+### Language of the interface
+The interface speaks German (default) or English, after the system setting
+`language` (Settings → System → Sprache / Language). Texts stay German in
+the code and are translated where they are shown: `t('Sender suchen')`
+(`ui/src/lib/i18n.ts`) looks the German text up in the language's
+dictionary (`ui/src/i18n/en.ts`, one file per part of the interface in
+`i18n/en/`) and falls back to it; placeholders as `t('noch {n} Min.', { n })`,
+plurals as separate keys. t() runs while rendering only — module-level
+constants stay German and go through t() where they are shown. Dates and
+times follow `locale()` (lib/format.ts). evod's own list names
+(Favoriten, Alle Sender) and the theme hints are translated in the
+interface too; other texts from evod (error messages, module titles) stay
+German. A change remounts the screens (`LangShell` in App.tsx; the screen
+stack, and with it the open settings section, stays), nothing reloads;
+localStorage keeps the language for the next start. The help texts come in
+the same language (module help).
+
 ### Help: the help module
 HELP explains the place the user is at: what can be done there and with
 which keys; HELP again, BACK or EXIT close it (`ui/src/components/Help.tsx`).

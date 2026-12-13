@@ -76,8 +76,8 @@ function Shell() {
 			case 'record':
 				if (!app.has('recordings')) return false;
 				app.api.recordNow().then(
-					() => app.toast('Aufnahme gestartet', 'ok'),
-					(err) => app.toast(`Aufnahme nicht gestartet: ${err.message}`, 'error'),
+					() => app.toast(t('Aufnahme gestartet'), 'ok'),
+					(err) => app.toast(t('Aufnahme nicht gestartet: {error}', { error: err.message }), 'error'),
 				);
 				return true;
 			case 'power':
@@ -99,15 +99,15 @@ function Shell() {
 			{screen.name === 'favorites' && <Favorites />}
 			{screen.name === 'iptv' && <IPTVManager />}
 			{screen.name === 'settings' && <Settings section={screen.section} />}
-			{app.api.kind === 'mock' && <div className="mock-badge">Demo-Daten</div>}
+			{app.api.kind === 'mock' && <div className="mock-badge">{t('Demo-Daten')}</div>}
 			<VolumeOsd />
 			<Toasts />
 			{app.standby && <StandbyScreen />}
 			{standby && (
 				<Confirm
-					title="In Standby schalten?"
-					text="Laufende Aufnahmen werden fortgesetzt."
-					confirm="Standby"
+					title={t('In Standby schalten?')}
+					text={t('Laufende Aufnahmen werden fortgesetzt.')}
+					confirm={t('Standby')}
 					confirmAction="power"
 					onCancel={() => setStandby(false)}
 					onConfirm={() => {
@@ -154,22 +154,36 @@ function VideoModeConfirm() {
 	};
 	return (
 		<Dialog
-			title="Bild in Ordnung?"
+			title={t('Bild in Ordnung?')}
 			narrow
 			onClose={() => answer('revert')}
 			footer={
 				<>
 					<Button id="mode-revert" onOk={() => answer('revert')}>
-						Zurück
+						{t('Zurück')}
 					</Button>
 					<Button id="mode-keep" variant="primary" onOk={() => answer('confirm')} autoFocus>
-						Behalten
+						{t('Behalten')}
 					</Button>
 				</>
 			}
 		>
 			<p className="dialog__text">
-				Die Box gibt jetzt <span className="num">{mode}</span> aus. Ohne Bestätigung schaltet sie in <span className="num">{left}</span> s zurück.
+				{t('Die Box gibt jetzt {mode} aus. Ohne Bestätigung schaltet sie in {left} s zurück.')
+					.split(/(\{mode\}|\{left\})/)
+					.map((part, i) =>
+						part === '{mode}' ? (
+							<span key={i} className="num">
+								{mode}
+							</span>
+						) : part === '{left}' ? (
+							<span key={i} className="num">
+								{left}
+							</span>
+						) : (
+							part
+						),
+					)}
 			</p>
 		</Dialog>
 	);

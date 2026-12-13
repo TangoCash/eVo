@@ -4,6 +4,7 @@ import { useActions, type ActionHandler } from '../nav/NavProvider';
 import type { Action } from '../nav/keys';
 import { restoreFocus } from '../nav/spatial';
 import { Button } from './controls';
+import { t } from '../lib/i18n';
 import './Dialog.css';
 
 let depth = 0;
@@ -59,7 +60,7 @@ export function Confirm({ title, text, confirm = 'OK', danger, confirmAction, on
 			footer={
 				<>
 					<Button id="cancel" onOk={onCancel} autoFocus>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 					<Button id="confirm" variant={danger ? 'danger' : 'primary'} onOk={onConfirm}>
 						{confirm}

@@ -6,6 +6,7 @@ import { Dialog } from './Dialog';
 import { Nav } from './Nav';
 import { useActions } from '../nav/NavProvider';
 import { ColorKeys } from './ColorKeys';
+import { t } from '../lib/i18n';
 import './Keyboard.css';
 
 const LAYOUTS: Record<string, string[][]> = {
@@ -88,7 +89,7 @@ export function Keyboard({ title, value, kind, onDone, onCancel }: { title: Reac
 					</Nav>
 					<Nav id="k-done" className="kb__key kb__key--wide kb__key--done" onOk={() => onDone(text)}>
 						<Check />
-						<span>Fertig</span>
+						<span>{t('Fertig')}</span>
 					</Nav>
 				</div>
 				{kind === 'url' && (
@@ -101,7 +102,7 @@ export function Keyboard({ title, value, kind, onDone, onCancel }: { title: Reac
 					</div>
 				)}
 			</div>
-			<ColorKeys red="Löschen" green="Fertig" yellow={small ? undefined : 'Groß/klein'} blue={kind === 'text' ? 'Leerzeichen' : undefined} />
+			<ColorKeys red={t('Löschen')} green={t('Fertig')} yellow={small ? undefined : t('Groß/klein')} blue={kind === 'text' ? t('Leerzeichen') : undefined} />
 		</Dialog>
 	);
 }

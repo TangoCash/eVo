@@ -21,6 +21,7 @@ import { useActions } from '../nav/NavProvider';
 import { Layer } from '../components/Nav';
 import { ChannelLogo } from '../components/display';
 import { Picker } from '../components/controls';
+import { t } from '../lib/i18n';
 import { ChannelInfo } from './ChannelInfo';
 import { ChannelList } from './ChannelList';
 import { PlaybackBar } from './PlaybackBar';
@@ -49,8 +50,8 @@ export function LiveTV({ active }: { active: boolean }) {
 	useEffect(() => {
 		if (!pip?.active) return;
 		setPipLabel(true);
-		const t = window.setTimeout(() => setPipLabel(false), 5000);
-		return () => window.clearTimeout(t);
+		const timer = window.setTimeout(() => setPipLabel(false), 5000);
+		return () => window.clearTimeout(timer);
 	}, [pip?.active, pip?.channel?.id]);
 
 	// remember the channel before the current one, for BACK
@@ -70,12 +71,18 @@ export function LiveTV({ active }: { active: boolean }) {
 		if (listOpen.current) setZappedInList(true);
 	}, [current?.channel?.id]);
 
-	// the banner shows on every zap and hides on its own
+	// the banner shows on every zap and hides on its own — after
+	// infobarSeconds, or with 0 ("bis zur nächsten Taste") on the next key
+	// that does not show it itself (see the key handler)
+	const hideBannerLater = (seconds: number) => {
+		window.clearTimeout(bannerTimer.current);
+		if (seconds > 0) bannerTimer.current = window.setTimeout(() => setBanner('off'), seconds * 1000);
+	};
 	useEffect(() => {
 		if (!infobarTick || !active) return;
 		setBanner((b) => (b === 'expanded' || b === 'meta' ? b : 'on'));
-		window.clearTimeout(bannerTimer.current);
-		bannerTimer.current = window.setTimeout(() => setBanner('off'), settings.infobarSeconds * 1000);
+		hideBannerLater(settings.infobarSeconds);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [infobarTick, active, settings.infobarSeconds]);
 
 	// back on TV: full-screen picture, no banner left over
@@ -89,8 +96,7 @@ export function LiveTV({ active }: { active: boolean }) {
 
 	const showBanner = (stage: 'on' | 'expanded' | 'meta' = 'on') => {
 		setBanner(stage);
-		window.clearTimeout(bannerTimer.current);
-		bannerTimer.current = window.setTimeout(() => setBanner('off'), (stage === 'meta' ? 20 : stage === 'expanded' ? 12 : settings.infobarSeconds) * 1000);
+		hideBannerLater(stage === 'meta' ? 20 : stage === 'expanded' ? 12 : settings.infobarSeconds);
 	};
 
 	const showPbar = (note?: string, keep = false) => {
@@ -106,7 +112,7 @@ export function LiveTV({ active }: { active: boolean }) {
 	}, [!!playback, playback?.title, active]);
 
 	const seek = (sec: number) => {
-		const label = `${sec < 0 ? '−' : '+'}${Math.abs(sec) >= 60 ? `${Math.abs(sec) / 60} Min.` : `${Math.abs(sec)} s`}`;
+		const label = `${sec < 0 ? '−' : '+'}${Math.abs(sec) >= 60 ? t('{n} Min.', { n: Math.abs(sec) / 60 }) : `${Math.abs(sec)} s`}`;
 		showPbar(label);
 		api.seek(sec).catch((e) => app.toast(e.message, 'error'));
 	};
@@ -129,7 +135,7 @@ export function LiveTV({ active }: { active: boolean }) {
 				return seek(120), true;
 			case 'playPause':
 				api.playbackControl('toggle').then(
-					(p) => showPbar(p.paused ? 'Pause' : undefined, !!p.paused),
+					(p) => showPbar(p.paused ? t('Pause') : undefined, !!p.paused),
 					(e) => app.toast(e.message, 'error'),
 				);
 				return true;
@@ -165,7 +171,7 @@ export function LiveTV({ active }: { active: boolean }) {
 				const chans = await api.channels(all.id);
 				const hit = chans.find((c) => c.number === n && c.source === source) ?? chans.find((c) => c.number === n);
 				if (hit) app.zap(hit);
-				else app.toast(`Kein Sender mit der Nummer ${n}`);
+				else app.toast(t('Kein Sender mit der Nummer {n}', { n }));
 			})
 			.catch((e) => app.toast(e.message, 'error'));
 	};
@@ -173,6 +179,13 @@ export function LiveTV({ active }: { active: boolean }) {
 	useActions((e) => {
 		if (!active || list) return;
 		if (playback && playbackKey(e.action)) return true;
+		// a banner kept "until the next key": this key hides it, unless it
+		// shows the banner itself (zapping, INFO, RIGHT) or only changes the
+		// volume; then it does what it does
+		if (banner === 'on' && settings.infobarSeconds === 0 && !['info', 'right', 'up', 'down', 'chUp', 'chDown', 'digit', 'volUp', 'volDown', 'mute', 'help'].includes(e.action)) {
+			setBanner('off');
+			if (e.action === 'back' || e.action === 'exit') return true;
+		}
 		switch (e.action) {
 			case 'ok':
 			case 'left':
@@ -221,10 +234,10 @@ export function LiveTV({ active }: { active: boolean }) {
 			}
 			case 'red':
 				if (current?.audio?.tracks.length) setAudioPicker(true);
-				else app.toast('Keine weiteren Tonspuren');
+				else app.toast(t('Keine weiteren Tonspuren'));
 				return true;
 			case 'green':
-				app.toast(current?.subtitles?.tracks.length ? 'Untertitel folgen in einer späteren Version' : 'Keine Untertitel verfügbar');
+				app.toast(current?.subtitles?.tracks.length ? t('Untertitel folgen in einer späteren Version') : t('Keine Untertitel verfügbar'));
 				return true;
 			case 'yellow':
 				setSourcePicker(true);
@@ -233,17 +246,17 @@ export function LiveTV({ active }: { active: boolean }) {
 				if (current?.channel) app.toggleFavorite(current.channel);
 				return true;
 			case 'pip':
-				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				if (!app.has('pip')) return app.toast(t('Bild im Bild ist nicht verfügbar')), true;
 				app.togglePip();
 				return true;
 			case 'pipSwap':
-				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				if (!app.has('pip')) return app.toast(t('Bild im Bild ist nicht verfügbar')), true;
 				app.swapPip();
 				return true;
 			case 'record':
-				if (!app.has('recordings')) return app.toast('Aufnahmen sind nicht verfügbar'), true;
+				if (!app.has('recordings')) return app.toast(t('Aufnahmen sind nicht verfügbar')), true;
 				api.recordNow().then(
-					() => app.toast(`Aufnahme von ${current?.channel?.name ?? 'diesem Sender'} gestartet`, 'ok'),
+					() => app.toast(current?.channel?.name ? t('Aufnahme von {name} gestartet', { name: current.channel.name }) : t('Aufnahme von diesem Sender gestartet'), 'ok'),
 					(e) => app.toast(e.message, 'error'),
 				);
 				return true;
@@ -286,22 +299,22 @@ export function LiveTV({ active }: { active: boolean }) {
 					    service is not in the PAT / has no PMT (part-time channels) */}
 					{problem === 'scrambled' ? <Lock /> : problem === 'stream-error' ? <WifiOff /> : <SignalZero />}
 					<span className="livetv__problem-title">
-						{problem === 'scrambled' ? 'Sender verschlüsselt' : problem === 'stream-error' ? (iptv ? 'Stream nicht erreichbar' : 'Sender nicht auf Sendung') : problem === 'no-tuner' ? 'Kein freier Tuner' : 'Kein Signal'}
+						{problem === 'scrambled' ? t('Sender verschlüsselt') : problem === 'stream-error' ? (iptv ? t('Stream nicht erreichbar') : t('Sender nicht auf Sendung')) : problem === 'no-tuner' ? t('Kein freier Tuner') : t('Kein Signal')}
 					</span>
 					<span className="muted">
 						{problem === 'scrambled'
 							? ca
 								? ca.via
-									? `${ca.via} hat keinen Schlüssel geliefert (CAID ${ca.caids.slice(0, 3).join(', ')}${ca.caids.length > 3 ? ', …' : ''}).`
-									: 'Kein Softcam verbunden – unter Einstellungen → Entschlüsselung starten.'
-								: 'Für diesen Sender wird eine Entschlüsselung benötigt.'
+									? t('{via} hat keinen Schlüssel geliefert (CAID {caids}).', { via: ca.via, caids: `${ca.caids.slice(0, 3).join(', ')}${ca.caids.length > 3 ? ', …' : ''}` })
+									: t('Kein Softcam verbunden – unter Einstellungen → Entschlüsselung starten.')
+								: t('Für diesen Sender wird eine Entschlüsselung benötigt.')
 							: problem === 'stream-error'
 								? iptv
-									? 'Die Adresse des Senders antwortet nicht.'
-									: 'Der Sender ist auf dem Transponder gerade nicht zu finden – Teilzeitsender oder geänderte Belegung.'
+									? t('Die Adresse des Senders antwortet nicht.')
+									: t('Der Sender ist auf dem Transponder gerade nicht zu finden – Teilzeitsender oder geänderte Belegung.')
 								: problem === 'no-tuner'
-									? 'Alle Tuner sind durch Aufnahmen belegt.'
-									: 'Bitte Antennenkabel und Tunereinstellungen prüfen.'}
+									? t('Alle Tuner sind durch Aufnahmen belegt.')
+									: t('Bitte Antennenkabel und Tunereinstellungen prüfen.')}
 					</span>
 				</div>
 			)}
@@ -326,10 +339,10 @@ export function LiveTV({ active }: { active: boolean }) {
 				<Picker
 					title={
 						<>
-							<AudioLines className="livetv__picker-icon" /> Tonspur
+							<AudioLines className="livetv__picker-icon" /> {t('Tonspur')}
 						</>
 					}
-					options={current.audio.tracks.map((t) => ({ value: t.id, label: `${t.language} · ${t.codec}` }))}
+					options={current.audio.tracks.map((tr) => ({ value: tr.id, label: `${tr.language} · ${tr.codec}` }))}
 					value={current.audio.tracks[current.audio.selected]?.id}
 					onClose={() => setAudioPicker(false)}
 					onPick={(id) => {
@@ -340,10 +353,10 @@ export function LiveTV({ active }: { active: boolean }) {
 			)}
 			{sourcePicker && (
 				<Picker
-					title="Empfangsart"
+					title={t('Empfangsart')}
 					options={[
-						{ value: 'src-sat', label: 'Satellit' },
-						{ value: 'src-cable', label: 'Kabel' },
+						{ value: 'src-sat', label: t('Satellit') },
+						{ value: 'src-cable', label: t('Kabel') },
 						{ value: 'src-terrestrial', label: 'DVB-T2' },
 						{ value: 'src-iptv', label: 'IPTV' },
 					]}

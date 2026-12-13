@@ -544,8 +544,9 @@ let softcams: Softcam[] = [
 	{ id: 'ncam', name: 'NCam', version: 'V15.3', running: false, active: false, connected: false },
 ];
 
+// ?lang=en starts the mock in English
 let system: SystemSettings = {
-	language: 'de',
+	language: typeof location !== 'undefined' && new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'de',
 	timezone: 'Europe/Berlin',
 	resolution: '1080p50',
 	aspect: '16:9',

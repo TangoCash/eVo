@@ -7,13 +7,14 @@ import { Button } from '../components/controls';
 import { Badge, ChannelLogo, Progress } from '../components/display';
 import { MetaCast, MetaFacts, MetaImage, ProviderMark, useMeta } from '../components/Meta';
 import { dayLabel, hhmm, minutes, progress } from '../lib/format';
+import { t } from '../lib/i18n';
 import './EventDetails.css';
 
 export function EventDetails({ event, channel, onClose }: { event: EpgEvent; channel?: Channel; onClose: () => void }) {
 	const app = useApp();
-	const t = Date.now() / 1000;
-	const running = event.start <= t && event.start + event.duration > t;
-	const past = event.start + event.duration <= t;
+	const ts = Date.now() / 1000;
+	const running = event.start <= ts && event.start + event.duration > ts;
+	const past = event.start + event.duration <= ts;
 	const { meta } = useMeta(app.metaInEpg ? { title: event.title, subtitle: event.subtitle, eventId: event.id, channelId: event.channelId } : null, 0);
 
 	const timer = async (type: 'record' | 'zap') => {
@@ -27,7 +28,7 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 				title: event.title,
 				repeat: 'once',
 			});
-			app.toast(type === 'record' ? `Aufnahme von „${event.title}“ geplant` : `Erinnerung an „${event.title}“ gesetzt`, 'ok');
+			app.toast(type === 'record' ? t('Aufnahme von „{title}“ geplant', { title: event.title }) : t('Erinnerung an „{title}“ gesetzt', { title: event.title }), 'ok');
 			onClose();
 		} catch (e: any) {
 			app.toast(e.message, 'error');
@@ -52,21 +53,21 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 								app.zap(channel ?? event.channelId).then(() => app.toTv());
 							}}
 						>
-							Umschalten
+							{t('Umschalten')}
 						</Button>
 					)}
 					{!past && app.has('timers') && (
 						<Button id="ev-rec" icon={CircleDot} variant={running ? 'secondary' : 'primary'} autoFocus={!running} onOk={() => timer('record')}>
-							{running ? 'Ab jetzt aufnehmen' : 'Aufnehmen'}
+							{running ? t('Ab jetzt aufnehmen') : t('Aufnehmen')}
 						</Button>
 					)}
 					{!past && !running && app.has('timers') && (
 						<Button id="ev-zap" icon={AlarmClock} onOk={() => timer('zap')}>
-							Erinnern
+							{t('Erinnern')}
 						</Button>
 					)}
 					<Button id="ev-close" variant="ghost" autoFocus={past} onOk={onClose}>
-						Schließen
+						{t('Schließen')}
 					</Button>
 				</>
 			}
@@ -78,7 +79,7 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 					{meta?.poster ? <MetaImage className="evd__poster" src={meta.poster} /> : channel && <ChannelLogo channel={channel} size="lg" />}
 					<div className="evd__heading">
 						<span className="evd__when muted">
-							{running && <Badge kind="live">Jetzt</Badge>}
+							{running && <Badge kind="live">{t('Jetzt')}</Badge>}
 							<span className="num">
 								{dayLabel(event.start)} · {hhmm(event.start)} – {hhmm(event.start + event.duration)}
 							</span>
@@ -90,14 +91,14 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 						{meta && <MetaFacts meta={meta} />}
 					</div>
 				</div>
-				{running && <Progress value={progress(event.start, event.duration, t)} />}
+				{running && <Progress value={progress(event.start, event.duration, ts)} />}
 				{(event.genre || event.rating) && (
 					<div className="evd__meta">
 						{event.genre && <Badge>{event.genre}</Badge>}
-						{event.rating ? <Badge kind="warn">ab {event.rating}</Badge> : null}
+						{event.rating ? <Badge kind="warn">{t('ab {n}', { n: event.rating })}</Badge> : null}
 					</div>
 				)}
-				<p className="evd__desc">{event.description || meta?.episode?.overview || meta?.overview || 'Keine Beschreibung vorhanden.'}</p>
+				<p className="evd__desc">{event.description || meta?.episode?.overview || meta?.overview || t('Keine Beschreibung vorhanden.')}</p>
 				{meta && <MetaCast meta={meta} />}
 				{meta && <ProviderMark meta={meta} />}
 			</div>

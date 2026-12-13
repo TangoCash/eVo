@@ -9,6 +9,7 @@ import { Check, Heading, Type } from 'lucide-react';
 import type { ThemeChange, ThemeSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { applyTheme } from '../../lib/theme';
+import { t } from '../../lib/i18n';
 import { Row, Slider } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { useElementAction } from '../../nav/NavProvider';
@@ -38,7 +39,7 @@ export function AppearanceSettings() {
 				applyTheme({ theme: v.theme, text: v.text, titles: v.titles });
 			},
 			(e) => {
-				app.toast(`Nicht gespeichert: ${e.message}`, 'error');
+				app.toast(t('Nicht gespeichert: {msg}', { msg: e.message }), 'error');
 				st.reload();
 			},
 		);
@@ -64,31 +65,31 @@ export function AppearanceSettings() {
 			<SectionLoad state={st}>
 				{(s) => (
 					<>
-						<SGroup title="Farbschema" note="Gilt sofort, auch für die anderen Bildschirme.">
-							{s.themes.map((t, i) => (
+						<SGroup title={t('Farbschema')} note={t('Gilt sofort, auch für die anderen Bildschirme.')}>
+							{s.themes.map((th, i) => (
 								<Row
-									key={t.id}
-									id={`theme-${t.id}`}
-									label={t.title}
-									hint={t.hint}
-									autoFocus={t.id === s.theme || (i === 0 && !s.themes.some((x) => x.id === s.theme))}
+									key={th.id}
+									id={`theme-${th.id}`}
+									label={th.title}
+									hint={t(th.hint)}
+									autoFocus={th.id === s.theme || (i === 0 && !s.themes.some((x) => x.id === s.theme))}
 									value={
 										<span className="theme-swatch">
-											{t.colors.map((c, k) => (
+											{th.colors.map((c, k) => (
 												<span key={k} className="theme-swatch__dot" style={{ background: c }} />
 											))}
-											<span className={`theme-swatch__check ${t.id === s.theme ? 'theme-swatch__check--on' : ''}`}>
+											<span className={`theme-swatch__check ${th.id === s.theme ? 'theme-swatch__check--on' : ''}`}>
 												<Check strokeWidth={2.4} />
 											</span>
 										</span>
 									}
-									onOk={() => pick(t.id)}
+									onOk={() => pick(th.id)}
 								/>
 							))}
 						</SGroup>
 						<SGroup
-							title={`Schriftgrößen · ${s.themes.find((t) => t.id === s.theme)?.title ?? s.theme}`}
-							note="Gelten für dieses Farbschema. INFO zeigt die Infoleiste mit dem aktuellen Programm, noch einmal INFO die Film- und Serieninfos."
+							title={t('Schriftgrößen · {theme}', { theme: s.themes.find((x) => x.id === s.theme)?.title ?? s.theme })}
+							note={t('Gelten für dieses Farbschema. INFO zeigt die Infoleiste mit dem aktuellen Programm, noch einmal INFO die Film- und Serieninfos.')}
 						>
 							<SizeRows s={s} stage={stage} setStage={setStage} size={size} />
 						</SGroup>
@@ -126,7 +127,7 @@ function SizeRows({ s, stage, setStage, size }: { s: ThemeSettings; stage: Stage
 	return (
 		<div ref={keys} data-help={stage !== 'off' ? 'settings/appearance/preview' : undefined}>
 			<Slider id={SIZE_IDS[0]} icon={Type} label="Text" value={s.text} min={s.limits.min} max={s.limits.max} step={s.limits.step} unit=" %" onChange={(v) => size('text', v)} />
-			<Slider id={SIZE_IDS[1]} icon={Heading} label="Überschriften" value={s.titles} min={s.limits.min} max={s.limits.max} step={s.limits.step} unit=" %" onChange={(v) => size('titles', v)} />
+			<Slider id={SIZE_IDS[1]} icon={Heading} label={t('Überschriften')} value={s.titles} min={s.limits.min} max={s.limits.max} step={s.limits.step} unit=" %" onChange={(v) => size('titles', v)} />
 		</div>
 	);
 }
@@ -141,8 +142,8 @@ function SizePreview({ stage, text, titles }: { stage: Stage; text: number; titl
 			<ChannelInfo current={app.current} nowNext={app.nowNext} expanded={stage === 'details'} meta={stage === 'meta'} favorite={!!ch && app.favorites.has(ch.id)} />
 			<div className="theme-preview__chip">
 				<span className="num">Text {text} %</span>
-				<span className="num">Überschriften {titles} %</span>
-				<span className="dim">◀ ▶ ändern · INFO {stage === 'details' ? 'Film-Infos' : 'Ende'} · ZURÜCK Ende</span>
+				<span className="num">{t('Überschriften {n} %', { n: titles })}</span>
+				<span className="dim">{t('◀ ▶ ändern · INFO {next} · ZURÜCK Ende', { next: stage === 'details' ? t('Film-Infos') : t('Ende') })}</span>
 			</div>
 		</div>,
 		host.current,

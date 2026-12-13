@@ -23,7 +23,8 @@ import { VirtualList } from '../components/VirtualList';
 import { EventDetails } from './EventDetails';
 import { dayLabel, hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
-import { groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
+import { t } from '../lib/i18n';
+import { bouquetName, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
 import './Guide.css';
 
 const ROW = 4.5; // rem
@@ -184,9 +185,9 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 		const ev = selected;
 		const ch = channels?.[row];
 		if (!ev || !ch) return;
-		if (ev.start + ev.duration <= now) return app.toast('Diese Sendung ist vorbei');
+		if (ev.start + ev.duration <= now) return app.toast(t('Diese Sendung ist vorbei'));
 		api.addTimer({ type, channelId: ch.id, eventId: ev.id, start: ev.start - (type === 'record' ? 120 : 30), end: ev.start + ev.duration + (type === 'record' ? 600 : 0), title: ev.title, repeat: 'once' }).then(
-			() => app.toast(type === 'record' ? `Aufnahme von „${ev.title}“ geplant` : `Erinnerung an „${ev.title}“ gesetzt`, 'ok'),
+			() => app.toast(type === 'record' ? t('Aufnahme von „{title}“ geplant', { title: ev.title }) : t('Erinnerung an „{title}“ gesetzt', { title: ev.title }), 'ok'),
 			(e) => app.toast(e.message, 'error'),
 		);
 	};
@@ -236,7 +237,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			<header className="guide__head">
 				<div className="guide__title">
 					<CalendarDays className="guide__title-icon" />
-					<h1>{query ? `Suche: „${query}“` : 'TV-Programm'}</h1>
+					<h1>{query ? t('Suche: „{query}“', { query }) : t('TV-Programm')}</h1>
 				</div>
 				{!query && (
 					<Group id="guide-days" className="guide__days">
@@ -245,7 +246,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 							setBqPicker(true);
 						}}>
 							<ListFilter />
-							{bouquet?.name ?? 'Liste'}
+							{bouquet ? bouquetName(bouquet) : t('Liste')}
 						</Nav>
 						{days.map((d, i) => (
 							<Nav
@@ -262,7 +263,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 						))}
 						<Nav id="search" className="chip chip--icon" onOk={() => setSearching(true)}>
 							<Search />
-							Suchen
+							{t('Suchen')}
 						</Nav>
 					</Group>
 				)}
@@ -271,9 +272,9 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			{query ? (
 				<div className="guide__results">
 					{!results ? (
-						<Spinner label="Suche läuft …" />
+						<Spinner label={t('Suche läuft …')} />
 					) : !results.length ? (
-						<Empty icon={Search} title="Nichts gefunden" text={`In den nächsten Tagen läuft nichts mit „${query}“ im Titel.`} />
+						<Empty icon={Search} title={t('Nichts gefunden')} text={t('In den nächsten Tagen läuft nichts mit „{query}“ im Titel.', { query })} />
 					) : (
 						<VirtualList
 							id="results"
@@ -297,7 +298,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 											<span className="sres__title clip">{ev.title}</span>
 											<span className="sres__sub clip">{[ch?.name, ev.subtitle].filter(Boolean).join(' · ')}</span>
 										</span>
-										{running && <Badge kind="live">Jetzt</Badge>}
+										{running && <Badge kind="live">{t('Jetzt')}</Badge>}
 									</div>
 								);
 							}}
@@ -307,9 +308,9 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			) : error ? (
 				<ErrorState error={error} />
 			) : !channels ? (
-				<Spinner label="Programm wird geladen …" />
+				<Spinner label={t('Programm wird geladen …')} />
 			) : !channels.length ? (
-				<Empty title="Keine Sender in dieser Liste" />
+				<Empty title={t('Keine Sender in dieser Liste')} />
 			) : (
 				<>
 					<div className="guide__ruler">
@@ -391,7 +392,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 										return (
 											<div key={c.id} className="grow" style={{ transform: `translateY(${i * ROW * rem}px)`, height: ROW * rem }}>
 												{!list && <span className="grow__loading" />}
-												{list && !visible.length && <span className="gev gev--empty" style={{ left: 0, width: '100%' }}>Keine Daten</span>}
+												{list && !visible.length && <span className="gev gev--empty" style={{ left: 0, width: '100%' }}>{t('Keine Daten')}</span>}
 												{visible.map((ev) => {
 													const x0 = Math.max(0, (ev.start - winStart) * pxPerSec);
 													const x1 = Math.min(viewSize.w, (ev.start + ev.duration - winStart) * pxPerSec);
@@ -425,9 +426,9 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 								<span className="guide__detail-desc clip muted">{selected.description}</span>
 							</div>
 						) : (
-							<div className="guide__detail dim">Keine Sendung ausgewählt</div>
+							<div className="guide__detail dim">{t('Keine Sendung ausgewählt')}</div>
 						)}
-						<ColorKeys red={app.has('timers') ? 'Aufnehmen' : undefined} green={app.has('timers') ? 'Erinnern' : undefined} yellow="Nächster Tag" blue="Suchen" />
+						<ColorKeys red={app.has('timers') ? t('Aufnehmen') : undefined} green={app.has('timers') ? t('Erinnern') : undefined} yellow={t('Nächster Tag')} blue={t('Suchen')} />
 					</footer>
 				</>
 			)}
@@ -435,12 +436,12 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			{details && <EventDetails event={details} channel={byId.get(details.channelId)} onClose={() => setDetails(null)} />}
 			{bqPicker && (
 				<Picker
-					title="Liste"
+					title={t('Liste')}
 					key={bqGroup}
 					options={[
-						...(bqGroup === 'provider' ? [{ value: '=favorites', label: '‹ Favoriten' }] : []),
-						...inGroup(bouquets, bqGroup).map((b) => ({ value: b.id, label: `${b.name} (${b.count})` })),
-						...(bqGroup === 'favorites' && inGroup(bouquets, 'provider').length ? [{ value: '=provider', label: 'Anbieter-Listen ›' }] : []),
+						...(bqGroup === 'provider' ? [{ value: '=favorites', label: '‹ ' + t('Favoriten') }] : []),
+						...inGroup(bouquets, bqGroup).map((b) => ({ value: b.id, label: `${bouquetName(b)} (${b.count})` })),
+						...(bqGroup === 'favorites' && inGroup(bouquets, 'provider').length ? [{ value: '=provider', label: t('Anbieter-Listen') + ' ›' }] : []),
 					]}
 					value={bouquetId}
 					onClose={() => setBqPicker(false)}
@@ -453,7 +454,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			)}
 			{searching && (
 				<Keyboard
-					title="Sendungen suchen"
+					title={t('Sendungen suchen')}
 					value={query}
 					kind="text"
 					onCancel={() => setSearching(false)}

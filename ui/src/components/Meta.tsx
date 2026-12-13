@@ -7,6 +7,7 @@ import { Badge, Spinner } from './display';
 import { Dialog } from './Dialog';
 import { Button } from './controls';
 import { Group, Nav } from './Nav';
+import { t } from '../lib/i18n';
 import './Meta.css';
 
 /* answers live as long as the page: evod caches on disk, this saves the
@@ -106,7 +107,7 @@ export function MetaFacts({ meta, genres = true }: { meta: MetaInfo; genres?: bo
 				</span>
 			)}
 			{meta.year && <span className="num">{meta.year}</span>}
-			{meta.runtime && meta.kind === 'movie' && <span className="num">{meta.runtime} Min.</span>}
+			{meta.runtime && meta.kind === 'movie' && <span className="num">{t('{m} Min.', { m: meta.runtime })}</span>}
 			{ep && <span className="num">{ep}</span>}
 			{genres && meta.genres.slice(0, 3).map((g) => <Badge key={g}>{g}</Badge>)}
 		</span>
@@ -117,9 +118,9 @@ export function MetaFacts({ meta, genres = true }: { meta: MetaInfo; genres?: bo
 export function ProviderMark({ meta }: { meta: MetaInfo }) {
 	return (
 		<span className="meta-source">
-			Daten: {PROVIDER_NAME[meta.provider]}
-			{meta.match === 'fuzzy' && ' · unsicherer Treffer'}
-			{meta.match === 'pinned' && ' · manuell zugeordnet'}
+			{t('Daten: {provider}', { provider: PROVIDER_NAME[meta.provider] })}
+			{meta.match === 'fuzzy' && ` · ${t('unsicherer Treffer')}`}
+			{meta.match === 'pinned' && ` · ${t('manuell zugeordnet')}`}
 		</span>
 	);
 }
@@ -130,12 +131,12 @@ export function MetaCast({ meta, max = 6 }: { meta: MetaInfo; max?: number }) {
 		<div className="meta-cast">
 			{meta.directors?.length ? (
 				<span className="meta-cast__line">
-					<span className="dim">Regie</span> {meta.directors.join(', ')}
+					<span className="dim">{t('Regie')}</span> {meta.directors.join(', ')}
 				</span>
 			) : null}
 			{meta.cast.length > 0 && (
 				<span className="meta-cast__line clip-2">
-					<span className="dim">Mit</span>{' '}
+					<span className="dim">{t('Mit')}</span>{' '}
 					{meta.cast.slice(0, max).map((p, i) => (
 						<span key={p.name + i}>
 							{i > 0 && ', '}
@@ -171,7 +172,7 @@ export function MetaMatchDialog({ query, current, onPick, onClose }: { query: Me
 
 	return (
 		<Dialog
-			title={`Treffer für „${query.title}“`}
+			title={t('Treffer für „{title}“', { title: query.title })}
 			help="recordings/match"
 			wide
 			onClose={onClose}
@@ -179,19 +180,19 @@ export function MetaMatchDialog({ query, current, onPick, onClose }: { query: Me
 				<>
 					{current?.match === 'pinned' && (
 						<Button id="mm-auto" onOk={() => onPick(null)}>
-							Automatisch zuordnen
+							{t('Automatisch zuordnen')}
 						</Button>
 					)}
 					<Button id="mm-close" variant="ghost" onOk={onClose} autoFocus={list?.length === 0}>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 				</>
 			}
 		>
 			{!list ? (
-				<Spinner label="Suche bei TMDB und TheTVDB…" />
+				<Spinner label={t('Suche bei TMDB und TheTVDB…')} />
 			) : !list.length ? (
-				<p className="dialog__text">Nichts gefunden.</p>
+				<p className="dialog__text">{t('Nichts gefunden.')}</p>
 			) : (
 				<Group id="meta-match" className="mm">
 					{list.map((m, i) => (
@@ -201,7 +202,7 @@ export function MetaMatchDialog({ query, current, onPick, onClose }: { query: Me
 							</span>
 							<span className="mm__title clip-2">{m.title}</span>
 							<span className="mm__sub dim">
-								{m.kind === 'series' ? 'Serie' : 'Film'}
+								{m.kind === 'series' ? t('Serie') : t('Film')}
 								{m.year ? ` · ${m.year}` : ''} · {PROVIDER_NAME[m.provider]}
 							</span>
 						</Nav>

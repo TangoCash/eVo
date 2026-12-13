@@ -7,6 +7,7 @@ import { Film, HardDrive, Pause, Play, Tv } from 'lucide-react';
 import type { PlaybackInfo } from '../api/types';
 import { useApp } from '../lib/store';
 import { Progress } from '../components/display';
+import { t } from '../lib/i18n';
 import './PlaybackBar.css';
 
 export function clock(sec: number): string {
@@ -30,10 +31,10 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 				() => undefined,
 			);
 		tick();
-		const t = window.setInterval(tick, 1000);
+		const timer = window.setInterval(tick, 1000);
 		return () => {
 			gone = true;
-			window.clearInterval(t);
+			window.clearInterval(timer);
 		};
 	}, [api]);
 
@@ -45,7 +46,7 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 			<div className="pbar__panel">
 				<div className="pbar__head">
 					<Icon className="pbar__kind" />
-					<span className="pbar__title">{pb.title || 'Wiedergabe'}</span>
+					<span className="pbar__title">{pb.title || t('Wiedergabe')}</span>
 					{note && <span className="pbar__note">{note}</span>}
 					{pb.paused ? <Pause className="pbar__state" /> : <Play className="pbar__state" />}
 				</div>
@@ -57,9 +58,9 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 						<span className="pbar__left muted num">−{clock(dur - pos)}</span>
 					</div>
 				) : (
-					<div className="pbar__line muted">Live-Stream</div>
+					<div className="pbar__line muted">{t('Live-Stream')}</div>
 				)}
-				<div className="pbar__keys muted">◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende</div>
+				<div className="pbar__keys muted">{t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende')}</div>
 			</div>
 		</div>
 	);

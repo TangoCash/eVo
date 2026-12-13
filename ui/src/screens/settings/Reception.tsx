@@ -12,8 +12,9 @@ import { TunerSettings, describe, satName } from './TunerSettings';
 import { NeutrinoImportDialog } from './NeutrinoImport';
 import { dayLabel, hhmm } from '../../lib/format';
 import { SGroup, SectionLoad } from './common';
+import { t } from '../../lib/i18n';
 
-const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
+const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
 
 export function ReceptionSettings() {
 	const app = useApp();
@@ -30,23 +31,23 @@ export function ReceptionSettings() {
 			{app.has('tuners') && (
 			<SectionLoad state={tuners}>
 				{(list) => (
-					<SGroup title="Tuner" note={list.some((t) => t.fbc) ? "FBC-Links empfangen über die Eingänge ihres Sets: automatisch verbundene teilen sich Satellit, Polarisation und Band mit einem Eingang, Einkabel-Teilnehmer schalten frei." : "Bei durchgeschleiften Tunern teilen sich beide Polarisation und Band — Aufnahmen auf anderen Transpondern sind dann nicht gleichzeitig möglich."}>
-						{list.map((t, i) => (
+					<SGroup title="Tuner" note={list.some((x) => x.fbc) ? t("FBC-Links empfangen über die Eingänge ihres Sets: automatisch verbundene teilen sich Satellit, Polarisation und Band mit einem Eingang, Einkabel-Teilnehmer schalten frei.") : t("Bei durchgeschleiften Tunern teilen sich beide Polarisation und Band — Aufnahmen auf anderen Transpondern sind dann nicht gleichzeitig möglich.")}>
+						{list.map((tn, i) => (
 							<Row
-								key={t.index}
-								id={`tuner-${t.index}`}
-								icon={t.types.includes('DVB-S2') ? SatIcon : t.types.includes('DVB-C') ? Cable : TowerControl}
-								label={t.name}
-								hint={describe(t, list, sats.data)}
+								key={tn.index}
+								id={`tuner-${tn.index}`}
+								icon={tn.types.includes('DVB-S2') ? SatIcon : tn.types.includes('DVB-C') ? Cable : TowerControl}
+								label={tn.name}
+								hint={describe(tn, list, sats.data)}
 								value={
 									<span className="svalue">
-										<Badge kind={t.state === 'live' ? 'ok' : t.state === 'recording' ? 'rec' : 'plain'}>{STATE[t.state]}</Badge>
-										{t.signal && <span className="num dim">{t.signal.locked ? `${t.signal.snr}% SNR` : 'kein Signal'}</span>}
+										<Badge kind={tn.state === 'live' ? 'ok' : tn.state === 'recording' ? 'rec' : 'plain'}>{t(STATE[tn.state])}</Badge>
+										{tn.signal && <span className="num dim">{tn.signal.locked ? `${tn.signal.snr}% SNR` : t('kein Signal')}</span>}
 									</span>
 								}
 								chevron
 								autoFocus={i === 0}
-								onOk={() => setEdit(t)}
+								onOk={() => setEdit(tn)}
 							/>
 						))}
 					</SGroup>
@@ -54,20 +55,20 @@ export function ReceptionSettings() {
 			</SectionLoad>
 			)}
 
-			<SGroup title="Sender">
-				{app.has('scan') && <Row id="scan" icon={Radar} label="Sendersuchlauf" hint="Satellit, Kabel oder Antenne nach Sendern durchsuchen" chevron onOk={() => setScan(true)} />}
-				{app.has('iptv') && <Row id="go-iptv" icon={ListVideo} label="IPTV-Playlists" hint="M3U/M3U8 hinzufügen und verwalten" chevron autoFocus={!app.has('tuners')} onOk={() => app.go({ name: 'iptv' })} />}
+			<SGroup title={t('Sender')}>
+				{app.has('scan') && <Row id="scan" icon={Radar} label={t('Sendersuchlauf')} hint={t('Satellit, Kabel oder Antenne nach Sendern durchsuchen')} chevron onOk={() => setScan(true)} />}
+				{app.has('iptv') && <Row id="go-iptv" icon={ListVideo} label={t('IPTV-Playlists')} hint={t('M3U/M3U8 hinzufügen und verwalten')} chevron autoFocus={!app.has('tuners')} onOk={() => app.go({ name: 'iptv' })} />}
 				{app.has('channel-lists') && (
 					<Row
 						id="neutrino-import"
 						icon={FolderInput}
-						label="Von Neutrino übernehmen"
+						label={t('Von Neutrino übernehmen')}
 						hint={
 							!ii
-								? 'Senderlisten, Favoriten und Einstellungen'
+								? t('Senderlisten, Favoriten und Einstellungen')
 								: !ii.available
-									? `Keine Senderliste in ${ii.from}`
-									: `Senderlisten, Favoriten und Einstellungen · evo hat ${ii.channels} Sender${ii.imported ? `, übernommen ${dayLabel(ii.imported)} ${hhmm(ii.imported)}` : ''}${ii.modified && ii.modified > ii.imported ? ' · Neutrinos Liste ist neuer' : ''}`
+									? t('Keine Senderliste in {from}', { from: ii.from })
+									: `${t('Senderlisten, Favoriten und Einstellungen · evo hat {n} Sender', { n: ii.channels })}${ii.imported ? `, ${t('übernommen {when}', { when: `${dayLabel(ii.imported)} ${hhmm(ii.imported)}` })}` : ''}${ii.modified && ii.modified > ii.imported ? ` · ${t('Neutrinos Liste ist neuer')}` : ''}`
 						}
 						chevron
 						disabled={!!ii && !ii.available}
@@ -139,7 +140,7 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 
 	return (
 		<Dialog
-			title="Sendersuchlauf"
+			title={t('Sendersuchlauf')}
 			help="settings/reception/scan"
 			wide
 			onClose={() => (running ? stop() : onClose())}
@@ -147,26 +148,26 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 				!status ? (
 					<>
 						<Button id="sc-cancel" variant="ghost" onOk={onClose}>
-							Abbrechen
+							{t('Abbrechen')}
 						</Button>
 						<Button id="sc-start" variant="primary" icon={Radar} disabled={!usable.length} onOk={start}>
-							Suchlauf starten
+							{t('Suchlauf starten')}
 						</Button>
 					</>
 				) : running ? (
 					<Button id="sc-stop" variant="danger" autoFocus onOk={stop}>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 				) : (
 					<Button id="sc-done" variant="primary" autoFocus onOk={onClose}>
-						Fertig
+						{t('Fertig')}
 					</Button>
 				)
 			}
 		>
 			{!status ? (
 				!usable.length ? (
-					<p className="dialog__text">Kein Tuner ist eingerichtet. Zuerst unter „Tuner“ einen Anschluss wählen.</p>
+					<p className="dialog__text">{t('Kein Tuner ist eingerichtet. Zuerst unter „Tuner“ einen Anschluss wählen.')}</p>
 				) : (
 					<Group id="scan-fields" className="sdialog" scroll>
 						<Select
@@ -194,27 +195,27 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 						{req.kind !== 'sat' && (
 							<Select
 								id="sc-region"
-								label="Bereich"
+								label={t('Bereich')}
 								value={req.region ?? 'full'}
 								options={[
-									{ value: 'full', label: 'Alle Kanäle' },
-									{ value: 'de', label: 'Deutschland' },
-									{ value: 'at', label: 'Österreich' },
-									{ value: 'ch', label: 'Schweiz' },
+									{ value: 'full', label: t('Alle Kanäle') },
+									{ value: 'de', label: t('Deutschland') },
+									{ value: 'at', label: t('Österreich') },
+									{ value: 'ch', label: t('Schweiz') },
 								]}
 								onChange={(region) => setReq((r) => ({ ...r, region }))}
 							/>
 						)}
-						<Toggle id="sc-nit" label="Netzwerksuche" hint="weitere Transponder aus der NIT übernehmen" value={!!req.network} onChange={(network) => setReq((r) => ({ ...r, network }))} />
-						<Toggle id="sc-free" label="Nur unverschlüsselte Sender" value={!!req.freeOnly} onChange={(freeOnly) => setReq((r) => ({ ...r, freeOnly }))} />
-						<Toggle id="sc-clear" label="Bisherige Sender ersetzen" hint="sonst werden neue ergänzt, Favoriten bleiben in jedem Fall" value={!!req.clear} onChange={(clear) => setReq((r) => ({ ...r, clear }))} />
+						<Toggle id="sc-nit" label={t('Netzwerksuche')} hint={t('weitere Transponder aus der NIT übernehmen')} value={!!req.network} onChange={(network) => setReq((r) => ({ ...r, network }))} />
+						<Toggle id="sc-free" label={t('Nur unverschlüsselte Sender')} value={!!req.freeOnly} onChange={(freeOnly) => setReq((r) => ({ ...r, freeOnly }))} />
+						<Toggle id="sc-clear" label={t('Bisherige Sender ersetzen')} hint={t('sonst werden neue ergänzt, Favoriten bleiben in jedem Fall')} value={!!req.clear} onChange={(clear) => setReq((r) => ({ ...r, clear }))} />
 					</Group>
 				)
 			) : (
 				<div className="scan">
 					<div className="scan__head">
 						<span className="scan__pct num">{Math.round(status.progress * 100)}%</span>
-						<span className="dim clip">{done ? (status.error ? status.error : 'Suchlauf abgeschlossen') : status.transponder ?? 'Startet…'}</span>
+						<span className="dim clip">{done ? (status.error ? status.error : t('Suchlauf abgeschlossen')) : status.transponder ?? t('Startet…')}</span>
 					</div>
 					<Progress value={status.progress} />
 					<div className="scan__counts">

@@ -9,6 +9,7 @@ import { Group, Layer, Nav } from '../components/Nav';
 import { Badge, ChannelLogo, Clock, Progress } from '../components/display';
 import { hhmm, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
+import { t } from '../lib/i18n';
 import './Home.css';
 
 const WEATHER: Record<Weather['condition'], LucideIcon> = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning, fog: CloudFog };
@@ -36,7 +37,7 @@ const TILES: Tile[] = [
 export function Home() {
 	const app = useApp();
 	const { api, current, nowNext } = app;
-	const t = useNow(15000) / 1000;
+	const nowS = useNow(15000) / 1000;
 	const hole = useRef<HTMLDivElement>(null);
 	const [weather, setWeather] = useState<Weather | null>(null);
 	const [favs, setFavs] = useState<Channel[]>([]);
@@ -116,7 +117,7 @@ export function Home() {
 								<ChannelLogo channel={ch} size="lg" />
 							</div>
 						)}
-						{!ch && <div className="home__novideo dim">Kein Sender</div>}
+						{!ch && <div className="home__novideo dim">{t('Kein Sender')}</div>}
 					</div>
 					<div className="home__preview-info">
 						<ChannelLogo channel={ch} size="md" />
@@ -125,22 +126,22 @@ export function Home() {
 								<span className="num dim">{ch?.number}</span> {ch?.name}
 								<Badge kind="live">Live</Badge>
 							</span>
-							<span className="home__preview-title clip">{now?.title ?? 'Keine Programminformationen'}</span>
+							<span className="home__preview-title clip">{now?.title ?? t('Keine Programminformationen')}</span>
 						</div>
 						<span className="home__play">
 							<Play />
 						</span>
 					</div>
-					{now && <Progress className="home__preview-progress" value={progress(now.start, now.duration, t)} />}
+					{now && <Progress className="home__preview-progress" value={progress(now.start, now.duration, nowS)} />}
 				</Nav>
 
 				<div className="home__now">
-					<span className="eyebrow">Läuft gerade</span>
+					<span className="eyebrow">{t('Läuft gerade')}</span>
 					{now ? (
 						<>
 							<h1 className="home__now-title clip-2">{now.title}</h1>
 							<span className="muted num">
-								{hhmm(now.start)} – {hhmm(now.start + now.duration)} · {remaining(now.start, now.duration, t)}
+								{hhmm(now.start)} – {hhmm(now.start + now.duration)} · {remaining(now.start, now.duration, nowS)}
 							</span>
 							<p className="home__now-desc clip-3 muted">{now.description}</p>
 						</>
@@ -149,7 +150,7 @@ export function Home() {
 					)}
 					{next && (
 						<div className="home__next">
-							<span className="eyebrow">Danach · {hhmm(next.start)}</span>
+							<span className="eyebrow">{t('Danach')} · {hhmm(next.start)}</span>
 							<span className="home__next-title clip">{next.title}</span>
 						</div>
 					)}
@@ -160,15 +161,15 @@ export function Home() {
 				{TILES.filter((tile) => !tile.needs || app.has(...tile.needs)).map((tile) => (
 					<Nav key={tile.id} id={`tile-${tile.id}`} className="tile" onOk={() => open(tile.to)}>
 						<tile.icon className="tile__icon" strokeWidth={1.6} />
-						<span className="tile__label">{tile.label}</span>
-						<span className="tile__hint">{tile.hint}</span>
+						<span className="tile__label">{t(tile.label)}</span>
+						<span className="tile__hint">{t(tile.hint)}</span>
 					</Nav>
 				))}
 			</Group>
 
 			{favs.length > 0 && app.has('favorites') && (
 				<section className="home__favs">
-					<span className="eyebrow home__row-title">Favoriten</span>
+					<span className="eyebrow home__row-title">{t('Favoriten')}</span>
 					<Group id="home-favs" className="home__fav-row" scroll>
 						{favs.map((c) => {
 							const n = favEpg[c.id]?.now;
@@ -178,7 +179,7 @@ export function Home() {
 									<span className="fcard__text">
 										<span className="fcard__name clip">{c.name}</span>
 										<span className="fcard__now clip">{n?.title ?? '–'}</span>
-										{n && <Progress value={progress(n.start, n.duration, t)} />}
+										{n && <Progress value={progress(n.start, n.duration, nowS)} />}
 									</span>
 								</Nav>
 							);

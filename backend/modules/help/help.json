@@ -139,7 +139,7 @@
 			},
 			"tv/banner": {
 				"title": "Infoleiste",
-				"text": "Sender, laufende und nächste Sendung. INFO zeigt nacheinander mehr: die Beschreibung mit Bild, Ton und Entschlüsselung, dann – wenn eingerichtet – Infos aus TMDB/TheTVDB. Beim Umschalten bleibt die gewählte Stufe stehen.",
+				"text": "Sender, laufende und nächste Sendung. INFO zeigt nacheinander mehr: die Beschreibung mit Bild, Ton und Entschlüsselung, dann – wenn eingerichtet – Infos aus TMDB/TheTVDB. Beim Umschalten bleibt die gewählte Stufe stehen.\n\nWie lange die Infoleiste stehen bleibt, steht unter Einstellungen → System → Infoleiste anzeigen; mit „bis zur nächsten Taste“ blendet die nächste Taste sie aus und tut dann, was sie sonst tut.",
 				"keys": [
 					{
 						"keys": [
@@ -1736,7 +1736,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Sprache, Bedienung, Netzwerk, Updates und Ausschalten.",
+				"text": "Sprache, Bedienung, Netzwerk, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.",
 				"keys": [
 					{
 						"keys": [
@@ -2308,7 +2308,7 @@
 			},
 			"tv/banner": {
 				"title": "Info bar",
-				"text": "Channel, current and next programme. INFO shows more step by step: the description with picture, sound and decryption, then – if set up – information from TMDB/TheTVDB. Switching channels keeps the chosen step.",
+				"text": "Channel, current and next programme. INFO shows more step by step: the description with picture, sound and decryption, then – if set up – information from TMDB/TheTVDB. Switching channels keeps the chosen step.\n\nHow long the info bar stays is set under Settings → System → Show infobar; with “until the next key” the next key hides it and then does what it always does.",
 				"keys": [
 					{
 						"keys": [
@@ -3905,7 +3905,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Language, operation, network, updates and power.",
+				"text": "Language, operation, network, updates and power. Another language applies at once to the whole interface and the help.",
 				"keys": [
 					{
 						"keys": [

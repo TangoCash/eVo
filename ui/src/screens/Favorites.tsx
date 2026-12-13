@@ -15,6 +15,7 @@ import { Button } from '../components/controls';
 import { VirtualList } from '../components/VirtualList';
 import { useAsync, useNow } from '../lib/hooks';
 import { hhmm, progress } from '../lib/format';
+import { t } from '../lib/i18n';
 import './Favorites.css';
 
 const COLS = 5;
@@ -55,7 +56,7 @@ export function Favorites() {
 			if (msg) app.toast(msg, 'ok');
 		} catch (e: any) {
 			setOrder(prev);
-			app.toast(`Favoriten nicht gespeichert: ${e.message}`, 'error');
+			app.toast(t('Favoriten nicht gespeichert: {msg}', { msg: e.message }), 'error');
 		}
 	};
 
@@ -74,14 +75,14 @@ export function Favorites() {
 	const endMove = () => {
 		if (!moving || !order) return;
 		setMoving(null);
-		save(order, 'Reihenfolge gespeichert');
+		save(order, t('Reihenfolge gespeichert'));
 	};
 
 	const remove = (ch: Channel) => {
 		if (!order) return;
 		const i = order.findIndex((c) => c.id === ch.id);
 		const next = order.filter((c) => c.id !== ch.id);
-		save(next, `${ch.name} entfernt`);
+		save(next, t('{name} entfernt', { name: ch.name }));
 		const n = next[Math.min(i, next.length - 1)];
 		if (n) requestAnimationFrame(() => focusById(`fav-${n.id}`));
 	};
@@ -101,16 +102,16 @@ export function Favorites() {
 
 	return (
 		<Layer priority={5} className="page favs" help={moving ? 'favorites/move' : 'favorites'}>
-			<PageHeader icon={Heart} title="Favoriten" extra={order && <span className="dim num">{order.length} Sender</span>} />
+			<PageHeader icon={Heart} title={t('Favoriten')} extra={order && <span className="dim num">{order.length === 1 ? t('1 Sender') : t('{n} Sender', { n: order.length })}</span>} />
 
 			{list.error ? (
 				<ErrorState error={list.error} onRetry={list.reload} />
 			) : !order ? (
 				<Spinner />
 			) : !order.length ? (
-				<Empty icon={Heart} title="Noch keine Favoriten" text="Mit der grünen Taste Sender hinzufügen — oder in der Senderliste mit Grün markieren.">
+				<Empty icon={Heart} title={t('Noch keine Favoriten')} text={t('Mit der grünen Taste Sender hinzufügen — oder in der Senderliste mit Grün markieren.')}>
 					<Button id="fav-add-empty" icon={Plus} variant="primary" autoFocus onOk={() => setAdding(true)}>
-						Sender hinzufügen
+						{t('Sender hinzufügen')}
 					</Button>
 				</Empty>
 			) : (
@@ -145,7 +146,7 @@ export function Favorites() {
 								{isMoving && <Move className="favcard__move" />}
 								<ChannelLogo channel={ch} size="lg" />
 								<span className="favcard__name clip">{ch.name}</span>
-								<span className="favcard__now clip">{ev ? ev.title : <span className="dim">Keine Programmdaten</span>}</span>
+								<span className="favcard__now clip">{ev ? ev.title : <span className="dim">{t('Keine Programmdaten')}</span>}</span>
 								{ev && (
 									<span className="favcard__time num dim">
 										{hhmm(ev.start)} – {hhmm(ev.start + ev.duration)}
@@ -160,9 +161,9 @@ export function Favorites() {
 
 			<ColorKeys
 				className="favs__keys"
-				red={moving ? undefined : 'Entfernen'}
-				green={moving ? undefined : 'Hinzufügen'}
-				yellow={moving ? 'Fertig' : 'Verschieben'}
+				red={moving ? undefined : t('Entfernen')}
+				green={moving ? undefined : t('Hinzufügen')}
+				yellow={moving ? t('Fertig') : t('Verschieben')}
 				blue={undefined}
 			/>
 
@@ -172,7 +173,7 @@ export function Favorites() {
 					onClose={() => setAdding(false)}
 					onAdd={(chs) => {
 						setAdding(false);
-						if (chs.length) save([...(order ?? []), ...chs], chs.length === 1 ? `${chs[0].name} hinzugefügt` : `${chs.length} Sender hinzugefügt`);
+						if (chs.length) save([...(order ?? []), ...chs], chs.length === 1 ? t('{name} hinzugefügt', { name: chs[0].name }) : t('{n} Sender hinzugefügt', { n: chs.length }));
 					}}
 				/>
 			)}
@@ -191,16 +192,16 @@ function AddChannels({ have, onAdd, onClose }: { have: Set<string>; onAdd: (c: C
 
 	return (
 		<Dialog
-			title="Sender hinzufügen"
+			title={t('Sender hinzufügen')}
 			help="favorites/add"
 			onClose={onClose}
 			footer={
 				<>
 					<Button id="add-cancel" variant="ghost" onOk={onClose}>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 					<Button id="add-ok" icon={Check} variant="primary" disabled={!picked.length} onOk={() => onAdd(picked)}>
-						{picked.length ? `${picked.length} hinzufügen` : 'Hinzufügen'}
+						{picked.length ? t('{n} hinzufügen', { n: picked.length }) : t('Hinzufügen')}
 					</Button>
 				</>
 			}
@@ -231,7 +232,7 @@ function AddChannels({ have, onAdd, onClose }: { have: Set<string>; onAdd: (c: C
 							</div>
 						)}
 					/>
-					<ColorKeys green="Übernehmen" />
+					<ColorKeys green={t('Übernehmen')} />
 				</div>
 			)}
 		</Dialog>

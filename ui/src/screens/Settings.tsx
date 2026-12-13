@@ -8,6 +8,7 @@ import { useActions } from '../nav/NavProvider';
 import { focusById, focusEl } from '../nav/spatial';
 import { Group, Layer, Nav } from '../components/Nav';
 import { PageHeader } from '../components/PageHeader';
+import { t } from '../lib/i18n';
 import { ReceptionSettings } from './settings/Reception';
 import { ChannelSettings } from './settings/Channels';
 import { EpgSettingsSection } from './settings/Epg';
@@ -59,7 +60,7 @@ export function Settings({ section }: { section?: string }) {
 
 	return (
 		<Layer priority={5} className="page settings" help="settings">
-			<PageHeader icon={Cog} title="Einstellungen" />
+			<PageHeader icon={Cog} title={t('Einstellungen')} />
 			<div className="settings__body">
 				<Group id="settings-rail" className="settings__rail">
 					{sections.map((s) => (
@@ -68,7 +69,12 @@ export function Settings({ section }: { section?: string }) {
 							id={`sec-${s.id}`}
 							className={`srail ${s.id === sec.id ? 'srail--on' : ''}`}
 							autoFocus={s.id === sec.id}
-							onFocus={() => setCur(s.id)}
+							onFocus={() => {
+								setCur(s.id);
+								// kept in the screen stack: a change of the language remounts
+								// the screens, and this one opens on its section again
+								app.go({ name: 'settings', section: s.id });
+							}}
 							onOk={() => focusFirstRow()}
 							onAction={(e) => {
 								if (e.action === 'right') return focusFirstRow() || undefined;
@@ -76,14 +82,14 @@ export function Settings({ section }: { section?: string }) {
 						>
 							<s.icon className="srail__icon" />
 							<span className="srail__text">
-								<span className="srail__label">{s.label}</span>
-								<span className="srail__hint">{s.hint}</span>
+								<span className="srail__label">{t(s.label)}</span>
+								<span className="srail__hint">{t(s.hint)}</span>
 							</span>
 						</Nav>
 					))}
 				</Group>
 				<div className="settings__content" data-nav-scroll="" key={sec.id} data-help={`settings/${sec.id}`}>
-					<h2 className="settings__title">{sec.label}</h2>
+					<h2 className="settings__title">{t(sec.label)}</h2>
 					{sec.view()}
 				</div>
 			</div>

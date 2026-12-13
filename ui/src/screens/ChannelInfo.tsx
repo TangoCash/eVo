@@ -6,12 +6,13 @@ import { Badge, ChannelLogo, Clock, ColorKeys, Progress, Spinner } from '../comp
 import { MetaCast, MetaFacts, MetaImage, ProviderMark, useMeta } from '../components/Meta';
 import { hhmm, minutes, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
+import { t } from '../lib/i18n';
 import './ChannelInfo.css';
 
 const SOURCE: Record<string, string> = { sat: 'Satellit', cable: 'Kabel', terrestrial: 'DVB-T2', iptv: 'IPTV' };
 
 export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { current: Current | null; nowNext: NowNext | null; expanded: boolean; meta?: boolean; favorite: boolean }) {
-	const t = useNow(15000) / 1000;
+	const ts = useNow(15000) / 1000;
 	const ch = current?.channel;
 	if (!ch) return null;
 	const now = nowNext?.now;
@@ -46,7 +47,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 									<Star />
 								</Badge>
 							)}
-							<span className="dim">{SOURCE[ch.source]}{ch.position ? ` · ${ch.position}` : ''}{ch.group ? ` · ${ch.group}` : ''}</span>
+							<span className="dim">{SOURCE[ch.source] ? t(SOURCE[ch.source]) : undefined}{ch.position ? ` · ${ch.position}` : ''}{ch.group ? ` · ${ch.group}` : ''}</span>
 						</span>
 					</div>
 				</div>
@@ -56,20 +57,20 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 						<>
 							<div className="infobar__now">
 								<span className="infobar__label">
-									<Badge kind="live">Jetzt</Badge>
+									<Badge kind="live">{t('Jetzt')}</Badge>
 									<span className="num">
 										{hhmm(now.start)} – {hhmm(now.start + now.duration)}
 									</span>
-									<span className="dim">{remaining(now.start, now.duration, t)}</span>
+									<span className="dim">{remaining(now.start, now.duration, ts)}</span>
 								</span>
 								<span className="infobar__title clip">{now.title}</span>
 								{now.subtitle && <span className="infobar__subtitle clip">{now.subtitle}</span>}
-								<Progress value={progress(now.start, now.duration, t)} />
+								<Progress value={progress(now.start, now.duration, ts)} />
 							</div>
 							{next && (
 								<div className="infobar__next">
 									<span className="infobar__label">
-										<span className="eyebrow">Danach</span>
+										<span className="eyebrow">{t('Danach')}</span>
 										<span className="num dim">{hhmm(next.start)}</span>
 									</span>
 									<span className="infobar__next-title clip">{next.title}</span>
@@ -78,7 +79,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 							)}
 						</>
 					) : (
-						<div className="infobar__noepg dim">Keine Programminformationen</div>
+						<div className="infobar__noepg dim">{t('Keine Programminformationen')}</div>
 					)}
 				</div>
 			</div>
@@ -88,18 +89,18 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 			{expanded && !meta && now && (
 				<div className="infobar__details">
 					<div className="infobar__desc">
-						{now.genre && <span className="eyebrow">{now.genre}{now.rating ? ` · ab ${now.rating}` : ''}</span>}
-						<p className="clip-3">{now.description || 'Keine Beschreibung vorhanden.'}</p>
+						{now.genre && <span className="eyebrow">{now.genre}{now.rating ? ` · ${t('ab {n}', { n: now.rating })}` : ''}</span>}
+						<p className="clip-3">{now.description || t('Keine Beschreibung vorhanden.')}</p>
 					</div>
 					<div className="infobar__tech">
 						{video && (video.width || video.codec) && (
 							<span>
-								<span className="dim">Bild</span> {[video.width ? `${video.width}×${video.height}` : '', video.codec].filter(Boolean).join(' · ')}
+								<span className="dim">{t('Bild')}</span> {[video.width ? `${video.width}×${video.height}` : '', video.codec].filter(Boolean).join(' · ')}
 							</span>
 						)}
 						{current?.audio && current.audio.tracks[current.audio.selected] && (
 							<span>
-								<span className="dim">Ton</span> {current.audio.tracks[current.audio.selected].language} · {current.audio.tracks[current.audio.selected].codec}
+								<span className="dim">{t('Ton')}</span> {current.audio.tracks[current.audio.selected].language} · {current.audio.tracks[current.audio.selected].codec}
 							</span>
 						)}
 						{current?.ca && (
@@ -108,8 +109,8 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 								{current.ca.state === 'descrambling' && current.ca.ecm
 									? `${current.ca.ecm.system ?? current.ca.ecm.caid} · ${current.ca.via ?? ''} · ${current.ca.ecm.reader ?? ''}${current.ca.ecm.ms !== undefined ? ` · ${current.ca.ecm.ms} ms` : ''}`
 									: current.ca.state === 'waiting'
-										? `Warte auf Entschlüsselung (${current.ca.caids.join(', ')})`
-										: `Nicht entschlüsselt · CAID ${current.ca.caids.join(', ')}${current.ca.via ? ` · ${current.ca.via}` : ' · kein Softcam'}`}
+										? t('Warte auf Entschlüsselung ({caids})', { caids: current.ca.caids.join(', ') })
+										: `${t('Nicht entschlüsselt')} · CAID ${current.ca.caids.join(', ')} · ${current.ca.via || t('kein Softcam')}`}
 							</span>
 						)}
 						{current?.hbbtv && current.hbbtv.length > 0 && (
@@ -126,7 +127,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 				</div>
 			)}
 
-			<ColorKeys className="infobar__keys" red="Tonspur" green="Untertitel" yellow="Quelle" blue={favorite ? 'Favorit entfernen' : 'Favorit'} />
+			<ColorKeys className="infobar__keys" red={t('Tonspur')} green={t('Untertitel')} yellow={t('Quelle')} blue={favorite ? t('Favorit entfernen') : t('Favorit')} />
 		</div>
 	);
 }
@@ -137,13 +138,13 @@ function NowMeta({ event }: { event: EpgEvent }) {
 	if (loading)
 		return (
 			<div className="infobar__meta-panel infobar__meta-panel--empty">
-				<Spinner label="Suche Film- und Serieninfos …" />
+				<Spinner label={t('Suche Film- und Serieninfos …')} />
 			</div>
 		);
 	if (!meta)
 		return (
 			<div className="infobar__meta-panel infobar__meta-panel--empty dim">
-				Keine Film- oder Serieninfos zu „{event.title}“ gefunden.
+				{t('Keine Film- oder Serieninfos zu „{title}“ gefunden.', { title: event.title })}
 			</div>
 		);
 	const overview = meta.episode?.overview || meta.overview;

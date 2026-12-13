@@ -4,6 +4,7 @@ import { ArrowLeftRight, CloudDownload, Globe2, Hash, Info as InfoIcon, Moon, Ne
 import type { NetworkConfig, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { useAsync } from '../../lib/hooks';
+import { t } from '../../lib/i18n';
 import { Button, Row, Select, TextField, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { Badge, Spinner } from '../../components/display';
@@ -41,7 +42,7 @@ export function SystemSettingsSection() {
 		setAsk(null);
 		try {
 			await app.api.system(a);
-			app.toast(POWER[a].done, 'ok');
+			app.toast(t(POWER[a].done), 'ok');
 		} catch (e: any) {
 			app.toast(e.message, 'error');
 		}
@@ -51,11 +52,11 @@ export function SystemSettingsSection() {
 		<Group id="set-system" className="sbody">
 			<SectionLoad state={sys}>
 				{(s) => (
-					<SGroup title="Bedienung">
+					<SGroup title={t('Bedienung')}>
 						<Select
 							id="sys-lang"
 							icon={Globe2}
-							label="Sprache"
+							label={t('Sprache')}
 							value={s.language}
 							options={[
 								{ value: 'de', label: 'Deutsch' },
@@ -64,14 +65,14 @@ export function SystemSettingsSection() {
 							onChange={(language) => sys.patch({ language })}
 							autoFocus
 						/>
-						<Select id="sys-infobar" icon={InfoIcon} label="Infoleiste anzeigen" value={s.infobarSeconds} options={[3, 5, 8, 10, 0].map((v) => ({ value: v, label: v ? `${v} Sekunden` : 'bis zur nächsten Taste' }))} onChange={(infobarSeconds) => sys.patch({ infobarSeconds })} />
-						<Select id="sys-digits" icon={Hash} label="Senderwahl mit Zifferntasten" hint="so lange wird auf die nächste Ziffer gewartet" value={s.zapDigitsSeconds} options={[1, 2, 3, 4].map((v) => ({ value: v, label: `${v} ${v === 1 ? 'Sekunde' : 'Sekunden'}` }))} onChange={(zapDigitsSeconds) => sys.patch({ zapDigitsSeconds })} />
+						<Select id="sys-infobar" icon={InfoIcon} label={t('Infoleiste anzeigen')} value={s.infobarSeconds} options={[3, 5, 8, 10, 0].map((v) => ({ value: v, label: v ? t('{n} Sekunden', { n: v }) : t('bis zur nächsten Taste') }))} onChange={(infobarSeconds) => sys.patch({ infobarSeconds })} />
+						<Select id="sys-digits" icon={Hash} label={t('Senderwahl mit Zifferntasten')} hint={t('so lange wird auf die nächste Ziffer gewartet')} value={s.zapDigitsSeconds} options={[1, 2, 3, 4].map((v) => ({ value: v, label: v === 1 ? t('{n} Sekunde', { n: v }) : t('{n} Sekunden', { n: v }) }))} onChange={(zapDigitsSeconds) => sys.patch({ zapDigitsSeconds })} />
 					</SGroup>
 				)}
 			</SectionLoad>
 
 			{app.has('network') && (
-				<SGroup title="Netzwerk">
+				<SGroup title={t('Netzwerk')}>
 					<NetworkRow onOpen={() => setNetOpen(true)} />
 				</SGroup>
 			)}
@@ -81,24 +82,24 @@ export function SystemSettingsSection() {
 					<Row
 						id="sys-update"
 						icon={CloudDownload}
-						label={update?.available ? `Update ${update.version ?? ''} verfügbar` : 'Nach Updates suchen'}
-						hint={info.data ? `installiert: ${info.data.version}` : undefined}
-						value={update?.available ? <Badge kind="accent">neu</Badge> : undefined}
+						label={update?.available ? t('Update {version} verfügbar', { version: update.version ?? '' }) : t('Nach Updates suchen')}
+						hint={info.data ? t('installiert: {version}', { version: info.data.version }) : undefined}
+						value={update?.available ? <Badge kind="accent">{t('neu')}</Badge> : undefined}
 						onOk={() => (update?.available ? setAsk('update') : info.reload())}
 					/>
 				</SGroup>
 			)}
 
-			<SGroup title="Ein/Aus">
+			<SGroup title={t('Ein/Aus')}>
 				<Row id="sys-standby" icon={Moon} label="Standby" onOk={() => setAsk('standby')} />
-				<Row id="sys-restart-ui" icon={RotateCcw} label="Oberfläche neu starten" onOk={() => setAsk('restart-ui')} />
-				<Row id="sys-reboot" icon={RefreshCw} label="Receiver neu starten" onOk={() => setAsk('reboot')} />
-				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label="Zu Neutrino wechseln" hint="evo startet wieder, wenn /var/etc/.evo angelegt wird" onOk={() => setAsk('neutrino')} />}
-				<Row id="sys-shutdown" icon={PowerOff} label="Ausschalten" onOk={() => setAsk('shutdown')} />
+				<Row id="sys-restart-ui" icon={RotateCcw} label={t('Oberfläche neu starten')} onOk={() => setAsk('restart-ui')} />
+				<Row id="sys-reboot" icon={RefreshCw} label={t('Receiver neu starten')} onOk={() => setAsk('reboot')} />
+				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} hint={t('evo startet wieder, wenn /var/etc/.evo angelegt wird')} onOk={() => setAsk('neutrino')} />}
+				<Row id="sys-shutdown" icon={PowerOff} label={t('Ausschalten')} onOk={() => setAsk('shutdown')} />
 			</SGroup>
 
 			{netOpen && <NetworkSettings onClose={() => setNetOpen(false)} />}
-			{ask && <Confirm title={POWER[ask].title} text={POWER[ask].text} confirm={POWER[ask].confirm} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
+			{ask && <Confirm title={t(POWER[ask].title)} text={t(POWER[ask].text)} confirm={t(POWER[ask].confirm)} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
 		</Group>
 	);
 }
@@ -111,9 +112,9 @@ function NetworkRow({ onOpen }: { onOpen: () => void }) {
 		<Row
 			id="sys-net"
 			icon={n?.interface.startsWith('wlan') ? Wifi : Network}
-			label="Netzwerk"
-			hint={n ? `${n.interface} · ${n.dhcp ? 'DHCP' : 'fest'} · ${n.address}` : 'wird gelesen…'}
-			value={n && <Badge kind={n.connected ? 'ok' : 'error'}>{n.connected ? 'verbunden' : 'getrennt'}</Badge>}
+			label={t('Netzwerk')}
+			hint={n ? `${n.interface} · ${n.dhcp ? 'DHCP' : t('fest')} · ${n.address}` : t('wird gelesen…')}
+			value={n && <Badge kind={n.connected ? 'ok' : 'error'}>{n.connected ? t('verbunden') : t('getrennt')}</Badge>}
 			chevron
 			onOk={onOpen}
 		/>
@@ -135,13 +136,13 @@ export function NetworkSettings({ onClose }: { onClose: () => void }) {
 		if (!cur) return;
 		if (!cur.dhcp) {
 			const bad = [cur.address, cur.netmask, cur.gateway, ...cur.dns].find((v) => !IP.test(v));
-			if (bad !== undefined) return app.toast(`„${bad || 'leer'}“ ist keine IPv4-Adresse`, 'error');
+			if (bad !== undefined) return app.toast(t('„{value}“ ist keine IPv4-Adresse', { value: bad || t('leer') }), 'error');
 		}
-		if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(cur.hostname)) return app.toast('Der Name darf nur Buchstaben, Ziffern und - enthalten', 'error');
+		if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(cur.hostname)) return app.toast(t('Der Name darf nur Buchstaben, Ziffern und - enthalten'), 'error');
 		setBusy(true);
 		try {
 			await app.api.setNetwork(cur);
-			app.toast('Netzwerk gespeichert', 'ok');
+			app.toast(t('Netzwerk gespeichert'), 'ok');
 			onClose();
 		} catch (e: any) {
 			app.toast(e.message, 'error');
@@ -151,17 +152,17 @@ export function NetworkSettings({ onClose }: { onClose: () => void }) {
 
 	return (
 		<Dialog
-			title="Netzwerk"
+			title={t('Netzwerk')}
 			help="settings/system/network"
 			wide
 			onClose={onClose}
 			footer={
 				<>
 					<Button id="net-cancel" variant="ghost" onOk={onClose}>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 					<Button id="net-save" variant="primary" disabled={busy || !cur} onOk={save}>
-						Speichern
+						{t('Speichern')}
 					</Button>
 				</>
 			}
@@ -174,12 +175,12 @@ export function NetworkSettings({ onClose }: { onClose: () => void }) {
 						{cur.interface}
 						{cur.mac && <span className="num"> · {cur.mac}</span>}
 					</p>
-					<Toggle id="net-dhcp" icon={Timer} label="Automatisch (DHCP)" hint="Adresse vom Router beziehen" value={cur.dhcp} onChange={(dhcp) => set({ dhcp })} autoFocus />
-					<TextField id="net-ip" label="IP-Adresse" kind="ip" value={cur.address} disabled={cur.dhcp} onChange={(address) => set({ address })} />
-					<TextField id="net-mask" label="Netzmaske" kind="ip" value={cur.netmask} disabled={cur.dhcp} onChange={(netmask) => set({ netmask })} />
+					<Toggle id="net-dhcp" icon={Timer} label={t('Automatisch (DHCP)')} hint={t('Adresse vom Router beziehen')} value={cur.dhcp} onChange={(dhcp) => set({ dhcp })} autoFocus />
+					<TextField id="net-ip" label={t('IP-Adresse')} kind="ip" value={cur.address} disabled={cur.dhcp} onChange={(address) => set({ address })} />
+					<TextField id="net-mask" label={t('Netzmaske')} kind="ip" value={cur.netmask} disabled={cur.dhcp} onChange={(netmask) => set({ netmask })} />
 					<TextField id="net-gw" label="Gateway" kind="ip" value={cur.gateway} disabled={cur.dhcp} onChange={(gateway) => set({ gateway })} />
-					<TextField id="net-dns" label="DNS-Server" hint="mehrere mit Leerzeichen trennen" kind="text" value={cur.dns.join(' ')} disabled={cur.dhcp} onChange={(v) => set({ dns: v.split(/[\s,]+/).filter(Boolean) })} />
-					<TextField id="net-host" icon={Power} label="Gerätename" hint="so heißt der Receiver im Netzwerk" value={cur.hostname} onChange={(hostname) => set({ hostname })} />
+					<TextField id="net-dns" label={t('DNS-Server')} hint={t('mehrere mit Leerzeichen trennen')} kind="text" value={cur.dns.join(' ')} disabled={cur.dhcp} onChange={(v) => set({ dns: v.split(/[\s,]+/).filter(Boolean) })} />
+					<TextField id="net-host" icon={Power} label={t('Gerätename')} hint={t('so heißt der Receiver im Netzwerk')} value={cur.hostname} onChange={(hostname) => set({ hostname })} />
 				</Group>
 			)}
 		</Dialog>

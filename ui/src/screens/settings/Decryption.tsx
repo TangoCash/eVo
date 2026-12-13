@@ -11,11 +11,12 @@ import { Group } from '../../components/Nav';
 import { Badge } from '../../components/display';
 import { Dialog } from '../../components/Dialog';
 import { SGroup, SectionLoad } from './common';
+import { t } from '../../lib/i18n';
 
 function camState(c: Softcam): { text: string; kind: 'ok' | 'warn' | 'plain' } {
-	if (!c.running) return { text: 'gestoppt', kind: 'plain' };
-	if (!c.connected) return { text: 'läuft, nicht verbunden', kind: 'warn' };
-	return { text: 'läuft', kind: 'ok' };
+	if (!c.running) return { text: t('gestoppt'), kind: 'plain' };
+	if (!c.connected) return { text: t('läuft, nicht verbunden'), kind: 'warn' };
+	return { text: t('läuft'), kind: 'ok' };
 }
 
 export function DecryptionSettings() {
@@ -31,7 +32,7 @@ export function DecryptionSettings() {
 			{softcam && (
 				<SectionLoad state={cams}>
 					{(list) => (
-						<SGroup title="Softcams" note="Der aktive Softcam bekommt die Sender zum Entschlüsseln. Konfiguriert wird er in seiner eigenen Weboberfläche.">
+						<SGroup title="Softcams" note={t('Der aktive Softcam bekommt die Sender zum Entschlüsseln. Konfiguriert wird er in seiner eigenen Weboberfläche.')}>
 							{list.length ? (
 								list.map((c, i) => {
 									const s = camState(c);
@@ -41,7 +42,7 @@ export function DecryptionSettings() {
 											id={`cam-${c.id}`}
 											icon={c.active ? Star : KeyRound}
 											label={c.name}
-											hint={[c.version && `Version ${c.version}`, c.active && 'aktiv'].filter(Boolean).join(' · ') || undefined}
+											hint={[c.version && `Version ${c.version}`, c.active && t('aktiv')].filter(Boolean).join(' · ') || undefined}
 											value={<Badge kind={s.kind}>{s.text}</Badge>}
 											chevron
 											autoFocus={i === 0}
@@ -50,7 +51,7 @@ export function DecryptionSettings() {
 									);
 								})
 							) : (
-								<Row id="cam-none" icon={KeyRound} label="Kein Softcam installiert" hint="Softcams kommen als Paket, z. B. oscam" disabled />
+								<Row id="cam-none" icon={KeyRound} label={t('Kein Softcam installiert')} hint={t('Softcams kommen als Paket, z. B. oscam')} disabled />
 							)}
 						</SGroup>
 					)}
@@ -60,15 +61,15 @@ export function DecryptionSettings() {
 			{hasCi && (
 				<SectionLoad state={ci}>
 					{(slots) => (
-						<SGroup title="CI-Schächte">
+						<SGroup title={t('CI-Schächte')}>
 							{slots.map((s: CiSlot, i) => (
 								<Row
 									key={s.slot}
 									id={`ci-${s.slot}`}
 									icon={CreditCard}
-									label={`Schacht ${s.slot + 1}`}
-									hint={s.present ? s.name ?? 'Modul steckt' : 'leer'}
-									value={s.present ? <Badge kind={s.ready ? 'ok' : 'warn'}>{s.ready ? (s.ciPlus ? 'CI+ bereit' : 'bereit') : 'startet…'}</Badge> : undefined}
+									label={t('Schacht {n}', { n: s.slot + 1 })}
+									hint={s.present ? s.name ?? t('Modul steckt') : t('leer')}
+									value={s.present ? <Badge kind={s.ready ? 'ok' : 'warn'}>{s.ready ? (s.ciPlus ? t('CI+ bereit') : t('bereit')) : t('startet…')}</Badge> : undefined}
 									autoFocus={!softcam && i === 0}
 								/>
 							))}
@@ -77,7 +78,7 @@ export function DecryptionSettings() {
 				</SectionLoad>
 			)}
 
-			{!softcam && !hasCi && <SGroup note="Für die Entschlüsselung ist kein Modul installiert (ca-softcam, ci)." />}
+			{!softcam && !hasCi && <SGroup note={t('Für die Entschlüsselung ist kein Modul installiert (ca-softcam, ci).')} />}
 
 			{open && (
 				<CamDialog
@@ -112,7 +113,7 @@ function CamDialog({ cam, onClose, onChanged }: { cam: Softcam; onClose: () => v
 			onClose={onClose}
 			footer={
 				<Button id="cam-close" variant="ghost" onOk={onClose}>
-					Schließen
+					{t('Schließen')}
 				</Button>
 			}
 		>
@@ -120,16 +121,16 @@ function CamDialog({ cam, onClose, onChanged }: { cam: Softcam; onClose: () => v
 				<p className="sgroup__note">
 					<Badge kind={s.kind}>{s.text}</Badge> {cam.version && `Version ${cam.version}`}
 				</p>
-				{!cam.active && <Row id="cam-activate" icon={Star} label="Als aktiven Softcam verwenden" hint="startet ihn und stoppt den bisherigen" disabled={busy} autoFocus onOk={() => run('activate', 'ist jetzt aktiv')} />}
+				{!cam.active && <Row id="cam-activate" icon={Star} label={t('Als aktiven Softcam verwenden')} hint={t('startet ihn und stoppt den bisherigen')} disabled={busy} autoFocus onOk={() => run('activate', t('ist jetzt aktiv'))} />}
 				{cam.running ? (
 					<>
-						<Row id="cam-restart" icon={RotateCw} label="Neu starten" disabled={busy} autoFocus={cam.active} onOk={() => run('restart', 'neu gestartet')} />
-						<Row id="cam-stop" icon={Square} label="Stoppen" disabled={busy} onOk={() => run('stop', 'gestoppt')} />
+						<Row id="cam-restart" icon={RotateCw} label={t('Neu starten')} disabled={busy} autoFocus={cam.active} onOk={() => run('restart', t('neu gestartet'))} />
+						<Row id="cam-stop" icon={Square} label={t('Stoppen')} disabled={busy} onOk={() => run('stop', t('gestoppt'))} />
 					</>
 				) : (
-					<Row id="cam-start" icon={Play} label="Starten" disabled={busy} autoFocus={cam.active} onOk={() => run('start', 'gestartet')} />
+					<Row id="cam-start" icon={Play} label={t('Starten')} disabled={busy} autoFocus={cam.active} onOk={() => run('start', t('gestartet'))} />
 				)}
-				{cam.webif && <Row id="cam-webif" icon={ExternalLink} label="Weboberfläche" hint="im Browser am PC oder Handy öffnen" value={<span className="num">{cam.webif}</span>} />}
+				{cam.webif && <Row id="cam-webif" icon={ExternalLink} label={t('Weboberfläche')} hint={t('im Browser am PC oder Handy öffnen')} value={<span className="num">{cam.webif}</span>} />}
 			</Group>
 		</Dialog>
 	);

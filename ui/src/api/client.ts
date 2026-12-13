@@ -1,6 +1,7 @@
 /* Backend against evod's HTTP API (docs/API.md). */
 import { ApiError, type Backend } from './backend';
 import type { Channel, Current, MetaInfo, ServerEvent } from './types';
+import { t } from '../lib/i18n';
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
 	let res: Response;
@@ -11,7 +12,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 			body: body !== undefined ? JSON.stringify(body) : undefined,
 		});
 	} catch (e) {
-		throw new ApiError(0, 'unreachable', 'Die Box antwortet nicht');
+		throw new ApiError(0, 'unreachable', t('Die Box antwortet nicht'));
 	}
 	if (res.status === 204) return undefined as T;
 	const text = await res.text();

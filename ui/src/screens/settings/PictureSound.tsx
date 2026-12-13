@@ -2,6 +2,7 @@
 import { AudioLines, Captions, Languages, Monitor, PictureInPicture2, Proportions, Ratio, Scaling, Tv } from 'lucide-react';
 import type { PipPosition, PipSize, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
+import { t } from '../../lib/i18n';
 import { Select, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { SGroup, SectionLoad, useSettings } from './common';
@@ -25,15 +26,15 @@ export function PictureSoundSettings() {
 			<SectionLoad state={sys}>
 				{(s) => (
 					<>
-						<SGroup title="Bild">
+						<SGroup title={t('Bild')}>
 							<Select
 								id="av-res"
 								icon={Monitor}
-								label="Auflösung"
-								hint={`${s.videoMode ? `Jetzt ${s.videoMode} · ` : ''}Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet`}
+								label={t('Auflösung')}
+								hint={s.videoMode ? t('Jetzt {mode} · Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet', { mode: s.videoMode }) : t('Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet')}
 								value={s.resolution}
 								options={[
-									{ value: 'auto', label: 'Automatisch' },
+									{ value: 'auto', label: t('Automatisch') },
 									{ value: '720p50', label: '720p 50 Hz' },
 									{ value: '1080i50', label: '1080i 50 Hz' },
 									{ value: '1080p50', label: '1080p 50 Hz' },
@@ -45,7 +46,7 @@ export function PictureSoundSettings() {
 							<Select
 								id="av-aspect"
 								icon={Ratio}
-								label="Fernseher"
+								label={t('Fernseher')}
 								value={s.aspect}
 								options={[
 									{ value: '16:9', label: '16:9' },
@@ -56,68 +57,68 @@ export function PictureSoundSettings() {
 							<Select
 								id="av-mode"
 								icon={Proportions}
-								label="Andere Formate"
-								hint="wie Sendungen in einem anderen Format gezeigt werden"
+								label={t('Andere Formate')}
+								hint={t('wie Sendungen in einem anderen Format gezeigt werden')}
 								value={s.aspectMode}
 								options={[
-									{ value: 'letterbox', label: 'Ganz zeigen (Balken)' },
+									{ value: 'letterbox', label: t('Ganz zeigen (Balken)') },
 									{ value: 'panscan', label: 'Pan & Scan' },
-									{ value: 'bestfit', label: 'Bestmöglich' },
-									{ value: 'fill', label: 'Bild füllen (verzerrt)' },
+									{ value: 'bestfit', label: t('Bestmöglich') },
+									{ value: 'fill', label: t('Bild füllen (verzerrt)') },
 								]}
 								onChange={(aspectMode) => sys.patch({ aspectMode })}
 							/>
 						</SGroup>
 
-						<SGroup title="Ton">
+						<SGroup title={t('Ton')}>
 							<Select
 								id="av-digital"
 								icon={AudioLines}
-								label="Digitalton (HDMI, S/PDIF)"
-								hint="Durchreichen: AC3/E-AC3 geht unverändert an den AV-Receiver"
+								label={t('Digitalton (HDMI, S/PDIF)')}
+								hint={t('Durchreichen: AC3/E-AC3 geht unverändert an den AV-Receiver')}
 								value={s.audioDigital}
 								options={[
-									{ value: 'passthrough', label: 'Durchreichen' },
+									{ value: 'passthrough', label: t('Durchreichen') },
 									{ value: 'pcm', label: 'PCM (Stereo)' },
 								]}
 								onChange={(audioDigital) => sys.patch({ audioDigital })}
 							/>
-							<Select id="av-alang" icon={Languages} label="Bevorzugte Tonspur" value={s.audioLanguage} options={AUDIO_LANGS} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
-							<Select id="av-sub" icon={Captions} label="Untertitel" value={s.subtitleLanguage} options={[{ value: 'off', label: 'Aus' }, ...AUDIO_LANGS.filter((l) => l.value !== 'orig')]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
+							<Select id="av-alang" icon={Languages} label={t('Bevorzugte Tonspur')} value={s.audioLanguage} options={AUDIO_LANGS.map((o) => ({ ...o, label: t(o.label) }))} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
+							<Select id="av-sub" icon={Captions} label={t('Untertitel')} value={s.subtitleLanguage} options={[{ value: 'off', label: t('Aus') }, ...AUDIO_LANGS.filter((l) => l.value !== 'orig').map((o) => ({ ...o, label: t(o.label) }))]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
 						</SGroup>
 
 						{app.has('pip') && app.pip && (
-							<SGroup title="Bild im Bild" note="Ein- und ausschalten mit der PIP-Taste (⏮), tauschen mit ⏭; in der Senderliste nimmt ⏮ den gewählten Sender.">
+							<SGroup title={t('Bild im Bild')} note={t('Ein- und ausschalten mit der PIP-Taste (⏮), tauschen mit ⏭; in der Senderliste nimmt ⏮ den gewählten Sender.')}>
 								<Select<PipPosition>
 									id="av-pip-pos"
 									icon={PictureInPicture2}
 									label="Position"
 									value={app.pip.position}
 									options={[
-										{ value: 'top-left', label: 'Oben links' },
-										{ value: 'top-right', label: 'Oben rechts' },
-										{ value: 'bottom-left', label: 'Unten links' },
-										{ value: 'bottom-right', label: 'Unten rechts' },
+										{ value: 'top-left', label: t('Oben links') },
+										{ value: 'top-right', label: t('Oben rechts') },
+										{ value: 'bottom-left', label: t('Unten links') },
+										{ value: 'bottom-right', label: t('Unten rechts') },
 									]}
 									onChange={(position) => app.api.setPip({ position }).catch((e) => app.toast(e.message, 'error'))}
 								/>
 								<Select<PipSize>
 									id="av-pip-size"
 									icon={Scaling}
-									label="Größe"
+									label={t('Größe')}
 									value={app.pip.size}
 									options={[
-										{ value: 'small', label: 'Klein' },
-										{ value: 'medium', label: 'Mittel' },
-										{ value: 'large', label: 'Groß' },
+										{ value: 'small', label: t('Klein') },
+										{ value: 'medium', label: t('Mittel') },
+										{ value: 'large', label: t('Groß') },
 									]}
 									onChange={(size) => app.api.setPip({ size }).catch((e) => app.toast(e.message, 'error'))}
 								/>
 							</SGroup>
 						)}
 
-						<SGroup title="Fernseher">
-							<Toggle id="av-cec" icon={Tv} label="HDMI-CEC" hint="Fernseher mit dem Receiver ein- und ausschalten, Lautstärke über den Fernseher" value={s.hdmiCec} onChange={(hdmiCec) => sys.patch({ hdmiCec })} />
+						<SGroup title={t('Fernseher')}>
+							<Toggle id="av-cec" icon={Tv} label="HDMI-CEC" hint={t('Fernseher mit dem Receiver ein- und ausschalten, Lautstärke über den Fernseher')} value={s.hdmiCec} onChange={(hdmiCec) => sys.patch({ hdmiCec })} />
 						</SGroup>
 					</>
 				)}

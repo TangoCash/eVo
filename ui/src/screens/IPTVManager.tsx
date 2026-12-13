@@ -16,6 +16,7 @@ import { Button, Select, TextField } from '../components/controls';
 import { Keyboard } from '../components/Keyboard';
 import { useAsync } from '../lib/hooks';
 import { dayLabel, hhmm } from '../lib/format';
+import { t } from '../lib/i18n';
 import './IPTVManager.css';
 
 const UPDATE: Record<Playlist['autoUpdate'], string> = { off: 'Nie', start: 'Beim Start', daily: 'Täglich' };
@@ -50,7 +51,7 @@ export function IPTVManager() {
 		try {
 			const r = await api.refreshPlaylist(p.id);
 			lists.set(playlists.map((x) => (x.id === p.id ? r : x)));
-			app.toast(`„${p.name}“ wird neu geladen`);
+			app.toast(t('„{name}“ wird neu geladen', { name: p.name }));
 		} catch (e: any) {
 			app.toast(e.message, 'error');
 		}
@@ -63,7 +64,7 @@ export function IPTVManager() {
 			await api.deletePlaylist(p.id);
 			lists.set(playlists.filter((x) => x.id !== p.id));
 			setSel(null);
-			app.toast(`„${p.name}“ gelöscht`, 'ok');
+			app.toast(t('„{title}“ gelöscht', { title: p.name }), 'ok');
 		} catch (e: any) {
 			app.toast(e.message, 'error');
 		}
@@ -84,7 +85,7 @@ export function IPTVManager() {
 				title="IPTV"
 				extra={
 					<span className="dim num">
-						{playlists.length} Playlists · {playlists.reduce((n, p) => n + p.channelCount, 0)} Sender
+						{playlists.length === 1 ? t('1 Playlist') : t('{n} Playlists', { n: playlists.length })} · {((c) => (c === 1 ? t('1 Sender') : t('{n} Sender', { n: c })))(playlists.reduce((n, p) => n + p.channelCount, 0))}
 					</span>
 				}
 			/>
@@ -122,27 +123,27 @@ export function IPTVManager() {
 										<Tv /> {p.channelCount}
 									</span>
 									<span>
-										<CalendarClock /> {p.epgUrl ? 'XMLTV' : 'kein EPG'}
+										<CalendarClock /> {p.epgUrl ? 'XMLTV' : t('kein EPG')}
 									</span>
-									<span className="dim">{p.updated ? `${dayLabel(p.updated)} ${hhmm(p.updated)}` : 'nie geladen'}</span>
+									<span className="dim">{p.updated ? `${dayLabel(p.updated)} ${hhmm(p.updated)}` : t('nie geladen')}</span>
 								</span>
 								{p.status === 'error' && p.error && <span className="plcard__error clip">{p.error}</span>}
 							</Nav>
 						))}
 						<Button id="pl-add" icon={Plus} variant="primary" className="iptv__add" autoFocus={!playlists.length} onOk={() => setEditing('new')}>
-							Playlist hinzufügen
+							{t('Playlist hinzufügen')}
 						</Button>
 					</Group>
 
 					{current ? (
 						<PlaylistChannels key={current.id} playlist={current} />
 					) : (
-						<Empty icon={ListVideo} title="Noch keine Playlist" text="Eine M3U- oder M3U8-Adresse (http/https) oder eine Datei auf der Box hinzufügen. Sender, Gruppen, Logos und die XMLTV-Adresse werden übernommen." />
+						<Empty icon={ListVideo} title={t('Noch keine Playlist')} text={t('Eine M3U- oder M3U8-Adresse (http/https) oder eine Datei auf der Box hinzufügen. Sender, Gruppen, Logos und die XMLTV-Adresse werden übernommen.')} />
 					)}
 				</div>
 			)}
 
-			<ColorKeys className="iptv__keys" red="Löschen" green="Neu laden" yellow="Bearbeiten" blue="Suchen" />
+			<ColorKeys className="iptv__keys" red={t('Löschen')} green={t('Neu laden')} yellow={t('Bearbeiten')} blue={t('Suchen')} />
 
 			{editing && (
 				<PlaylistEditor
@@ -163,9 +164,9 @@ export function IPTVManager() {
 			)}
 			{deleting && (
 				<Confirm
-					title={`„${deleting.name}“ löschen?`}
-					text={`Die Playlist und ihre ${deleting.channelCount} Sender verschwinden aus allen Listen. Die Quelle selbst bleibt unberührt.`}
-					confirm="Löschen"
+					title={t('„{title}“ löschen?', { title: deleting.name })}
+					text={t('Die Playlist und ihre {n} Sender verschwinden aus allen Listen. Die Quelle selbst bleibt unberührt.', { n: deleting.channelCount })}
+					confirm={t('Löschen')}
 					danger
 					onCancel={() => setDeleting(null)}
 					onConfirm={remove}
@@ -179,13 +180,13 @@ function PlaylistStatus({ p }: { p: Playlist }) {
 	if (p.status === 'updating')
 		return (
 			<Badge kind="accent">
-				<Loader2 className="spin" /> Lädt
+				<Loader2 className="spin" /> {t('Lädt')}
 			</Badge>
 		);
 	if (p.status === 'error')
 		return (
 			<Badge kind="error">
-				<AlertTriangle /> Fehler
+				<AlertTriangle /> {t('Fehler')}
 			</Badge>
 		);
 	return null;
@@ -224,11 +225,11 @@ function PlaylistChannels({ playlist }: { playlist: Playlist }) {
 		<section className="iptv__chans">
 			<Group id="iptv-groups" className="iptv__groups">
 				<Nav id="grp-all" className={`chip ${!group ? 'chip--on' : ''}`} onOk={() => setGroup('')}>
-					Alle <span className="num dim">{chans.data?.length ?? ''}</span>
+					{t('Alle')} <span className="num dim">{chans.data?.length ?? ''}</span>
 				</Nav>
 				{groups.map(([g, n]) => (
 					<Nav key={g} id={`grp-${g}`} className={`chip ${group === g ? 'chip--on' : ''}`} onOk={() => setGroup(g)}>
-						{g} <span className="num dim">{n}</span>
+						{g === 'Ohne Gruppe' ? t('Ohne Gruppe') : g} <span className="num dim">{n}</span>
 					</Nav>
 				))}
 				{query && (
@@ -243,7 +244,7 @@ function PlaylistChannels({ playlist }: { playlist: Playlist }) {
 			) : !chans.data ? (
 				<Spinner />
 			) : !items.length ? (
-				<Empty icon={Tv} title={chans.data.length ? 'Keine Treffer' : playlist.status === 'error' ? 'Playlist nicht lesbar' : 'Keine Sender'} text={playlist.status === 'error' ? playlist.error : undefined} />
+				<Empty icon={Tv} title={chans.data.length ? t('Keine Treffer') : playlist.status === 'error' ? t('Playlist nicht lesbar') : t('Keine Sender')} text={playlist.status === 'error' ? playlist.error : undefined} />
 			) : (
 				<VirtualList
 					id="iptv-channels"
@@ -259,11 +260,11 @@ function PlaylistChannels({ playlist }: { playlist: Playlist }) {
 							<span className="ichrow__text">
 								<span className="ichrow__name clip">{c.name}</span>
 								<span className="ichrow__meta clip">
-									{c.group ?? 'Ohne Gruppe'}
+									{c.group ?? t('Ohne Gruppe')}
 									{c.tvgId ? ` · tvg-id ${c.tvgId}` : ''}
 								</span>
 							</span>
-							{c.tvgId ? <Badge kind="ok">EPG</Badge> : <Badge>ohne EPG</Badge>}
+							{c.tvgId ? <Badge kind="ok">EPG</Badge> : <Badge>{t('ohne EPG')}</Badge>}
 						</div>
 					)}
 				/>
@@ -271,7 +272,7 @@ function PlaylistChannels({ playlist }: { playlist: Playlist }) {
 
 			{searching && (
 				<Keyboard
-					title="Sender suchen"
+					title={t('Sender suchen')}
 					value={query}
 					kind="text"
 					onDone={(v) => {
@@ -297,12 +298,12 @@ function PlaylistEditor({ playlist, onClose, onSaved, onDelete }: { playlist: Pl
 	const valid = v.location.trim() !== '' && (v.kind === 'file' ? v.location.startsWith('/') : /^https?:\/\/./.test(v.location));
 
 	const save = async () => {
-		if (!valid) return toast(v.kind === 'file' ? 'Der Pfad muss mit / beginnen' : 'Die Adresse muss mit http:// oder https:// beginnen', 'error');
+		if (!valid) return toast(v.kind === 'file' ? t('Der Pfad muss mit / beginnen') : t('Die Adresse muss mit http:// oder https:// beginnen'), 'error');
 		setBusy(true);
 		const input = { ...v, name: v.name.trim() || nameFrom(v.location), epgUrl: v.epgUrl?.trim() || undefined };
 		try {
 			onSaved(playlist ? await api.updatePlaylist(playlist.id, input) : await api.addPlaylist(input));
-			toast(playlist ? 'Playlist gespeichert' : `„${input.name}“ wird importiert`, 'ok');
+			toast(playlist ? t('Playlist gespeichert') : t('„{name}“ wird importiert', { name: input.name }), 'ok');
 		} catch (e: any) {
 			toast(e.message, 'error');
 			setBusy(false);
@@ -311,21 +312,21 @@ function PlaylistEditor({ playlist, onClose, onSaved, onDelete }: { playlist: Pl
 
 	return (
 		<Dialog
-			title={playlist ? 'Playlist bearbeiten' : 'Playlist hinzufügen'}
+			title={playlist ? t('Playlist bearbeiten') : t('Playlist hinzufügen')}
 			help="iptv/edit"
 			onClose={onClose}
 			footer={
 				<>
 					{playlist && (
 						<Button id="ple-del" icon={Trash2} variant="danger" onOk={() => onDelete(playlist)}>
-							Löschen
+							{t('Löschen')}
 						</Button>
 					)}
 					<Button id="ple-cancel" variant="ghost" onOk={onClose}>
-						Abbrechen
+						{t('Abbrechen')}
 					</Button>
 					<Button id="ple-save" variant="primary" disabled={busy || !valid} onOk={save}>
-						{playlist ? 'Speichern' : 'Importieren'}
+						{playlist ? t('Speichern') : t('Importieren')}
 					</Button>
 				</>
 			}
@@ -333,20 +334,20 @@ function PlaylistEditor({ playlist, onClose, onSaved, onDelete }: { playlist: Pl
 			<Group id="ple-fields" className="ple">
 				<Select
 					id="ple-kind"
-					label="Quelle"
+					label={t('Quelle')}
 					icon={v.kind === 'url' ? Globe : FileText}
 					value={v.kind}
 					options={[
-						{ value: 'url', label: 'Adresse (http/https)' },
-						{ value: 'file', label: 'Datei auf der Box' },
+						{ value: 'url', label: t('Adresse (http/https)') },
+						{ value: 'file', label: t('Datei auf der Box') },
 					]}
 					onChange={(kind) => set({ kind })}
 					autoFocus={!playlist}
 				/>
-				<TextField id="ple-loc" label={v.kind === 'url' ? 'M3U-Adresse' : 'Pfad'} value={v.location} kind={v.kind === 'url' ? 'url' : 'text'} placeholder={v.kind === 'url' ? 'https://…/liste.m3u8' : '/media/hdd/iptv/liste.m3u'} onChange={(location) => set({ location: location.trim() })} autoFocus={!!playlist} />
-				<TextField id="ple-name" label="Name" value={v.name} placeholder={v.location ? nameFrom(v.location) : 'aus der Adresse'} onChange={(name) => set({ name })} />
-				<TextField id="ple-epg" label="XMLTV-Adresse" hint="leer: url-tvg aus der Playlist" value={v.epgUrl ?? ''} kind="url" placeholder="automatisch" onChange={(epgUrl) => set({ epgUrl: epgUrl.trim() })} />
-				<Select id="ple-upd" label="Automatisch aktualisieren" value={v.autoUpdate} options={(Object.keys(UPDATE) as Playlist['autoUpdate'][]).map((k) => ({ value: k, label: UPDATE[k] }))} onChange={(autoUpdate) => set({ autoUpdate })} />
+				<TextField id="ple-loc" label={v.kind === 'url' ? t('M3U-Adresse') : t('Pfad')} value={v.location} kind={v.kind === 'url' ? 'url' : 'text'} placeholder={v.kind === 'url' ? t('https://…/liste.m3u8') : t('/media/hdd/iptv/liste.m3u')} onChange={(location) => set({ location: location.trim() })} autoFocus={!!playlist} />
+				<TextField id="ple-name" label={t('Name')} value={v.name} placeholder={v.location ? nameFrom(v.location) : t('aus der Adresse')} onChange={(name) => set({ name })} />
+				<TextField id="ple-epg" label={t('XMLTV-Adresse')} hint={t('leer: url-tvg aus der Playlist')} value={v.epgUrl ?? ''} kind="url" placeholder={t('automatisch')} onChange={(epgUrl) => set({ epgUrl: epgUrl.trim() })} />
+				<Select id="ple-upd" label={t('Automatisch aktualisieren')} value={v.autoUpdate} options={(Object.keys(UPDATE) as Playlist['autoUpdate'][]).map((k) => ({ value: k, label: t(UPDATE[k]) }))} onChange={(autoUpdate) => set({ autoUpdate })} />
 			</Group>
 		</Dialog>
 	);

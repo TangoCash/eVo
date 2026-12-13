@@ -11,6 +11,7 @@ import type { NeutrinoImportPart } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { Dialog } from '../../components/Dialog';
 import { Button } from '../../components/controls';
+import { t } from '../../lib/i18n';
 import './NeutrinoImport.css';
 
 type Mode = 'overwrite' | 'merge';
@@ -31,18 +32,18 @@ function summary(part: NeutrinoImportPart, mode: Mode, r: Record<string, unknown
 	switch (part) {
 		case 'channels':
 			return mode === 'overwrite'
-				? `${n(r.channels)} Sender in ${n(r.lists)} Listen`
-				: [`${n(r.channelsAdded)} Sender neu`, `${n(r.channelsUpdated)} geändert`, `${n(r.listsAdded)} Listen neu`, `${n(r.listsGrown)} ergänzt`, `${n(r.favoritesAdded)} Favoriten neu`].join(' · ');
+				? t('{n} Sender in {lists} Listen', { n: n(r.channels), lists: n(r.lists) })
+				: [t('{n} Sender neu', { n: n(r.channelsAdded) }), t('{n} geändert', { n: n(r.channelsUpdated) }), t('{n} Listen neu', { n: n(r.listsAdded) }), t('{n} ergänzt', { n: n(r.listsGrown) }), t('{n} Favoriten neu', { n: n(r.favoritesAdded) })].join(' · ');
 		case 'tuners':
-			return n(r.tunersChanged) ? `${n(r.tunersChanged)} Tuner geändert${n(r.lnbsAdded) ? ` (${n(r.lnbsAdded)} Satelliten neu)` : ''}` : 'unverändert';
+			return n(r.tunersChanged) ? `${t('{n} Tuner geändert', { n: n(r.tunersChanged) })}${n(r.lnbsAdded) ? ` (${t('{n} Satelliten neu', { n: n(r.lnbsAdded) })})` : ''}` : t('unverändert');
 		case 'recordings':
-			return typeof r.dir === 'string' ? r.dir : 'unverändert';
+			return typeof r.dir === 'string' ? r.dir : t('unverändert');
 		case 'weather':
-			return [r.place ? 'Ort übernommen' : '', r.key ? 'Schlüssel übernommen' : ''].filter(Boolean).join(' · ') || 'unverändert';
+			return [r.place ? t('Ort übernommen') : '', r.key ? t('Schlüssel übernommen') : ''].filter(Boolean).join(' · ') || t('unverändert');
 		case 'meta':
-			return r.key ? 'Schlüssel übernommen' : 'unverändert';
+			return r.key ? t('Schlüssel übernommen') : t('unverändert');
 		case 'logos':
-			return r.added && typeof r.dir === 'string' ? r.dir : 'unverändert';
+			return r.added && typeof r.dir === 'string' ? r.dir : t('unverändert');
 	}
 }
 
@@ -70,25 +71,25 @@ export function NeutrinoImportDialog({ onClose, onDone }: { onClose: () => void;
 
 	return (
 		<Dialog
-			title="Von Neutrino übernehmen"
+			title={t('Von Neutrino übernehmen')}
 			help="settings/reception/import"
 			onClose={() => (mode && !done ? undefined : onClose())}
 			footer={
 				!mode ? (
 					<>
 						<Button id="ni-cancel" onOk={onClose}>
-							Abbrechen
+							{t('Abbrechen')}
 						</Button>
 						<Button id="ni-merge" variant="primary" onOk={() => run('merge')} autoFocus>
-							Zusammenführen
+							{t('Zusammenführen')}
 						</Button>
 						<Button id="ni-overwrite" variant="danger" onOk={() => run('overwrite')}>
-							Überschreiben
+							{t('Überschreiben')}
 						</Button>
 					</>
 				) : done ? (
 					<Button id="ni-close" variant="primary" onOk={onClose} autoFocus>
-						Fertig
+						{t('Fertig')}
 					</Button>
 				) : undefined
 			}
@@ -96,15 +97,16 @@ export function NeutrinoImportDialog({ onClose, onDone }: { onClose: () => void;
 			{!mode && (
 				<>
 					<p className="dialog__text">
-						Neutrinos Listen und Einstellungen noch einmal in evos eigene Dateien übernehmen – nach einem Suchlauf oder neuen Favoriten in Neutrino.
+						{t('Neutrinos Listen und Einstellungen noch einmal in evos eigene Dateien übernehmen – nach einem Suchlauf oder neuen Favoriten in Neutrino.')}
 					</p>
 					<ul className="nimport__list">
 						{parts.map((p) => (
-							<li key={p.part}>{p.label}</li>
+							<li key={p.part}>{t(p.label)}</li>
 						))}
 					</ul>
 					<p className="dialog__text muted">
-						<b>Zusammenführen</b> fügt neue Sender und Listen hinzu, ergänzt gleichnamige Listen und Favoriten und füllt fehlende Einstellungen. <b>Überschreiben</b> ersetzt evos Listen und Einstellungen durch Neutrinos; evos Favoriten bleiben, soweit ihre Sender noch da sind.
+						<b>{t('Zusammenführen')}</b> {t('fügt neue Sender und Listen hinzu, ergänzt gleichnamige Listen und Favoriten und füllt fehlende Einstellungen.')} <b>{t('Überschreiben')}</b>{' '}
+						{t('ersetzt evos Listen und Einstellungen durch Neutrinos; evos Favoriten bleiben, soweit ihre Sender noch da sind.')}
 					</p>
 				</>
 			)}
@@ -115,7 +117,7 @@ export function NeutrinoImportDialog({ onClose, onDone }: { onClose: () => void;
 						return (
 							<li key={p.part}>
 								{r ? r.ok ? <Check className="nimport__ok" /> : <CircleAlert className="nimport__err" /> : <span className="spinner nimport__spin" />}
-								<span className="nimport__label">{p.label}</span>
+								<span className="nimport__label">{t(p.label)}</span>
 								<span className="nimport__text muted">{r?.text ?? '…'}</span>
 							</li>
 						);

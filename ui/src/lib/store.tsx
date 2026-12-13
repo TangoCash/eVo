@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
-import { getLang, setLang, type Lang } from './i18n';
+import { getLang, setLang, t, type Lang } from './i18n';
 import type { AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
@@ -150,7 +150,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 				setCurrent(c);
 				loadNowNext(c.channel?.id);
 			},
-			(e) => toast(`Keine Verbindung zum Receiver: ${e.message}`, 'error'),
+			(e) => toast(t('Keine Verbindung zum Receiver: {error}', { error: e.message }), 'error'),
 		);
 		api.volume().then(setVolume, () => undefined);
 		api.channels('fav').then((l) => setFavorites(new Set(l.map((c) => c.id))), () => undefined);
@@ -182,15 +182,15 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			}
 			else if (e.type === 'pip') {
 				const { type: _t, error, failed, ...state } = e;
-				if (error) toast(`Bild im Bild${failed ? ` (${failed})` : ''}: ${error}`, 'error');
+				if (error) toast(failed ? t('Bild im Bild ({failed}): {error}', { failed, error }) : t('Bild im Bild: {error}', { error }), 'error');
 				// it ended without being asked to: say why
 				else if (pipActive.current && !state.active && state.problem === 'tuner-taken')
-					toast('Bild im Bild beendet: der Tuner wird für Live-TV oder eine Aufnahme gebraucht');
+					toast(t('Bild im Bild beendet: der Tuner wird für Live-TV oder eine Aufnahme gebraucht'));
 				pipActive.current = state.active;
 				setPip(state);
 			}
 			// the box plays the channel again after a playback (event zap)
-			else if (e.type === 'playback' && !e.active && e.reason === 'ended') toast(`${e.title || 'Wiedergabe'} ist zu Ende`);
+			else if (e.type === 'playback' && !e.active && e.reason === 'ended') toast(e.title ? t('{title} ist zu Ende', { title: e.title }) : t('Wiedergabe ist zu Ende'));
 			else if (e.type === 'standby') {
 				setStandby(e.on);
 				// standby lands in live TV; waking up shows the infobar there
@@ -227,7 +227,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 				setCurrent(c);
 				loadNowNext(c.channel?.id);
 			} catch (e: any) {
-				toast(`Umschalten fehlgeschlagen: ${e.message}`, 'error');
+				toast(t('Umschalten fehlgeschlagen: {error}', { error: e.message }), 'error');
 			}
 		},
 		[api, loadNowNext, toast],
@@ -243,7 +243,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 				setCurrent(c);
 				loadNowNext(c.channel?.id);
 			} catch (e: any) {
-				toast(`Umschalten fehlgeschlagen: ${e.message}`, 'error');
+				toast(t('Umschalten fehlgeschlagen: {error}', { error: e.message }), 'error');
 			}
 		},
 		[api, loadNowNext, toast],
@@ -281,10 +281,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 				const order = await api.channels('fav').then((l) => l.map((c) => c.id));
 				const ids = had ? order.filter((x) => x !== ch.id) : [...order.filter((x) => x !== ch.id), ch.id];
 				await api.setFavorites(ids);
-				toast(had ? `${ch.name} aus den Favoriten entfernt` : `${ch.name} zu den Favoriten hinzugefügt`, 'ok');
+				toast(had ? t('{name} aus den Favoriten entfernt', { name: ch.name }) : t('{name} zu den Favoriten hinzugefügt', { name: ch.name }), 'ok');
 			} catch (e: any) {
 				setFavorites(favorites);
-				toast(`Favoriten nicht gespeichert: ${e.message}`, 'error');
+				toast(t('Favoriten nicht gespeichert: {error}', { error: e.message }), 'error');
 			}
 		},
 		[api, favorites, toast],
@@ -300,7 +300,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	);
 
 	const swapPip = useCallback(() => {
-		if (!pip?.active) return toast('Bild im Bild ist aus');
+		if (!pip?.active) return toast(t('Bild im Bild ist aus'));
 		api.swapPip().catch((e) => toast(e.message, 'error'));
 	}, [api, pip, toast]);
 

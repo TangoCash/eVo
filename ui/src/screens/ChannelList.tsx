@@ -16,7 +16,8 @@ import { Keyboard } from '../components/Keyboard';
 import { Confirm } from '../components/Dialog';
 import { hhmm, minutes, progress } from '../lib/format';
 import { useNow } from '../lib/hooks';
-import { GROUP_LABEL, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
+import { t } from '../lib/i18n';
+import { bouquetName, GROUP_LABEL, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
 import './ChannelList.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -54,7 +55,7 @@ let lastChannel: Record<string, string> = {};
 export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean; initialBouquet?: string; onClose: () => void }) {
 	const app = useApp();
 	const { api, current, favorites } = app;
-	const t = useNow(30000) / 1000;
+	const ts = useNow(30000) / 1000;
 	const [bouquets, setBouquets] = useState<Bouquet[]>();
 	const [bouquetId, setBouquetId] = useState<string | undefined>(initialBouquet ?? lastBouquet[radio ? 'r' : 't']);
 	const [channels, setChannels] = useState<Channel[]>();
@@ -127,7 +128,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	const hasEpg = app.has('epg');
 	useEffect(() => {
 		if (!hasEpg || !shown?.length) return;
-		const ids = shown.slice(Math.max(0, index - 12), index + 16).map((c) => c.id).filter((id) => !epg[id] || (epg[id].now && epg[id].now!.start + epg[id].now!.duration < t));
+		const ids = shown.slice(Math.max(0, index - 12), index + 16).map((c) => c.id).filter((id) => !epg[id] || (epg[id].now && epg[id].now!.start + epg[id].now!.duration < ts));
 		if (!ids.length) return;
 		const timer = window.setTimeout(() => {
 			api.nowNext(ids).then((l) => setEpg((e) => ({ ...e, ...Object.fromEntries(l.map((n) => [n.channelId, n])) })), () => undefined);
@@ -167,7 +168,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	// yellow: the other group, with the list last shown there
 	const switchGroup = () => {
 		if (!bouquets) return;
-		if (!hasProviders) return app.toast('Keine Anbieter-Listen – sie kommen mit dem Suchlauf (bouquets.xml)');
+		if (!hasProviders) return app.toast(t('Keine Anbieter-Listen – sie kommen mit dem Suchlauf (bouquets.xml)'));
 		const last = lastInGroup[(radio ? 'r' : 't') + other];
 		setGroup(other);
 		setBouquetId(last && bouquets.some((b) => b.id === last) ? last : firstOf(bouquets, other));
@@ -189,7 +190,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 		setMoving(null);
 		try {
 			await api.moveChannel(bouquetId, id, index);
-			app.toast('Reihenfolge gespeichert', 'ok');
+			app.toast(t('Reihenfolge gespeichert'), 'ok');
 		} catch (e: any) {
 			app.toast(e.message, 'error');
 			loadChannels(bouquetId);
@@ -220,7 +221,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				if (editable(bouquet)) {
 					setEditing((v) => !v);
 					setMoving(null);
-				} else app.toast('Diese Liste ist automatisch sortiert – bearbeiten lassen sich Favoriten und eigene Listen.');
+				} else app.toast(t('Diese Liste ist automatisch sortiert – bearbeiten lassen sich Favoriten und eigene Listen.'));
 				return true;
 			case 'green':
 				if (sel) app.toggleFavorite(sel);
@@ -230,7 +231,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				return true;
 			case 'pip':
 				// the focused channel in the window (again: off)
-				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				if (!app.has('pip')) return app.toast(t('Bild im Bild ist nicht verfügbar')), true;
 				if (sel) app.togglePip(sel.id);
 				return true;
 			case 'radio':
@@ -241,17 +242,17 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	return (
 		<Layer priority={10} className="clist" help={moving ? 'clist/move' : editing ? 'clist/edit' : railFocus ? 'clist/rail' : 'clist'}>
 			<div className={`clist__panel ${railFocus ? 'clist__panel--rail' : ''}`}>
-				<BouquetRail key={group} title={`${radio ? 'Radio · ' : ''}${GROUP_LABEL[group]}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
+				<BouquetRail key={group} title={`${radio ? 'Radio · ' : ''}${t(GROUP_LABEL[group])}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
 
 				<div className="clist__main">
 					<div className="clist__head">
-						<span className="clist__title clip">{bouquet?.name ?? 'Sender'}</span>
+						<span className="clist__title clip">{bouquet ? bouquetName(bouquet) : t('Sender')}</span>
 						{filter && (
 							<Badge kind="accent">
 								<Search /> {filter}
 							</Badge>
 						)}
-						{editing && <Badge kind="warn">{moving ? 'Verschieben – OK setzt ab' : 'Bearbeiten'}</Badge>}
+						{editing && <Badge kind="warn">{moving ? t('Verschieben – OK setzt ab') : t('Bearbeiten')}</Badge>}
 						<span className="clist__count num dim">{shown ? `${shown.length ? index + 1 : 0} / ${shown.length}` : ''}</span>
 					</div>
 					{error ? (
@@ -259,7 +260,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 					) : !shown ? (
 						<Spinner />
 					) : !shown.length ? (
-						<Empty title={filter ? 'Kein Sender gefunden' : 'Diese Liste ist leer'} text={filter ? `Kein Sendername enthält „${filter}“.` : bouquet?.kind === 'favorites' ? 'Mit der grünen Taste wird ein Sender zum Favoriten.' : undefined} />
+						<Empty title={filter ? t('Kein Sender gefunden') : t('Diese Liste ist leer')} text={filter ? t('Kein Sendername enthält „{filter}“.', { filter }) : bouquet?.kind === 'favorites' ? t('Mit der grünen Taste wird ein Sender zum Favoriten.') : undefined} />
 					) : (
 						<VirtualList
 							id="clist"
@@ -297,7 +298,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 								<ChannelRow
 									channel={c}
 									now={epg[c.id]?.now}
-									t={t}
+									ts={ts}
 									selected={selected}
 									playing={current?.channel?.id === c.id}
 									favorite={favorites.has(c.id)}
@@ -309,23 +310,23 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 					)}
 					<ColorKeys
 						className="clist__keys"
-						red={editable(bouquet) ? (editing ? 'Fertig' : 'Bearbeiten') : undefined}
-						green={sel && favorites.has(sel.id) ? 'Favorit entfernen' : 'Favorit'}
+						red={editable(bouquet) ? (editing ? t('Fertig') : t('Bearbeiten')) : undefined}
+						green={sel && favorites.has(sel.id) ? t('Favorit entfernen') : t('Favorit')}
 						yellow={editing ? (
 							<>
-								<Trash2 className="clist__key-icon" /> Entfernen
+								<Trash2 className="clist__key-icon" /> {t('Entfernen')}
 							</>
-						) : group === 'provider' || hasProviders ? GROUP_LABEL[other] : undefined}
-						blue={editing ? undefined : 'Suchen'}
+						) : group === 'provider' || hasProviders ? t(GROUP_LABEL[other]) : undefined}
+						blue={editing ? undefined : t('Suchen')}
 					/>
 				</div>
 			</div>
 
-			{sel && !railFocus && <ChannelPreview channel={sel} nowNext={selEpg} t={t} />}
+			{sel && !railFocus && <ChannelPreview channel={sel} nowNext={selEpg} ts={ts} />}
 
 			{searching && (
 				<Keyboard
-					title="Sender suchen"
+					title={t('Sender suchen')}
 					value={filter}
 					kind="text"
 					onCancel={() => setSearching(false)}
@@ -338,9 +339,9 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 			)}
 			{removing && bouquetId && (
 				<Confirm
-					title={`${removing.name} entfernen?`}
-					text={`Der Sender wird aus „${bouquet?.name}“ entfernt.`}
-					confirm="Entfernen"
+					title={t('{name} entfernen?', { name: removing.name })}
+					text={t('Der Sender wird aus „{list}“ entfernt.', { list: bouquet ? bouquetName(bouquet) : '' })}
+					confirm={t('Entfernen')}
 					danger
 					onCancel={() => setRemoving(null)}
 					onConfirm={async () => {
@@ -349,7 +350,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 						try {
 							await api.removeChannel(bouquetId, ch.id);
 							loadChannels(bouquetId, true);
-							app.toast(`${ch.name} entfernt`, 'ok');
+							app.toast(t('{name} entfernt', { name: ch.name }), 'ok');
 						} catch (e: any) {
 							app.toast(e.message, 'error');
 						}
@@ -415,7 +416,7 @@ const RailEntry = memo(function RailEntry({ bouquet: b, on, hot }: { bouquet: Bo
 	return (
 		<div className={`clist__bq ${on ? 'clist__bq--on' : ''} ${hot ? 'clist__bq--hot' : ''}`}>
 			<Icon className="clist__bq-icon" strokeWidth={1.8} />
-			<span className="clist__bq-name clip">{b.name}</span>
+			<span className="clist__bq-name clip">{bouquetName(b)}</span>
 			<span className="clist__bq-count num">{b.count}</span>
 		</div>
 	);
@@ -425,7 +426,7 @@ const RailEntry = memo(function RailEntry({ bouquet: b, on, hot }: { bouquet: Bo
 const ChannelRow = memo(function ChannelRow({
 	channel: c,
 	now: n,
-	t,
+	ts,
 	selected,
 	playing,
 	favorite,
@@ -434,7 +435,7 @@ const ChannelRow = memo(function ChannelRow({
 }: {
 	channel: Channel;
 	now?: EpgEvent;
-	t: number;
+	ts: number;
 	selected: boolean;
 	playing: boolean;
 	favorite: boolean;
@@ -453,7 +454,7 @@ const ChannelRow = memo(function ChannelRow({
 				</span>
 				<span className="crow__now clip">{n ? n.title : c.group ?? ''}</span>
 			</span>
-			{n && <Progress className="crow__progress" value={progress(n.start, n.duration, t)} />}
+			{n && <Progress className="crow__progress" value={progress(n.start, n.duration, ts)} />}
 			{playing && <span className="crow__live" />}
 		</div>
 	);
@@ -461,7 +462,7 @@ const ChannelRow = memo(function ChannelRow({
 
 /* the highlighted channel's programme; it changes in place (no remount, so
    no entry animation on every key) */
-const ChannelPreview = memo(function ChannelPreview({ channel: sel, nowNext: selEpg, t }: { channel: Channel; nowNext?: NowNext; t: number }) {
+const ChannelPreview = memo(function ChannelPreview({ channel: sel, nowNext: selEpg, ts }: { channel: Channel; nowNext?: NowNext; ts: number }) {
 	return (
 		<div className="clist__preview">
 			<div className="clist__preview-head">
@@ -469,7 +470,7 @@ const ChannelPreview = memo(function ChannelPreview({ channel: sel, nowNext: sel
 				<div>
 					<div className="clist__preview-name">{sel.name}</div>
 					<div className="dim">
-						{sel.number} · {sel.source === 'iptv' ? `IPTV${sel.group ? ` · ${sel.group}` : ''}` : sel.position ?? (sel.source === 'cable' ? 'Kabel' : 'DVB-T2')}
+						{sel.number} · {sel.source === 'iptv' ? `IPTV${sel.group ? ` · ${sel.group}` : ''}` : sel.position ?? (sel.source === 'cable' ? t('Kabel') : 'DVB-T2')}
 					</div>
 				</div>
 			</div>
@@ -477,22 +478,22 @@ const ChannelPreview = memo(function ChannelPreview({ channel: sel, nowNext: sel
 				<>
 					<div className="clist__preview-now">
 						<span className="eyebrow">
-							Jetzt · {hhmm(selEpg.now.start)} – {hhmm(selEpg.now.start + selEpg.now.duration)}
+							{t('Jetzt')} · {hhmm(selEpg.now.start)} – {hhmm(selEpg.now.start + selEpg.now.duration)}
 						</span>
 						<div className="clist__preview-title">{selEpg.now.title}</div>
-						<Progress value={progress(selEpg.now.start, selEpg.now.duration, t)} />
+						<Progress value={progress(selEpg.now.start, selEpg.now.duration, ts)} />
 						<p className="clip-3 muted">{selEpg.now.description}</p>
 					</div>
 					{selEpg.next && (
 						<div className="clist__preview-next">
-							<span className="eyebrow">Danach · {hhmm(selEpg.next.start)}</span>
+							<span className="eyebrow">{t('Danach')} · {hhmm(selEpg.next.start)}</span>
 							<div className="clip">{selEpg.next.title}</div>
 							<span className="dim">{minutes(selEpg.next.duration)}</span>
 						</div>
 					)}
 				</>
 			) : (
-				<p className="dim">Keine Programminformationen</p>
+				<p className="dim">{t('Keine Programminformationen')}</p>
 			)}
 		</div>
 	);

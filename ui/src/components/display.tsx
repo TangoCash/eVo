@@ -6,6 +6,7 @@ import type { Channel } from '../api/types';
 import { useApp } from '../lib/store';
 import { hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
+import { t } from '../lib/i18n';
 import { Button } from './controls';
 import './display.css';
 
@@ -121,11 +122,11 @@ export function ErrorState({ error, onRetry }: { error: Error; onRetry?: () => v
 			<span className="state__icon">
 				<AlertTriangle strokeWidth={1.5} />
 			</span>
-			<span className="state__title">Das hat nicht geklappt</span>
+			<span className="state__title">{t('Das hat nicht geklappt')}</span>
 			<span className="state__text">{error.message}</span>
 			{onRetry && (
 				<Button id="retry" variant="primary" onOk={onRetry} autoFocus>
-					Erneut versuchen
+					{t('Erneut versuchen')}
 				</Button>
 			)}
 		</div>

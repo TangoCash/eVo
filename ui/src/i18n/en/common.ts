@@ -1,0 +1,61 @@
+/* English texts (common), keyed by the German text in the code (lib/i18n.ts) */
+const en: Record<string, string> = {
+	// lib/format.ts
+	'Heute': 'Today',
+	'Morgen': 'Tomorrow',
+	'Gestern': 'Yesterday',
+	'{m} Min.': '{m} min',
+	'{h} Std. {m} Min.': '{h} h {m} min',
+	'{h} Std.': '{h} h',
+	'noch {n} Min.': '{n} min left',
+	'{p}°O': '{p}°E',
+	// lib/bouquets.ts (GROUP_LABEL, translated where shown)
+	'Favoriten': 'Favourites',
+	'Anbieter': 'Providers',
+	// lib/store.tsx
+	'Keine Verbindung zum Receiver: {error}': 'No connection to the receiver: {error}',
+	'Bild im Bild ({failed}): {error}': 'Picture in picture ({failed}): {error}',
+	'Bild im Bild: {error}': 'Picture in picture: {error}',
+	'Bild im Bild beendet: der Tuner wird für Live-TV oder eine Aufnahme gebraucht': 'Picture in picture ended: the tuner is needed for live TV or a recording',
+	'{title} ist zu Ende': '{title} has ended',
+	'Wiedergabe ist zu Ende': 'Playback has ended',
+	'Umschalten fehlgeschlagen: {error}': 'Channel change failed: {error}',
+	'{name} aus den Favoriten entfernt': '{name} removed from favourites',
+	'{name} zu den Favoriten hinzugefügt': '{name} added to favourites',
+	'Favoriten nicht gespeichert: {error}': 'Favourites not saved: {error}',
+	'Bild im Bild ist aus': 'Picture in picture is off',
+	// api/client.ts
+	'Die Box antwortet nicht': 'The box is not responding',
+	// App.tsx
+	'Aufnahme gestartet': 'Recording started',
+	'Aufnahme nicht gestartet: {error}': 'Recording not started: {error}',
+	'Demo-Daten': 'Demo data',
+	'In Standby schalten?': 'Switch to standby?',
+	'Laufende Aufnahmen werden fortgesetzt.': 'Running recordings will continue.',
+	'Standby': 'Standby',
+	'Bild in Ordnung?': 'Is the picture OK?',
+	'Zurück': 'Revert',
+	'Behalten': 'Keep',
+	'Die Box gibt jetzt {mode} aus. Ohne Bestätigung schaltet sie in {left} s zurück.': 'The box now outputs {mode}. Without confirmation it switches back in {left} s.',
+	// components
+	'Abbrechen': 'Cancel',
+	'Das hat nicht geklappt': 'That did not work',
+	'Erneut versuchen': 'Try again',
+	'Fertig': 'Done',
+	'Löschen': 'Delete',
+	'Groß/klein': 'Shift',
+	'Leerzeichen': 'Space',
+	'Daten: {provider}': 'Data: {provider}',
+	'unsicherer Treffer': 'uncertain match',
+	'manuell zugeordnet': 'matched by hand',
+	'Regie': 'Director',
+	'Mit': 'With',
+	'Treffer für „{title}“': 'Matches for “{title}”',
+	'Automatisch zuordnen': 'Match automatically',
+	'Suche bei TMDB und TheTVDB…': 'Searching TMDB and TheTVDB…',
+	'Nichts gefunden.': 'Nothing found.',
+	'Serie': 'Series',
+	'Film': 'Film',
+};
+
+export default en;

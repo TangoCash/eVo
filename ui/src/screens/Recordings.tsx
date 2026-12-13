@@ -13,6 +13,7 @@ import { Badge, ColorKeys, Empty, ErrorState, Progress, Spinner } from '../compo
 import { Confirm } from '../components/Dialog';
 import { bytes, hhmm, minutes, shortDate } from '../lib/format';
 import { useAsync } from '../lib/hooks';
+import { t } from '../lib/i18n';
 import './Recordings.css';
 
 type Tab = 'recordings' | 'timers' | 'media';
@@ -72,11 +73,11 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 			if ('size' in d) {
 				await api.deleteRecording(d.id);
 				recs.set((recs.data ?? []).filter((r) => r.id !== d.id));
-				app.toast(`„${d.title}“ gelöscht`, 'ok');
+				app.toast(t('„{title}“ gelöscht', { title: d.title }), 'ok');
 			} else {
 				await api.deleteTimer(d.id);
 				timers.set((timers.data ?? []).filter((t) => t.id !== d.id));
-				app.toast('Timer gelöscht', 'ok');
+				app.toast(t('Timer gelöscht'), 'ok');
 			}
 		} catch (e: any) {
 			app.toast(e.message, 'error');
@@ -94,7 +95,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 		try {
 			const r = await api.pinMeta({ recordingId: recQuery.recordingId }, m && { provider: m.provider, id: m.id });
 			recMeta.replace(m ? r : undefined);
-			app.toast(m ? `„${selRec!.title}“ zugeordnet: ${m.title}` : 'Zuordnung aufgehoben', 'ok');
+			app.toast(m ? t('„{title}“ zugeordnet: {match}', { title: selRec!.title, match: m.title }) : t('Zuordnung aufgehoben'), 'ok');
 		} catch (e: any) {
 			app.toast(e.message, 'error');
 		}
@@ -104,11 +105,11 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 		<Layer priority={5} className="page recs" help={tab === 'recordings' ? 'recordings' : `recordings/${tab}`}>
 			<PageHeader
 				icon={tab === 'media' ? Clapperboard : Disc3}
-				title={tab === 'media' ? 'Mediathek' : tab === 'timers' ? 'Timer' : 'Aufnahmen'}
+				title={tab === 'media' ? t('Mediathek') : tab === 'timers' ? t('Timer') : t('Aufnahmen')}
 				tabs={[
-					{ id: 'recordings' as Tab, label: 'Aufnahmen', count: recs.data?.length },
-					{ id: 'timers' as Tab, label: 'Timer', count: timers.data?.length },
-					{ id: 'media' as Tab, label: 'Mediathek' },
+					{ id: 'recordings' as Tab, label: t('Aufnahmen'), count: recs.data?.length },
+					{ id: 'timers' as Tab, label: t('Timer'), count: timers.data?.length },
+					{ id: 'media' as Tab, label: t('Mediathek') },
 				].filter((t) => tabs.includes(t.id))}
 				tab={tab}
 				onTab={setTab}
@@ -119,7 +120,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 							<span className="recs__disk-bar">
 								<span style={{ transform: `scaleX(${1 - disk.free / disk.total})` }} />
 							</span>
-							<span className="num dim">{bytes(disk.free)} frei</span>
+							<span className="num dim">{t('{size} frei', { size: bytes(disk.free) })}</span>
 						</span>
 					)
 				}
@@ -131,7 +132,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 				) : !recs.data ? (
 					<Spinner />
 				) : !sorted.length ? (
-					<Empty icon={Disc3} title="Noch keine Aufnahmen" text="Mit der Aufnahmetaste oder im TV-Programm (rot) wird eine Sendung aufgenommen." />
+					<Empty icon={Disc3} title={t('Noch keine Aufnahmen')} text={t('Mit der Aufnahmetaste oder im TV-Programm (rot) wird eine Sendung aufgenommen.')} />
 				) : (
 					<div className="recs__split">
 						<VirtualList
@@ -166,7 +167,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 										</span>
 										{r.position > 0 && r.position < r.duration && <Progress value={r.position / r.duration} />}
 									</span>
-									{r.recording ? <Badge kind="rec">Läuft</Badge> : r.position === 0 ? <Badge kind="accent">Neu</Badge> : r.position >= r.duration ? <Badge>Gesehen</Badge> : null}
+									{r.recording ? <Badge kind="rec">{t('Läuft')}</Badge> : r.position === 0 ? <Badge kind="accent">{t('Neu')}</Badge> : r.position >= r.duration ? <Badge>{t('Gesehen')}</Badge> : null}
 								</div>
 							)}
 						/>
@@ -180,7 +181,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 				) : !timers.data ? (
 					<Spinner />
 				) : !timers.data.length ? (
-					<Empty icon={AlarmClock} title="Keine Timer" text="Im TV-Programm plant die rote Taste eine Aufnahme, die grüne eine Erinnerung." />
+					<Empty icon={AlarmClock} title={t('Keine Timer')} text={t('Im TV-Programm plant die rote Taste eine Aufnahme, die grüne eine Erinnerung.')} />
 				) : (
 					<VirtualList
 						id="timers"
@@ -189,24 +190,24 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 						onIndex={setTi}
 						rowHeight={5}
 						autoFocus
-						onAction={(e, t) => {
-							if (e.action === 'red' && t) return setDeleting(t), true;
+						onAction={(e, tm) => {
+							if (e.action === 'red' && tm) return setDeleting(tm), true;
 						}}
-						renderRow={(t, _i, sel) => (
+						renderRow={(tm, _i, sel) => (
 							<div className={`rrow ${sel ? 'rrow--sel' : ''}`}>
-								<span className={`rrow__thumb rrow__thumb--${t.type}`}>{t.type === 'record' ? <CircleDot /> : <AlarmClock />}</span>
+								<span className={`rrow__thumb rrow__thumb--${tm.type}`}>{tm.type === 'record' ? <CircleDot /> : <AlarmClock />}</span>
 								<span className="rrow__text">
-									<span className="rrow__title clip">{t.title}</span>
+									<span className="rrow__title clip">{tm.title}</span>
 									<span className="rrow__meta num">
-										{t.channelName} · {shortDate(t.start)} {hhmm(t.start)} – {hhmm(t.end)}
+										{tm.channelName} · {shortDate(tm.start)} {hhmm(tm.start)} – {hhmm(tm.end)}
 									</span>
 								</span>
-								{t.repeat !== 'once' && (
+								{tm.repeat !== 'once' && (
 									<Badge>
-										<Repeat /> {REPEAT[t.repeat]}
+										<Repeat /> {t(REPEAT[tm.repeat])}
 									</Badge>
 								)}
-								{t.state === 'running' ? <Badge kind="rec">Läuft</Badge> : t.state === 'failed' ? <Badge kind="error">Fehler</Badge> : <Badge>{t.type === 'record' ? 'Aufnahme' : 'Erinnerung'}</Badge>}
+								{tm.state === 'running' ? <Badge kind="rec">{t('Läuft')}</Badge> : tm.state === 'failed' ? <Badge kind="error">{t('Fehler')}</Badge> : <Badge>{tm.type === 'record' ? t('Aufnahme') : t('Erinnerung')}</Badge>}
 							</div>
 						)}
 					/>
@@ -214,15 +215,15 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 
 			{tab === 'media' && <MediaBrowser />}
 
-			<ColorKeys className="recs__keys" red={tab !== 'media' ? 'Löschen' : undefined} green={tab === 'recordings' && selRec ? 'Infos zuordnen' : undefined} yellow={tab === 'recordings' ? (sort === 'date' ? 'Nach Titel' : 'Nach Datum') : undefined} />
+			<ColorKeys className="recs__keys" red={tab !== 'media' ? t('Löschen') : undefined} green={tab === 'recordings' && selRec ? t('Infos zuordnen') : undefined} yellow={tab === 'recordings' ? (sort === 'date' ? t('Nach Titel') : t('Nach Datum')) : undefined} />
 
 			{matching && recQuery && <MetaMatchDialog query={recQuery} current={recMeta.meta} onPick={pin} onClose={() => setMatching(false)} />}
 
 			{deleting && (
 				<Confirm
-					title={'size' in deleting ? `„${deleting.title}“ löschen?` : 'Timer löschen?'}
-					text={'size' in deleting ? `Die Aufnahme (${bytes(deleting.size)}) wird endgültig gelöscht.` : `${deleting.title} am ${shortDate(deleting.start)} um ${hhmm(deleting.start)}`}
-					confirm="Löschen"
+					title={'size' in deleting ? t('„{title}“ löschen?', { title: deleting.title }) : t('Timer löschen?')}
+					text={'size' in deleting ? t('Die Aufnahme ({size}) wird endgültig gelöscht.', { size: bytes(deleting.size) }) : t('{title} am {date} um {time}', { title: deleting.title, date: shortDate(deleting.start), time: hhmm(deleting.start) })}
+					confirm={t('Löschen')}
 					danger
 					onCancel={() => setDeleting(null)}
 					onConfirm={remove}
@@ -251,9 +252,9 @@ function MediaBrowser() {
 	const entries = [...dir.data.entries].sort((a, b) => (a.kind === 'dir') === (b.kind === 'dir') ? a.name.localeCompare(b.name, 'de') : a.kind === 'dir' ? -1 : 1);
 	return (
 		<div className="media">
-			<div className="media__path dim">{path || 'Speicher'}</div>
+			<div className="media__path dim">{path || t('Speicher')}</div>
 			{!entries.length ? (
-				<Empty icon={Folder} title="Dieser Ordner ist leer" />
+				<Empty icon={Folder} title={t('Dieser Ordner ist leer')} />
 			) : (
 				<VirtualList
 					id={`media-${path}`}
@@ -271,7 +272,7 @@ function MediaBrowser() {
 								() => app.toTv(),
 								(e) => app.toast(e.message, 'error'),
 							);
-						} else app.toast('Dieser Dateityp wird nicht abgespielt');
+						} else app.toast(t('Dieser Dateityp wird nicht abgespielt'));
 					}}
 					renderRow={(m, _i, sel) => {
 						const Icon = path === '' ? HardDrive : MEDIA_ICON[m.kind];
@@ -306,8 +307,8 @@ function RecordingDetail({ rec, meta }: { rec: Recording; meta: MetaInfo | null 
 			<span className="dim num">
 				{shortDate(rec.start)} · {hhmm(rec.start)} · {minutes(rec.duration)} · {bytes(rec.size)}
 			</span>
-			<p className="muted clip-3">{rec.description || meta?.episode?.overview || meta?.overview || 'Keine Beschreibung.'}</p>
-			{rec.position > 0 && rec.position < rec.duration && <span className="dim">Weiter ab {minutes(rec.position)}</span>}
+			<p className="muted clip-3">{rec.description || meta?.episode?.overview || meta?.overview || t('Keine Beschreibung.')}</p>
+			{rec.position > 0 && rec.position < rec.duration && <span className="dim">{t('Weiter ab {time}', { time: minutes(rec.position) })}</span>}
 			{meta && <MetaCast meta={meta} max={4} />}
 			{meta && <ProviderMark meta={meta} />}
 		</aside>
