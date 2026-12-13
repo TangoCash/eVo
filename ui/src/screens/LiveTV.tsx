@@ -2,7 +2,7 @@
  * layer. Everything here is an overlay that comes and goes.
  *
  *   OK / LEFT        channel list          CH± / UP DOWN   zap
- *   INFO             banner, twice: details 0–9           zap by number
+ *   INFO             banner, twice: details, three times: TMDB 0–9           zap by number
  *   BACK             previous channel       FAV / RADIO    list of those
  *   red / green      audio / subtitles      yellow         switch source
  *   blue             favourite on/off       REC            record (to the programme's end)
@@ -29,7 +29,7 @@ import './LiveTV.css';
 export function LiveTV({ active }: { active: boolean }) {
 	const app = useApp();
 	const { api, current, nowNext, settings, infobarTick, favorites, pip } = app;
-	const [banner, setBanner] = useState<'off' | 'on' | 'expanded'>('off');
+	const [banner, setBanner] = useState<'off' | 'on' | 'expanded' | 'meta'>('off');
 	const [list, setList] = useState<null | { radio: boolean; bouquet?: string }>(null);
 	const [digits, setDigits] = useState('');
 	const [audioPicker, setAudioPicker] = useState(false);
@@ -73,7 +73,7 @@ export function LiveTV({ active }: { active: boolean }) {
 	// the banner shows on every zap and hides on its own
 	useEffect(() => {
 		if (!infobarTick || !active) return;
-		setBanner((b) => (b === 'expanded' ? b : 'on'));
+		setBanner((b) => (b === 'expanded' || b === 'meta' ? b : 'on'));
 		window.clearTimeout(bannerTimer.current);
 		bannerTimer.current = window.setTimeout(() => setBanner('off'), settings.infobarSeconds * 1000);
 	}, [infobarTick, active, settings.infobarSeconds]);
@@ -87,10 +87,10 @@ export function LiveTV({ active }: { active: boolean }) {
 		}
 	}, [active, api]);
 
-	const showBanner = (expanded = false) => {
-		setBanner(expanded ? 'expanded' : 'on');
+	const showBanner = (stage: 'on' | 'expanded' | 'meta' = 'on') => {
+		setBanner(stage);
 		window.clearTimeout(bannerTimer.current);
-		bannerTimer.current = window.setTimeout(() => setBanner('off'), (expanded ? 12 : settings.infobarSeconds) * 1000);
+		bannerTimer.current = window.setTimeout(() => setBanner('off'), (stage === 'meta' ? 20 : stage === 'expanded' ? 12 : settings.infobarSeconds) * 1000);
 	};
 
 	const showPbar = (note?: string, keep = false) => {
@@ -196,11 +196,14 @@ export function LiveTV({ active }: { active: boolean }) {
 				app.zapStep(-1);
 				return true;
 			case 'right':
-				showBanner(false);
+				showBanner();
 				return true;
 			case 'info':
-				showBanner(banner === 'on');
-				if (banner === 'expanded') setBanner('off');
+				// banner, details, TMDB / TheTVDB (with a programme and a provider), off
+				if (banner === 'off') showBanner('on');
+				else if (banner === 'on') showBanner('expanded');
+				else if (banner === 'expanded' && nowNext?.now && app.has('tmdb', 'tvdb')) showBanner('meta');
+				else setBanner('off');
 				return true;
 			case 'back':
 				if (banner !== 'off') return setBanner('off'), true;
@@ -305,7 +308,7 @@ export function LiveTV({ active }: { active: boolean }) {
 
 			{active && playback && pbar && !list && !audioPicker && <PlaybackBar initial={playback} note={pbar.note} />}
 
-			{active && !playback && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} favorite={!!ch && favorites.has(ch.id)} />}
+			{active && !playback && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} meta={banner === 'meta'} favorite={!!ch && favorites.has(ch.id)} />}
 
 			{/* at the bottom the banner lies over the window: no frame then */}
 			{active && pip?.active && !(banner !== 'off' && pip.position.startsWith('bottom')) && <PipFrame pip={pip} label={banner !== 'off' || pipLabel} />}

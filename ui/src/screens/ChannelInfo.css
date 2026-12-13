@@ -41,6 +41,15 @@
 	bottom: calc(var(--safe-y) + 12rem);
 }
 
+/* the third INFO: room for a poster */
+.infobar--meta .infobar__panel {
+	bottom: calc(var(--safe-y) + 18.5rem);
+}
+
+.infobar--meta::before {
+	height: 80%;
+}
+
 .infobar__channel {
 	display: flex;
 	align-items: center;
@@ -193,4 +202,50 @@
 
 .infobar__ca--failed {
 	color: var(--c-error);
+}
+
+.infobar__meta-panel {
+	position: absolute;
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: calc(var(--safe-y) + 2.5rem);
+	height: 15rem;
+	display: flex;
+	gap: var(--s-6);
+	padding-top: var(--s-5);
+	border-top: 1px solid var(--c-line);
+	animation: fade-in var(--t-slow) var(--ease);
+}
+
+.infobar__meta-panel--empty {
+	align-items: center;
+	font-size: var(--f-md);
+}
+
+.infobar__poster {
+	width: 8.5rem;
+	height: 12.75rem;
+	flex: none;
+	border-radius: var(--r-sm);
+	box-shadow: 0 0 0 1px var(--c-line);
+}
+
+.infobar__meta-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+}
+
+.infobar__meta-title {
+	font-size: var(--f-lg);
+	font-weight: 600;
+}
+
+.infobar__meta-body p {
+	margin: 0;
+	font-size: var(--f-md);
+	line-height: 1.45;
+	color: var(--c-text-2);
 }

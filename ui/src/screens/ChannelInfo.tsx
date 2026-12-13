@@ -1,14 +1,16 @@
-/* The banner shown on a zap and on INFO. */
+/* The banner shown on a zap and on INFO; INFO again: details, a third time:
+ * TMDB / TheTVDB on the programme that runs now. */
 import { KeyRound, Lock, Radio as RadioIcon, Signal as SignalIcon, Star } from 'lucide-react';
-import type { Current, NowNext } from '../api/types';
-import { Badge, ChannelLogo, Clock, ColorKeys, Progress } from '../components/display';
+import type { Current, EpgEvent, NowNext } from '../api/types';
+import { Badge, ChannelLogo, Clock, ColorKeys, Progress, Spinner } from '../components/display';
+import { MetaCast, MetaFacts, MetaImage, ProviderMark, useMeta } from '../components/Meta';
 import { hhmm, minutes, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import './ChannelInfo.css';
 
 const SOURCE: Record<string, string> = { sat: 'Satellit', cable: 'Kabel', terrestrial: 'DVB-T2', iptv: 'IPTV' };
 
-export function ChannelInfo({ current, nowNext, expanded, favorite }: { current: Current | null; nowNext: NowNext | null; expanded: boolean; favorite: boolean }) {
+export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { current: Current | null; nowNext: NowNext | null; expanded: boolean; meta?: boolean; favorite: boolean }) {
 	const t = useNow(15000) / 1000;
 	const ch = current?.channel;
 	if (!ch) return null;
@@ -16,7 +18,7 @@ export function ChannelInfo({ current, nowNext, expanded, favorite }: { current:
 	const next = nowNext?.next;
 	const video = current?.video;
 	return (
-		<div className={`infobar ${expanded ? 'infobar--expanded' : ''}`}>
+		<div className={`infobar ${expanded ? 'infobar--expanded' : ''} ${meta && now ? 'infobar--meta' : ''}`}>
 			<div className="infobar__top">
 				<Clock date />
 			</div>
@@ -81,7 +83,9 @@ export function ChannelInfo({ current, nowNext, expanded, favorite }: { current:
 				</div>
 			</div>
 
-			{expanded && now && (
+			{meta && now && <NowMeta event={now} />}
+
+			{expanded && !meta && now && (
 				<div className="infobar__details">
 					<div className="infobar__desc">
 						{now.genre && <span className="eyebrow">{now.genre}{now.rating ? ` · ab ${now.rating}` : ''}</span>}
@@ -124,6 +128,40 @@ export function ChannelInfo({ current, nowNext, expanded, favorite }: { current:
 			)}
 
 			<ColorKeys className="infobar__keys" red="Tonspur" green="Untertitel" yellow="Quelle" blue={favorite ? 'Favorit entfernen' : 'Favorit'} />
+		</div>
+	);
+}
+
+/** the third INFO: what TMDB / TheTVDB know about the programme on now */
+function NowMeta({ event }: { event: EpgEvent }) {
+	const { meta, loading } = useMeta({ title: event.title, subtitle: event.subtitle, eventId: event.id, channelId: event.channelId }, 0);
+	if (loading)
+		return (
+			<div className="infobar__meta-panel infobar__meta-panel--empty">
+				<Spinner label="Suche Film- und Serieninfos …" />
+			</div>
+		);
+	if (!meta)
+		return (
+			<div className="infobar__meta-panel infobar__meta-panel--empty dim">
+				Keine Film- oder Serieninfos zu „{event.title}“ gefunden.
+			</div>
+		);
+	const overview = meta.episode?.overview || meta.overview;
+	return (
+		<div className="infobar__meta-panel">
+			{meta.poster && <MetaImage className="infobar__poster" src={meta.poster} />}
+			<div className="infobar__meta-body">
+				<span className="infobar__meta-title clip">
+					{meta.title}
+					{meta.originalTitle && meta.originalTitle !== meta.title && <span className="dim"> · {meta.originalTitle}</span>}
+				</span>
+				{meta.episode?.title && <span className="infobar__subtitle clip">{meta.episode.title}</span>}
+				<MetaFacts meta={meta} />
+				{overview && <p className="clip-3">{overview}</p>}
+				<MetaCast meta={meta} max={5} />
+				<ProviderMark meta={meta} />
+			</div>
 		</div>
 	);
 }
