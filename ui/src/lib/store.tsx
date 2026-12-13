@@ -2,7 +2,7 @@
  * toasts. Screens read it with useApp(). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Backend } from '../api/backend';
-import type { CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
+import type { AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
 	| { name: 'tv' }
@@ -78,10 +78,15 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [current, setCurrent] = useState<Current | null>(null);
 	// the CA module's word on the live channel (event "ca"), merged into current
 	const [caState, setCaState] = useState<{ channelId: string; ca: CaInfo | null } | null>(null);
+	// the ait module's HbbTV applications of the live channel (event "ait")
+	const [aitState, setAitState] = useState<AitState | null>(null);
 	const currentCa = useMemo<Current | null>(() => {
-		if (!current || !caState || current.channel?.id !== caState.channelId) return current;
-		return { ...current, ca: caState.ca ?? undefined };
-	}, [current, caState]);
+		if (!current) return current;
+		let c = current;
+		if (caState && c.channel?.id === caState.channelId) c = { ...c, ca: caState.ca ?? undefined };
+		if (aitState && c.channel?.id === aitState.channelId) c = { ...c, hbbtv: aitState.apps };
+		return c;
+	}, [current, caState, aitState]);
 	const [nowNext, setNowNext] = useState<NowNext | null>(null);
 	const [volume, setVolume] = useState({ volume: 50, muted: false });
 	const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -139,6 +144,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		api.modules().then(setModules, () => undefined);
 		api.systemInfo().then((i) => setStandby(!!i.standby), () => undefined);
 		api.caStatus().then(setCaState, () => undefined); // 404 without ca-softcam
+		api.ait().then(setAitState, () => undefined); // 404 without ait
 		api.pip().then((p) => {
 			pipActive.current = p.active;
 			setPip(p);
@@ -151,6 +157,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			} else if (e.type === 'modules') setModules({ modules: e.modules, features: e.features });
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			else if (e.type === 'ait') {
+				const { type: _t, ...state } = e;
+				setAitState(state);
+			}
 			else if (e.type === 'pip') {
 				const { type: _t, error, failed, ...state } = e;
 				if (error) toast(`Bild im Bild${failed ? ` (${failed})` : ''}: ${error}`, 'error');

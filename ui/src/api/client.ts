@@ -91,6 +91,7 @@ export function createClient(base = ''): Backend {
 		recordNow: () => post(b('/api/recordings/now')),
 		neutrinoImportInfo: () => get(b('/api/channels/import')),
 		importFromNeutrino: (part, mode) => post(b(`/api/${part}/import`), { mode }),
+		ait: () => get(b('/api/ait')),
 		pip: () => get(b('/api/pip')),
 		startPip: (channel) => post(b('/api/pip'), channel ? { channel } : {}),
 		stopPip: () => del(b('/api/pip')),
@@ -141,7 +142,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'modules', 'playback', 'pip'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

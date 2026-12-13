@@ -9,6 +9,7 @@
  * ======================================================================== */
 import { ApiError, type Backend } from './backend';
 import type {
+	AitState,
 	Bouquet,
 	Channel,
 	Current,
@@ -274,6 +275,29 @@ let volume = { volume: 42, muted: false };
 const listeners = new Set<(e: ServerEvent) => void>();
 const emit = (e: ServerEvent) => listeners.forEach((l) => l(e));
 
+/** MOCK: the public broadcasters on satellite signal an HbbTV start application */
+function aitOf(ch: Channel): AitState {
+	const apps: AitState['apps'] =
+		ch.source === 'sat' && !ch.radio && genreOf.get(ch.id) === 'public'
+			? [
+					{
+						orgId: '0x13',
+						appId: 1,
+						name: `${ch.name.replace(/ HD$/, '')} Mediathek`,
+						names: { deu: `${ch.name.replace(/ HD$/, '')} Mediathek` },
+						url: 'http://hbbtv.example/start/index.html',
+						control: 'autostart',
+						profile: 0,
+						version: '1.2.1',
+						visibility: 3,
+						priority: 1,
+						boundaries: ['http://hbbtv.example'],
+					},
+				]
+			: [];
+	return { channelId: ch.id, apps, autostart: apps[0]?.url ?? null };
+}
+
 function currentState(): Current {
 	const ch = channels.find((c) => c.id === currentId) ?? null;
 	return {
@@ -286,6 +310,7 @@ function currentState(): Current {
 				: { caids: ['0x1830', '0x1843'], state: 'descrambling', via: 'OSCam', ecm: { caid: '0x1843', pid: '0x0657', provider: '000000', system: 'Nagravision', reader: 'local', from: 'local', hops: 0, ms: 312 } }
 			: undefined,
 		tuner: ch && ch.source !== 'iptv' ? 0 : undefined,
+		hbbtv: ch ? aitOf(ch).apps : undefined,
 		video: ch && !ch.radio ? { width: ch.hd ? 1920 : 720, height: ch.hd ? 1080 : 576, fps: 50, codec: ch.hd ? 'H.264' : 'MPEG-2' } : undefined,
 		audio: {
 			tracks: [
@@ -387,6 +412,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['media', 'Mediathek', ['player'], [], ['media']],
 	['metadata', 'Film- & Serieninfos (TMDB, TheTVDB)', [], ['epg', 'recordings', 'media'], ['tmdb', 'tvdb']],
 	['weather', 'Wetter', [], [], ['weather']],
+	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
 ];
@@ -576,6 +602,10 @@ export function createMock(): Backend {
 		},
 
 		current: () => delay(currentState(), 60),
+		ait: () => {
+			const ch = channels.find((c) => c.id === currentId);
+			return delay(ch ? aitOf(ch) : { channelId: '', apps: [], autostart: null });
+		},
 		async zap(id) {
 			if (!channels.find((c) => c.id === id)) throw new ApiError(404, 'no-such-channel', id);
 			currentId = id;

@@ -38,6 +38,7 @@ export function ChannelInfo({ current, nowNext, expanded, favorite }: { current:
 									<Lock />
 								</Badge>
 							)}
+							{current?.hbbtv && current.hbbtv.length > 0 && <Badge>HbbTV</Badge>}
 							{favorite && (
 								<Badge kind="warn">
 									<Star />
@@ -106,6 +107,11 @@ export function ChannelInfo({ current, nowNext, expanded, favorite }: { current:
 									: current.ca.state === 'waiting'
 										? `Warte auf Entschlüsselung (${current.ca.caids.join(', ')})`
 										: `Nicht entschlüsselt · CAID ${current.ca.caids.join(', ')}${current.ca.via ? ` · ${current.ca.via}` : ' · kein Softcam'}`}
+							</span>
+						)}
+						{current?.hbbtv && current.hbbtv.length > 0 && (
+							<span className="clip">
+								<span className="dim">HbbTV</span> {current.hbbtv.map((a) => a.name || a.url).join(' · ')}
 							</span>
 						)}
 						{current?.tuner !== undefined && (

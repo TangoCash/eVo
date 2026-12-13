@@ -91,7 +91,7 @@ install: all
 
 # ---------------------------------------------------------------- host tests
 
-TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/channels_test
+TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/ait_test $(B)/test/channels_test
 
 $(B)/test/core_test: $(B)/test/core_test.o $(CORE_OBJS) $(B)/modules/example.so
 	$(CXX) -rdynamic -o $@ $(B)/test/core_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -124,6 +124,9 @@ $(B)/test/meta_test: $(B)/test/meta_test.o $(B)/modules/metadata/match.o
 $(B)/test/logos_test: $(B)/test/logos_test.o $(B)/modules/logos/names.o
 	$(CXX) -o $@ $^
 
+$(B)/test/ait_test: $(B)/test/ait_test.o $(B)/modules/ait/aitparse.o $(B)/lib/eit.o
+	$(CXX) -o $@ $^
+
 # the channels module from its .so, as evod loads it
 $(B)/test/channels_test: $(B)/test/channels_test.o $(CORE_OBJS) $(B)/modules/channels.so
 	$(CXX) -rdynamic -o $@ $(B)/test/channels_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -139,6 +142,7 @@ test: $(TESTS)
 	@echo "== iptv"; $(B)/test/iptv_test
 	@echo "== meta"; $(B)/test/meta_test
 	@echo "== logos"; $(B)/test/logos_test
+	@echo "== ait"; $(B)/test/ait_test
 	@echo "== channels"; $(B)/test/channels_test $(B)/modules
 
 clean:

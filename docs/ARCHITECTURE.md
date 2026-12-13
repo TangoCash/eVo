@@ -756,6 +756,32 @@ interface shows its monograms, as before. Checked on the hd51: neutrino's
 3356 logos, 640 of the 2896 TV channels have one; the whole TV list in
 0.26 s (0.13 s cached).
 
+### HbbTV applications: the ait module
+modules/ait reads the Application Information Table (ETSI TS 102 809) of
+the live channel: on the dvb module's `pmt` event it takes the PID of the
+first stream of type 0x05 and keeps a section filter for table 0x74 on the
+live demux open (the `tuned` event of the live tuner, adapter < 0, or a
+PMT without such a stream ends it). Only HbbTV AITs (application type
+0x10) count; the sections of one version are gathered
+(`modules/ait/aitparse.cpp`): per application the identifier (organisation,
+application id), the control code, profile and version (descriptor 0x00),
+the names per language (0x01), the HTTP transport protocol's base URL
+(0x02, protocol 3; the common loop's for applications without their own),
+the initial path (0x15) and the boundaries (0x17). URL = base + path, as in
+neutrino's `zapit/scanait.cpp`. Applications that are neither autostart (1)
+nor present (2) are left out.
+
+`GET /api/ait` {channelId, name, pid, apps: [{orgId, appId, name, names,
+url, control autostart|present, profile, version, visibility, priority,
+boundaries}], autostart: URL|null}; event `ait` with the same, when the
+applications change and empty after a zap. The interface puts an "HbbTV"
+badge in the infobar and lists the applications in its details
+(feature `hbbtv`). Detection only: evo starts no application yet (under
+neutrino the hbbtv.lua plugin starts openhbbtvbrowser, which depends on
+neutrino's `/api/v1/hbbtv`). Checked on the hd51: Das Erste HD (8 apps,
+start `http://itv.ard.de/ardstart/index.html`), ZDF HD (10), RTL HD (9),
+ProSieben and arte HD (1 each), none on Sky.
+
 ### Weather: the weather module
 The current weather for the home screen (`GET /api/weather`: `{location,
 temperature, condition}` or null). The place: the module's settings

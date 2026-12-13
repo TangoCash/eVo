@@ -88,6 +88,35 @@ export interface Current {
 	ca?: CaInfo;
 	/** state recording / media / iptv from a file or stream */
 	playback?: PlaybackInfo;
+	/** HbbTV applications the live channel signals (module ait) */
+	hbbtv?: AitApp[];
+}
+
+/** an HbbTV application from the channel's AIT (module ait) */
+export interface AitApp {
+	orgId: string;
+	appId: number;
+	name: string;
+	/** names per language (ISO 639) */
+	names: Record<string, string>;
+	url: string;
+	/** autostart: the channel's start application; present: may be started */
+	control: 'autostart' | 'present';
+	profile: number;
+	version: string;
+	visibility: number;
+	priority: number;
+	boundaries: string[];
+}
+
+/** the AIT of the live channel (GET /ait, event ait); apps empty: none */
+export interface AitState {
+	channelId: string;
+	name?: string;
+	pid?: number;
+	apps: AitApp[];
+	/** URL of the start application */
+	autostart: string | null;
 }
 
 export interface CaInfo {
@@ -370,6 +399,8 @@ export type ServerEvent =
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }
+	/** the HbbTV applications of the live channel (module ait) */
+	| ({ type: 'ait' } & AitState)
 	| ({ type: 'modules' } & Modules)
 	/** a file or stream started or ended (reason: ended, stopped, error, dvb) */
 	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number }
