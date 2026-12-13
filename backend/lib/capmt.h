@@ -74,6 +74,8 @@ struct DvbapiMessage {
 	uint32_t provider = 0, ecmTimeMs = 0;
 	std::string cardsystem, reader, from, protocolName;
 	uint8_t hops = 0;
+	// everything else: the payload after the opcode, as sent
+	std::vector<uint8_t> payload;
 };
 /** parses one message from the front of `buf`: >0 bytes used, 0 = not
  *  complete yet, -1 = unknown or malformed (the stream cannot be resynced) */

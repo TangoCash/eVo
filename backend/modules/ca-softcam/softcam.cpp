@@ -20,6 +20,20 @@
 // it (ECM_INFO over the socket is taken when a softcam sends it). Event
 // "ca" {channelId, ca: {caids, via, state, ecm}} on each change.
 //
+// Keys over the socket: for what OSCam does not write to the ca device
+// itself — CSA-ALT with extended_cw_api = 1 — it sends a socket client
+// CA_SET_DESCR_MODE (algorithm), CA_SET_DESCR / CA_SET_DESCR_DATA (keys)
+// and CA_SET_PID, each with the message id of the CA PMT it belongs to.
+// They go to that service's ca device (/dev/dvb/adapter<a>/ca<demux>, the
+// ca mask of its CA PMT) as the same ioctls, as a local CA client does; the
+// dmxcsa kernel module takes CSA-ALT services from them (it descrambles in
+// software and feeds the decoder through a shadow demux). OSCam sends no
+// CA_SET_PID then: the service's stream PIDs are linked to the
+// descrambler index here. A ca device opens only once (EBUSY): evo holds it
+// only while such a service runs, and before the next CA PMT goes out its
+// PIDs are unlinked and the device closed, so OSCam can write the keys of a
+// plain CSA service itself again.
+//
 // Recordings and picture in picture: event "ca-service" {id, active,
 // adapter, demux, pmtPid, sid, …, section} (modules recordings, pip) adds a
 // service on a demux of its own as LIST_ADD and ends it with not_selected.
@@ -35,6 +49,7 @@
 #include "module.h"
 
 #include "capmt.h"
+#include "psi.h"
 #include "demux.h"
 
 #include <algorithm>
@@ -53,6 +68,8 @@
 #include <mutex>
 #include <netinet/in.h>
 #include <poll.h>
+#include <set>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -240,6 +257,7 @@ public:
 			std::lock_guard<std::mutex> l(m_);
 			target_ = std::move(s);
 			targetGen_++;
+			zapGen_++;
 			cv_.notify_all();
 		});
 		// recordings, picture in picture: services on demuxes of their own
@@ -325,7 +343,18 @@ private:
 		return p;
 	}
 
-	/** the recordings' services: removed ones deselected, new ones added */
+	/** the same program for OSCam: it tells programs apart by these
+	 *  only, a second CA PMT for one counts as its update */
+	static bool sameProgram(const Service &a, const Service &b)
+	{
+		return a.adapter == b.adapter && a.demux == b.demux && a.pmtPid == b.pmtPid && a.sid == b.sid && a.tsid == b.tsid &&
+		       a.onid == b.onid && a.ns == b.ns;
+	}
+
+	/** the recordings' services: removed ones deselected, new ones added.
+	 *  Picture in picture and a recording of the same channel on the same
+	 *  tuner share one demux: they share the CA PMT (and its msgid), which
+	 *  ends with the last of them */
 	void syncExtras(std::map<std::string, Extra> &extras, uint32_t &msgid)
 	{
 		std::map<std::string, Service> want;
@@ -338,6 +367,17 @@ private:
 				++it;
 				continue;
 			}
+			// another one that stays has its CA PMT: nothing ends
+			bool shared = false;
+			for (const auto &x : extras)
+				shared |= x.first != it->first && want.count(x.first) && x.second.sent && it->second.sent &&
+					  x.second.msgid == it->second.msgid;
+			if (shared) {
+				it = extras.erase(it);
+				continue;
+			}
+			if (it->second.sent)
+				releaseCa(it->second.msgid);
 			if (it->second.sent && fd_ >= 0) {
 				auto apdu = evo::dvb::buildCaPmt(it->second.s.pmt, paramsOf(it->second.s, evo::dvb::CAPMT_UPDATE, 0x04));
 				if (!apdu.empty() && send(proto_ >= 3 ? evo::dvb::dvbapiFrame(it->second.msgid, apdu) : apdu))
@@ -353,6 +393,16 @@ private:
 		for (auto &x : extras) {
 			if (x.second.sent)
 				continue;
+			const Extra *same = nullptr;
+			for (const auto &y : extras)
+				if (!same && y.second.sent && sameProgram(y.second.s, x.second.s))
+					same = &y.second;
+			if (same) {
+				x.second.msgid = same->msgid;
+				x.second.sent = true;
+				ctx_->log().info("CA PMT (zusätzlich) " + x.second.s.name + ": wie " + same->s.name);
+				continue;
+			}
 			auto apdu = evo::dvb::buildCaPmt(x.second.s.pmt, paramsOf(x.second.s, evo::dvb::CAPMT_ADD));
 			x.second.msgid = ++msgid;
 			if (apdu.empty() || send(proto_ >= 3 ? evo::dvb::dvbapiFrame(x.second.msgid, apdu) : apdu)) {
@@ -383,6 +433,7 @@ private:
 		uint32_t msgid = 0;
 		std::map<std::string, Extra> extras; // recordings
 		bool extrasChanged = false;
+		uint64_t zap = 0;
 
 		while (running_) {
 			{
@@ -391,12 +442,19 @@ private:
 					gen = targetGen_;
 					extrasChanged = true;
 					bool sameService = cur.valid && target_.valid && cur.channelId == target_.channelId;
+					// a zap to the channel that runs: the decoders started
+					// again, the softcam has to start over as well (OSCam
+					// takes a CA PMT for a running program as an update and
+					// sends neither mode nor keys again; with dmxcsa the
+					// restarted decoders then get scrambled packets)
+					bool rezap = sameService && zap != zapGen_;
+					zap = zapGen_;
 					cur = target_;
-					if (!sameService) {
+					if (!sameService || rezap) {
 						pmtWatch_.close();
 						sentPmt.clear();
-						if (anySent(extras) && sent_.valid) {
-							// LIST_ADD follows: the old live service ends on its own
+						if ((anySent(extras) || rezap) && sent_.valid) {
+							// ended first: LIST_ADD (or a fresh program) follows
 							l.unlock();
 							deselect();
 							l.lock();
@@ -453,8 +511,11 @@ private:
 					p.tsid = cur.tsid;
 					p.onid = cur.onid;
 					auto apdu = evo::dvb::buildCaPmt(cur.pmt, p);
-					if (!update)
+					if (!update) {
+						if (sent_.valid)
+							releaseCa(sentMsgid_);
 						msgid++;
+					}
 					if (apdu.empty())
 						sentPmt = cur.pmt; // no PMT: nothing to hand over
 					else if (send(proto_ >= 3 ? evo::dvb::dvbapiFrame(msgid, apdu) : apdu)) {
@@ -491,7 +552,7 @@ private:
 				cv_.wait_for(l, std::chrono::milliseconds(250), [&] { return targetGen_ != gen || !running_; });
 			}
 			if (r > 0 && sockAt >= 0 && pf[sockAt].revents) {
-				if (!readCam(cur)) {
+				if (!readCam(cur, extras)) {
 					ctx_->log().warn("Softcam-Verbindung beendet (" + server_ + ")");
 					disconnect();
 					sentPmt.clear(); // the softcam forgot the service: send again
@@ -608,6 +669,8 @@ private:
 	 *  OSCam stops descrambling it */
 	void deselect()
 	{
+		if (sent_.valid)
+			releaseCa(sentMsgid_);
 		if (!sent_.valid || fd_ < 0) {
 			sent_ = Service();
 			return;
@@ -635,6 +698,215 @@ private:
 		fd_ = -1;
 		proto_ = 0;
 		rbuf_.clear();
+		closeCaDevices();
+	}
+
+	/* ------------------------------------------ keys to the ca device */
+
+	static uint32_t be32(const std::vector<uint8_t> &p, size_t i)
+	{
+		return (uint32_t)p[i] << 24 | (uint32_t)p[i + 1] << 16 | (uint32_t)p[i + 2] << 8 | p[i + 3];
+	}
+
+	/** /dev/dvb/adapter<a>/ca<n>, kept open while the connection lasts */
+	int caDevice(int adapter, int n)
+	{
+		int key = adapter * 64 + n;
+		auto it = caFds_.find(key);
+		if (it != caFds_.end())
+			return it->second;
+		std::string path = "/dev/dvb/adapter" + std::to_string(adapter) + "/ca" + std::to_string(n);
+		int fd = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
+		if (fd < 0)
+			ctx_->log().warn(path + ": " + strerror(errno));
+		else
+			ctx_->log().info("Schlüssel vom Softcam an " + path);
+		caFds_[key] = fd;
+		return fd;
+	}
+
+	/** the service's stream PIDs to descrambler `index`: OSCam sends no
+	 *  CA_SET_PID when it hands the keys to the client, the client links
+	 *  them (once per service and index; again when the PMT changes) */
+	void linkPids(int fd, const Service &svc, uint32_t msgid, uint32_t index)
+	{
+		std::string key = std::to_string(msgid) + "/" + std::to_string(index) + "/" + std::to_string(svc.pmt.size()) + "/" +
+				  std::to_string(std::hash<std::string>()(std::string(svc.pmt.begin(), svc.pmt.end())));
+		if (linked_.count(msgid) && linked_[msgid] == key)
+			return;
+		linked_[msgid] = key;
+		evo::dvb::Pmt pmt;
+		if (svc.pmt.empty() || !evo::dvb::parsePmt(svc.pmt, pmt))
+			return;
+		std::string pids;
+		auto &l = linkedPids_[msgid];
+		l.first = index;
+		l.second.clear();
+		for (const auto &st : pmt.streams) {
+			struct {
+				uint32_t pid;
+				int32_t index;
+			} d = {st.pid, (int32_t)index};
+			if (::ioctl(fd, _IOW('o', 135, decltype(d)), &d) < 0) {
+				ctx_->log().warn("CA_SET_PID " + std::to_string(st.pid) + ": " + strerror(errno));
+				continue;
+			}
+			pids += (pids.empty() ? "" : " ") + std::to_string(st.pid);
+			l.second.push_back(st.pid);
+		}
+		ctx_->log().info("Softcam: PIDs " + pids + " von " + svc.name + " an Index " + std::to_string(index));
+	}
+
+	/** a service that got its keys over the socket ended: its PIDs off
+	 *  the descrambler, the ca device closed when no other service uses it */
+	void releaseCa(uint32_t msgid)
+	{
+		auto u = caUser_.find(msgid);
+		if (u == caUser_.end())
+			return;
+		int key = u->second;
+		caUser_.erase(u);
+		auto f = caFds_.find(key);
+		auto l = linkedPids_.find(msgid);
+		if (l != linkedPids_.end()) {
+			if (f != caFds_.end() && f->second >= 0)
+				for (uint16_t pid : l->second.second) {
+					struct {
+						uint32_t pid;
+						int32_t index;
+					} d = {pid, -1};
+					::ioctl(f->second, _IOW('o', 135, decltype(d)), &d);
+				}
+			linkedPids_.erase(l);
+		}
+		linked_.erase(msgid);
+		for (const auto &x : caUser_)
+			if (x.second == key)
+				return;
+		if (f != caFds_.end()) {
+			if (f->second >= 0) {
+				::close(f->second);
+				ctx_->log().info("ca" + std::to_string(key % 64) + " wieder frei für den Softcam");
+			}
+			caFds_.erase(f);
+		}
+	}
+
+	void closeCaDevices()
+	{
+		for (auto &kv : caFds_)
+			if (kv.second >= 0)
+				::close(kv.second);
+		caFds_.clear();
+		caLogged_.clear();
+		linked_.clear();
+		linkedPids_.clear();
+		caUser_.clear();
+	}
+
+	/** the same channel: OSCam answers an ECM to every demuxer that has
+	 *  it (same service, ECM PID and video PID) with one control word */
+	static bool sameChannel(const Service &a, const Service &b)
+	{
+		if (a.sid != b.sid || a.tsid != b.tsid || a.onid != b.onid)
+			return false;
+		for (const auto &x : a.ecm)
+			for (const auto &y : b.ecm)
+				if (x.pid == y.pid)
+					return true;
+		return false;
+	}
+
+	/** a descrambler message of the softcam as the ioctl it stands for
+	 *  (linux/dvb/ca.h; the payload: adapter, then the struct big-endian),
+	 *  for the service `svc` with CA PMT `msgid`. `own`: the message names
+	 *  that msgid; otherwise it is the key of another service on the same
+	 *  channel, which goes to the descrambler index linked for `svc` */
+	void toCaDevice(const evo::dvb::DvbapiMessage &m, const Service *svc, uint32_t msgid, bool own)
+	{
+		const auto &p = m.payload;
+		if (p.size() < 9)
+			return;
+		if (!svc) {
+			if (caLogged_.insert(msgid | 0x80000000u).second)
+				ctx_->log().warn("Softcam-Schlüssel für unbekannten Dienst (msgid " + std::to_string(msgid) + ")");
+			return;
+		}
+		if (!own && m.opcode == evo::dvb::DVBAPI_CA_SET_PID)
+			return;
+		uint32_t index = be32(p, 1);
+		if (!own) {
+			auto l = linkedPids_.find(msgid);
+			if (l != linkedPids_.end())
+				index = l->second.first;
+		}
+		int fd = caDevice(p[0], svc->demux);
+		if (fd < 0)
+			return;
+		caUser_[msgid] = p[0] * 64 + svc->demux;
+		int r = 0;
+		const char *what = "";
+		switch (m.opcode) {
+		case evo::dvb::DVBAPI_CA_SET_DESCR_MODE: {
+			if (p.size() < 13)
+				return;
+			struct {
+				uint32_t index, algo, cipherMode;
+			} d = {index, be32(p, 5), be32(p, 9)};
+			r = ::ioctl(fd, _IOW('o', 136, decltype(d)), &d);
+			what = "CA_SET_DESCR_MODE";
+			linkPids(fd, *svc, msgid, d.index);
+			// once per service and algorithm: what the softcam asked for
+			if (caLogged_.insert(msgid << 4 | (d.algo & 15)).second)
+				ctx_->log().info(std::string("Softcam: ") + svc->name + " mit " +
+						 (d.algo == 3 ? "CSA-ALT" : d.algo == 2 ? "AES-128" : d.algo == 1 ? "DES" : "CSA") + " (Index " +
+						 std::to_string(d.index) + ", ca" + std::to_string(svc->demux) + ")");
+			break;
+		}
+		case evo::dvb::DVBAPI_CA_SET_DESCR: {
+			if (p.size() < 17)
+				return;
+			struct {
+				uint32_t index, parity;
+				uint8_t cw[8];
+			} d;
+			d.index = index;
+			d.parity = be32(p, 5);
+			memcpy(d.cw, p.data() + 9, 8);
+			r = ::ioctl(fd, _IOW('o', 134, decltype(d)), &d);
+			what = "CA_SET_DESCR";
+			break;
+		}
+		case evo::dvb::DVBAPI_CA_SET_PID: {
+			struct {
+				uint32_t pid;
+				int32_t index;
+			} d = {be32(p, 1), (int32_t)be32(p, 5)};
+			r = ::ioctl(fd, _IOW('o', 135, decltype(d)), &d);
+			what = "CA_SET_PID";
+			break;
+		}
+		case evo::dvb::DVBAPI_CA_SET_DESCR_DATA: {
+			// index, parity, data type, length, then the data (AES keys, IVs)
+			if (p.size() < 17)
+				return;
+			uint32_t len = be32(p, 13);
+			if (p.size() < 17 + len)
+				return;
+			std::vector<uint8_t> data(p.begin() + 17, p.begin() + 17 + len);
+			struct {
+				uint32_t index, parity, dataType, length;
+				uint8_t *data;
+			} d = {index, be32(p, 5), be32(p, 9), len, data.data()};
+			r = ::ioctl(fd, _IOW('o', 137, decltype(d)), &d);
+			what = "CA_SET_DESCR_DATA";
+			break;
+		}
+		default:
+			return; // DMX_SET_FILTER, DMX_STOP: the softcam reads ECMs itself
+		}
+		if (r < 0 && caLogged_.insert(0x40000000u | m.opcode >> 8).second)
+			ctx_->log().warn(std::string(what) + " an ca" + std::to_string(svc->demux) + ": " + strerror(errno));
 	}
 
 	bool send(const std::vector<uint8_t> &data)
@@ -652,7 +924,7 @@ private:
 	}
 
 	/** what the softcam says; false when the connection is gone */
-	bool readCam(const Service &cur)
+	bool readCam(const Service &cur, const std::map<std::string, Extra> &extras)
 	{
 		uint8_t b[1024];
 		ssize_t k = ::read(fd_, b, sizeof b);
@@ -689,6 +961,26 @@ private:
 			} else if (m.opcode == evo::dvb::DVBAPI_SERVER_INFO) {
 				std::lock_guard<std::mutex> l(cm_);
 				server_ = m.name;
+			} else {
+				// keys, algorithm, PIDs: to the service's ca device. OSCam
+				// sends the key of an ECM once per demuxer that shows the
+				// channel, but always with the msgid of the one that asked
+				// for it: every service on that channel gets it
+				std::vector<std::pair<const Service *, uint32_t>> all;
+				if (sent_.valid)
+					all.push_back({&sent_, sentMsgid_});
+				for (const auto &x : extras)
+					if (x.second.sent)
+						all.push_back({&x.second.s, x.second.msgid});
+				const Service *svc = nullptr;
+				for (const auto &a : all)
+					if (a.second == m.msgid)
+						svc = a.first;
+				toCaDevice(m, svc, m.msgid, true);
+				if (svc)
+					for (const auto &a : all)
+						if (a.second != m.msgid && sameChannel(*svc, *a.first))
+							toCaDevice(m, a.first, a.second, false);
 			}
 		}
 		return true;
@@ -942,6 +1234,7 @@ private:
 	Service target_;
 	std::map<std::string, Service> extraTarget_; // under m_: recordings
 	uint64_t targetGen_ = 0;
+	uint64_t zapGen_ = 0; // "pmt" events: one per zap
 
 	// the connection: written by the worker, read by routes under cm_
 	std::mutex cm_;
@@ -950,6 +1243,11 @@ private:
 	std::vector<uint8_t> rbuf_; // worker only
 	Service sent_;              // what the softcam has, worker only
 	uint32_t sentMsgid_ = 0;
+	std::map<int, int> caFds_;   // worker only: open ca devices
+	std::set<uint32_t> caLogged_; // worker only: what was logged once
+	std::map<uint32_t, std::string> linked_; // worker only: msgid → PIDs linked
+	std::map<uint32_t, std::pair<uint32_t, std::vector<uint16_t>>> linkedPids_; // msgid → index, PIDs
+	std::map<uint32_t, int> caUser_; // worker only: msgid → ca device key
 	unsigned connectAttempt_ = 0;
 	evo::dvb::DemuxFilter pmtWatch_; // worker only
 

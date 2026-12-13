@@ -235,7 +235,12 @@ int parseDvbapiMessage(const uint8_t *b, size_t len, DvbapiMessage &m)
 	m.msgid = u32(b + 1);
 	m.opcode = u32(b + 5);
 	size_t i = 9;
-	auto fixed = [&](size_t n) -> int { return len < i + n ? 0 : (int)(i + n); };
+	auto fixed = [&](size_t n) -> int {
+		if (len < i + n)
+			return 0;
+		m.payload.assign(b + i, b + i + n);
+		return (int)(i + n);
+	};
 	switch (m.opcode) {
 	case DVBAPI_SERVER_INFO: {
 		if (len < i + 3)

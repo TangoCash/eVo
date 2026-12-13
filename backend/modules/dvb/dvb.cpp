@@ -593,7 +593,10 @@ private:
 		out.tuner = pick;
 		out.adapter = t.dev.adapter;
 		out.demux = 1 + pick;
-		if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err))
+		// the first hold routes the demux; setting it again while picture
+		// in picture or a recording reads there stops the section filters
+		// running on it (the softcam's ECM filter)
+		if (t.recordings == 0 && !evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err))
 			return false;
 		if (t.recordings++ == 0)
 			t.recTp = tp;

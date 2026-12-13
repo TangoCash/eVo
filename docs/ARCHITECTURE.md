@@ -456,7 +456,8 @@ has for neutrino (`[dvbapi] pmt_mode = 4`, `boxtype = dreambox`):
   restart within 3 s.
 - With a hardware boxtype OSCam writes the control words to the ca device
   itself and sends nothing back over the socket (ECM_INFO only for
-  listen-port/pc clients). What descrambles comes from `/tmp/ecm.info`, as
+  listen-port/pc clients) — except for what the hardware cannot do (see
+  "dmxcsa" below). What descrambles comes from `/tmp/ecm.info`, as
   enigma2's infobar reads it: it counts when written after the CA PMT and
   naming one of the service's ECM PIDs (it has no service id). The system
   name, when the file has none, comes from the CAID range. Event `ca`
@@ -473,6 +474,40 @@ has for neutrino (`[dvbapi] pmt_mode = 4`, `boxtype = dreambox`):
 Checked on the hd51: RTL HD (HD+, 11 CAIDs) descrambled by the reader of
 the box's OSCam, about 350 ms per ECM; standby stops it, waking up sends
 the service anew; the evod restart and the OSCam restart reconnect.
+
+**dmxcsa (CSA-ALT).** Sky's Videoguard (098D) uses CSA-ALT, which the
+Broadcom descrambler lacks; the dmxcsa kernel module
+(oe-alliance-kernels/dmxcsa-modules, `/proc/dmxcsa`) does it in software on
+the ca device's slots and moves the decoders' filters to a demux of its
+own. OSCam (`extended_cw_api`) does not write those keys to the ca device
+— that is the client's job, as enigma2 does — but sends them over the
+socket: `CA_SET_DESCR_MODE` (index, algorithm 3 = CSA-ALT, cipher mode),
+`CA_SET_DESCR` (index, parity, cw), `CA_SET_DESCR_DATA`, each with the
+adapter and the CA PMT's msgid. evod turns each into the ioctl on
+`/dev/dvb/adapter<a>/ca<demux>` (the ca mask of the CA PMT is 1 << demux)
+and links the service's stream PIDs to the index with `CA_SET_PID` (OSCam
+sends none); when the service ends the PIDs are unlinked and the device is
+closed again — the ca devices are exclusive, and OSCam needs them for the
+next plain CSA channel. Before this the services stayed scrambled
+(`/proc/dmxcsa`: 0 services, then "table wait 0/0").
+
+Three things in OSCam to live with, found with ZDF HD / RTL HD / Sky Sci-Fi
+in all combinations of live TV, PIP and recordings:
+- A key goes to every demuxer that shows the channel (same CAID, ECM PID,
+  video PID), but always with the msgid of the demuxer that asked for it.
+  So a key counts for every service on that channel (same sid/tsid/onid
+  and an ECM PID in common), each on its own ca device and with the index
+  linked there. Before: live Sky plus a Sky recording, and the recording
+  got all keys, live TV none — and half the recording was null packets.
+- OSCam tells programs apart by adapter, demux, PMT PID, sid, tsid, onid
+  and namespace only. PIP and a recording of the same channel on the same
+  tuner share a demux: a second CA PMT would be an update of the first and
+  its end would stop both. They share one CA PMT (and msgid), which ends
+  with the last of them.
+- A CA PMT for a running program is an update: OSCam sends neither mode
+  nor keys again. A zap to the channel that runs (the decoders start
+  again) therefore ends the old CA PMT and sends a fresh one, as a zap to
+  another channel does; before, the decoders got scrambled packets.
 
 ### Playback: the player module and libeplayer3
 The player module owns the decoders. Live TV: `playLive` (service `av`,
@@ -571,6 +606,10 @@ the interface). Standby ends it too. Scrambled channels go to ca-softcam as
 recordings do (`ca-service`, id `pip`). Swap: the PIP takes live TV's
 channel (sharing its tuner), then live TV zaps to the PIP's channel
 (`zap-request`). Not for IPTV and radio channels.
+
+dvb routes that demux (`DMX_SET_SOURCE`) with the first hold only: setting
+it again while the PIP reads there stopped the section filters on it —
+OSCam's ECM filter, so the PIP lost its keys when a recording joined.
 
 Interface: PIP key (KEY_PREVIOUS, neutrino's `key_pip_close`) on/off with
 the current channel, in the channel list with the focused one; KEY_NEXT
