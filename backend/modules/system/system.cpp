@@ -1,0 +1,327 @@
+// The system module: what belongs to the box rather than to a feature.
+//
+// - standby: POST /system/standby | /system/wakeup publishes "standby"
+//   {on}; the dvb module stops live TV and frees its tuner, the frontpanel
+//   shows the clock, the interface a dark screen
+// - power: POST /system/{restart-ui|reboot|shutdown|neutrino} writes the
+//   exit action for /etc/init.d/start_evo (dist/), which stops evod and
+//   evo-browser and acts — only when evod runs under it (EVO_SUPERVISED)
+// - time from the broadcast: the TDT (PID 0x14, table 0x70) on the live
+//   demux (event "tuned") sets the system clock and the front RTC while
+//   the clock is not synchronised over the network (kernel STA_UNSYNC,
+//   which chrony clears), as neutrino's sectionsd does
+// - GET|PUT /settings/system (interface settings), GET /system (model,
+//   uptime, load, memory, storage, standby)
+#include "module.h"
+
+#include "demux.h"
+#include "eit.h"
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdio>
+#include <cerrno>
+#include <cstring>
+#include <ctime>
+#include <mutex>
+#include <string>
+#include <sys/statvfs.h>
+#include <sys/time.h>
+#include <sys/timex.h>
+#include <thread>
+#include <unistd.h>
+
+namespace {
+
+using evo::Request;
+using evo::Response;
+
+const char *kActionFile = "/tmp/evo.exit-action";
+
+std::string readLine(const std::string &path)
+{
+	char b[256] = "";
+	FILE *f = fopen(path.c_str(), "r");
+	if (!f)
+		return "";
+	if (!fgets(b, sizeof b, f))
+		b[0] = 0;
+	fclose(f);
+	std::string s(b);
+	while (!s.empty() && (s.back() == '\n' || s.back() == ' '))
+		s.pop_back();
+	return s;
+}
+
+/** is the clock synchronised (chrony/ntpd keep STA_UNSYNC cleared) */
+bool clockSynced()
+{
+	struct timex tx;
+	memset(&tx, 0, sizeof tx);
+	int r = adjtimex(&tx);
+	return r != -1 && r != TIME_ERROR && !(tx.status & STA_UNSYNC);
+}
+
+class SystemModule : public evo::Module {
+public:
+	evo::ModuleInfo info() const override
+	{
+		evo::ModuleInfo i;
+		i.name = "system";
+		i.title = "System (Standby, Ein/Aus, Uhrzeit)";
+		i.version = "0.1";
+		i.features = {"standby", "power"};
+		return i;
+	}
+
+	bool start(evo::Context &ctx) override
+	{
+		ctx_ = &ctx;
+		settings_ = ctx.settings().load();
+		if (!settings_.isObject())
+			settings_ = Json::Value(Json::objectValue);
+		supervised_ = getenv("EVO_SUPERVISED") != nullptr;
+		tuned_ = ctx.events().subscribe("tuned", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(m_);
+			adapter_ = e.get("adapter", -1).asInt();
+			demux_ = e.get("demux", 0).asInt();
+			cv_.notify_all();
+		});
+		routes(ctx.http());
+		running_ = true;
+		worker_ = std::thread([this] { runTime(); });
+		return true;
+	}
+
+	void stop() override
+	{
+		{
+			std::lock_guard<std::mutex> l(m_);
+			running_ = false;
+			cv_.notify_all();
+		}
+		if (worker_.joinable())
+			worker_.join();
+		ctx_->events().unsubscribe(tuned_);
+		ctx_ = nullptr;
+	}
+
+private:
+	/* ------------------------------------------------------- TDT time */
+
+	// every 30 s (5 min once set) one TDT from the live demux; the clock is
+	// set when it is not synchronised and off by more than 2 s. Event
+	// "time" {utc, source} once the clock agrees with the broadcast: the
+	// epg module drops old events only after that (or with NTP).
+	void runTime()
+	{
+		bool set = false;
+		std::unique_lock<std::mutex> l(m_);
+		while (running_) {
+			int adapter = adapter_, demux = demux_;
+			if (adapter < 0 || !settings_.get("timeFromBroadcast", true).asBool()) {
+				cv_.wait_for(l, std::chrono::seconds(5));
+				continue;
+			}
+			l.unlock();
+			int64_t tdt = readTdt(adapter, demux);
+			if (tdt <= 0 && !tdtWarned_) {
+				ctx_->log().warn("keine TDT auf demux " + std::to_string(demux));
+				tdtWarned_ = true;
+			}
+			if (tdt > 0 && !clockSynced()) {
+				int64_t diff = tdt - (int64_t)time(nullptr);
+				bool ok = diff <= 2 && diff >= -2;
+				if (!ok) {
+					struct timeval tv = {(time_t)tdt, 0};
+					if (settimeofday(&tv, nullptr) == 0) {
+						ok = true;
+						ctx_->log().info("Uhrzeit aus dem Sendesignal (TDT) gestellt, " + std::to_string(diff) + " s");
+						// the front RTC, for the next start (/proc/stb/fp/rtc: unix time)
+						if (FILE *f = fopen("/proc/stb/fp/rtc", "w")) {
+							fprintf(f, "%lld", (long long)tdt);
+							fclose(f);
+						}
+					} else
+						ctx_->log().warn(std::string("settimeofday: ") + strerror(errno));
+				}
+				if (ok) {
+					Json::Value e;
+					e["utc"] = (Json::Int64)tdt;
+					e["source"] = "tdt";
+					ctx_->events().publish("time", e);
+				}
+				set = ok;
+			}
+			l.lock();
+			cv_.wait_for(l, std::chrono::seconds(set ? 300 : 30));
+		}
+	}
+
+	/** UTC from the TDT (table 0x70: id, length, MJD + BCD time) */
+	int64_t readTdt(int adapter, int demux)
+	{
+		evo::dvb::DemuxFilter f;
+		// the TDT has no CRC: a CRC-checking filter drops it
+		if (!f.open(adapter, demux) || !f.section(0x14, 0x70, -1, true, false))
+			return 0;
+		// at least every 30 s (EN 300 468; libstb-hal waits 30 s too), in
+		// steps of a second so that stop() is not held up
+		std::vector<uint8_t> s;
+		for (int i = 0; i < 31 && running_ && s.empty(); i++)
+			s = f.readSection(1000);
+		if (s.size() < 8 || s[0] != 0x70)
+			return 0;
+		return evo::dvb::dvbTime(s.data() + 3);
+	}
+
+	/* ----------------------------------------------------- standby, power */
+
+	void setStandby(bool on)
+	{
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (standby_ == on)
+				return;
+			standby_ = on;
+		}
+		ctx_->log().info(on ? "Standby" : "Standby aus");
+		Json::Value e;
+		e["on"] = on;
+		ctx_->events().publish("standby", e);
+	}
+
+	Response power(const std::string &action)
+	{
+		if (action == "standby") {
+			setStandby(true);
+			return Response::noContent();
+		}
+		if (action == "wakeup") {
+			setStandby(false);
+			return Response::noContent();
+		}
+		static const struct { const char *ui, *exit; } map[] = {
+			{"restart-ui", "restart"}, {"reboot", "reboot"}, {"shutdown", "poweroff"}, {"neutrino", "neutrino"},
+		};
+		for (const auto &m : map) {
+			if (action != m.ui)
+				continue;
+			if (!supervised_)
+				return Response::error(409, "not-supervised", "evod läuft nicht unter /etc/init.d/start_evo – Ein/Aus geht nur von dort");
+			FILE *f = fopen(kActionFile, "w");
+			if (!f || fprintf(f, "%s\n", m.exit) < 0 || fclose(f) != 0)
+				return Response::error(500, "io", std::string(kActionFile) + ": " + strerror(errno));
+			ctx_->log().info(std::string("Aktion für start_evo: ") + m.exit);
+			return Response::noContent();
+		}
+		return Response::error(404, "unknown-action", "Unbekannte Aktion: " + action);
+	}
+
+	/* --------------------------------------------------------- routes */
+
+	void routes(evo::Router &http)
+	{
+		http.add("POST", "/system/{action}", [this](const Request &r) { return power(r.params.at("action")); });
+		http.add("GET", "/system", [this](const Request &) { return Response::json(infoJson()); });
+		http.add("GET", "/settings/system", [this](const Request &) { return Response::json(settingsJson()); });
+		http.add("PUT", "/settings/system", [this](const Request &r) {
+			{
+				std::lock_guard<std::mutex> l(m_);
+				for (const char *k : {"language", "timezone", "resolution", "aspect", "aspectMode", "audioDigital", "audioLanguage", "subtitleLanguage"})
+					if (r.body.isMember(k) && r.body[k].isString())
+						settings_[k] = r.body[k];
+				for (const char *k : {"infobarSeconds", "zapDigitsSeconds"})
+					if (r.body.isMember(k) && r.body[k].isInt())
+						settings_[k] = r.body[k];
+				for (const char *k : {"hdmiCec", "timeFromBroadcast"})
+					if (r.body.isMember(k) && r.body[k].isBool())
+						settings_[k] = r.body[k];
+				ctx_->settings().save(settings_);
+			}
+			return Response::json(settingsJson());
+		});
+	}
+
+	Json::Value settingsJson()
+	{
+		std::lock_guard<std::mutex> l(m_);
+		Json::Value j;
+		j["language"] = settings_.get("language", "de");
+		j["timezone"] = settings_.get("timezone", "Europe/Berlin");
+		j["resolution"] = settings_.get("resolution", "auto");
+		j["aspect"] = settings_.get("aspect", "16:9");
+		j["aspectMode"] = settings_.get("aspectMode", "letterbox");
+		j["audioDigital"] = settings_.get("audioDigital", "passthrough");
+		j["audioLanguage"] = settings_.get("audioLanguage", "deu");
+		j["subtitleLanguage"] = settings_.get("subtitleLanguage", "off");
+		j["hdmiCec"] = settings_.get("hdmiCec", true);
+		j["infobarSeconds"] = settings_.get("infobarSeconds", 5);
+		j["zapDigitsSeconds"] = settings_.get("zapDigitsSeconds", 2);
+		j["timeFromBroadcast"] = settings_.get("timeFromBroadcast", true);
+		return j;
+	}
+
+	Json::Value infoJson()
+	{
+		Json::Value j;
+		std::string model = readLine("/proc/stb/info/model");
+		j["model"] = model.empty() ? "unbekannt" : model;
+		j["version"] = "evo 0.1";
+		j["uptime"] = (Json::Int64)atof(readLine("/proc/uptime").c_str());
+		j["cpuLoad"] = atof(readLine("/proc/loadavg").c_str());
+		long total = 0, avail = 0;
+		if (FILE *f = fopen("/proc/meminfo", "r")) {
+			char line[128];
+			while (fgets(line, sizeof line, f)) {
+				sscanf(line, "MemTotal: %ld", &total);
+				sscanf(line, "MemAvailable: %ld", &avail);
+			}
+			fclose(f);
+		}
+		j["memTotal"] = (Json::Int64)total * 1024;
+		j["memFree"] = (Json::Int64)avail * 1024;
+		j["storage"] = Json::arrayValue;
+		if (FILE *f = fopen("/proc/mounts", "r")) {
+			char dev[256], dir[256], type[64];
+			while (fscanf(f, "%255s %255s %63s %*[^\n]", dev, dir, type) == 3) {
+				std::string d(dir);
+				if (d != "/" && d.rfind("/media/", 0) != 0)
+					continue;
+				struct statvfs st;
+				if (statvfs(dir, &st) != 0 || !st.f_blocks)
+					continue;
+				Json::Value s;
+				s["path"] = d;
+				s["total"] = (Json::Int64)st.f_blocks * st.f_frsize;
+				s["free"] = (Json::Int64)st.f_bavail * st.f_frsize;
+				j["storage"].append(s);
+			}
+			fclose(f);
+		}
+		std::lock_guard<std::mutex> l(m_);
+		j["standby"] = standby_;
+		j["canSwitch"] = supervised_ && access("/etc/init.d/start_neutrino", X_OK) == 0;
+		j["supervised"] = supervised_;
+		j["clockSynced"] = clockSynced();
+		return j;
+	}
+
+	evo::Context *ctx_ = nullptr;
+	evo::Events::Token tuned_ = 0;
+	bool supervised_ = false;
+
+	std::mutex m_;
+	std::condition_variable cv_;
+	Json::Value settings_;
+	std::atomic<bool> running_{false};
+	bool standby_ = false;
+	int adapter_ = -1, demux_ = 0;
+	bool tdtWarned_ = false;
+	std::thread worker_;
+};
+
+} // namespace
+
+EVO_MODULE(SystemModule)

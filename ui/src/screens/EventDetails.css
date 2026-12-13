@@ -1,0 +1,103 @@
+.evd {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-4);
+}
+
+.evd__hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--s-5);
+}
+
+.evd__heading {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-1);
+	min-width: 0;
+}
+
+.evd__when {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-sm);
+}
+
+.evd__title {
+	margin: 0;
+	font-size: var(--f-2xl);
+	font-weight: 750;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+.evd__subtitle {
+	font-size: var(--f-lg);
+}
+
+.evd__meta {
+	display: flex;
+	gap: var(--s-2);
+}
+
+.evd__desc {
+	margin: 0;
+	font-size: var(--f-md);
+	line-height: 1.6;
+	color: var(--c-text-2);
+	max-height: 14rem;
+	overflow: hidden;
+}
+
+/* --- with artwork: the backdrop bleeds to the dialog's edges, a shade
+ * keeps the text readable (no mask-image: software raster on the box) */
+
+.evd--meta .evd__hero {
+	align-items: flex-end;
+	min-height: 15rem;
+	margin: calc(-1 * var(--s-6)) calc(-1 * var(--s-6)) 0;
+	padding: var(--s-6) var(--s-6) var(--s-2);
+	border-radius: var(--r-xl) var(--r-xl) 0 0;
+	overflow: hidden;
+}
+
+.evd--meta .evd__heading {
+	gap: var(--s-2);
+}
+
+.evd__backdrop {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.evd__backdrop.meta-img--ok {
+	opacity: 0.55;
+}
+
+.evd__shade {
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	background:
+		linear-gradient(180deg, rgba(18, 21, 26, 0.15) 0%, rgba(18, 21, 26, 0.75) 60%, var(--c-surface-1) 100%),
+		linear-gradient(90deg, rgba(18, 21, 26, 0.6) 0%, rgba(18, 21, 26, 0) 70%);
+}
+
+.evd__poster {
+	position: relative;
+	width: 9rem;
+	height: 13.5rem;
+	flex: none;
+	border-radius: var(--r-md);
+	box-shadow:
+		0 0 0 1px rgba(255, 255, 255, 0.08),
+		0 1rem 2.5rem rgba(0, 0, 0, 0.55);
+}

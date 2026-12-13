@@ -1,0 +1,91 @@
+/* evo design tokens — see docs/DESIGN.md
+ *
+ * Sizes are rem; the root font size follows the viewport width (base.css),
+ * so 1rem = 16px at 1920x1080, 10.67px at 1280x720, 32px at 3840x2160.
+ * No backdrop-filter anywhere: the box rasterises the page without the GPU.
+ */
+:root {
+	/* surfaces: anthracite to black */
+	--c-void: #050608;
+	--c-base: #0b0d10;
+	--c-surface-1: #12151a;
+	--c-surface-2: #191d23;
+	--c-surface-3: #21262e;
+	--c-line: rgba(255, 255, 255, 0.08);
+	--c-line-strong: rgba(255, 255, 255, 0.16);
+
+	/* glass: translucent fills over live video, no blur */
+	--c-glass: rgba(12, 14, 18, 0.78);
+	--c-glass-strong: rgba(10, 12, 15, 0.9);
+	--c-glass-light: rgba(30, 34, 41, 0.62);
+
+	/* text */
+	--c-text: #f2f4f7;
+	--c-text-2: #b4bac4;
+	--c-text-3: #7d8591;
+	--c-text-inverse: #0b0d10;
+
+	/* accent: one restrained cool tone, warm for live/record states */
+	--c-accent: #7cc4ff;
+	--c-accent-strong: #a9d8ff;
+	--c-accent-soft: rgba(124, 196, 255, 0.16);
+	--c-live: #ff5a66;
+	--c-rec: #ff3b4a;
+	--c-ok: #5fd4a0;
+	--c-warn: #ffc15e;
+	--c-error: #ff7b72;
+
+	/* remote colour keys */
+	--c-key-red: #f2545b;
+	--c-key-green: #4cc38a;
+	--c-key-yellow: #f5c542;
+	--c-key-blue: #4f8ff7;
+
+	/* progress */
+	--g-progress: linear-gradient(90deg, #7cc4ff 0%, #b49cff 100%);
+
+	/* type scale (1920 reference: 13 / 15 / 18 / 22 / 28 / 36 / 48 / 64 px) */
+	--f-xs: 0.8125rem;
+	--f-sm: 0.9375rem;
+	--f-md: 1.125rem;
+	--f-lg: 1.375rem;
+	--f-xl: 1.75rem;
+	--f-2xl: 2.25rem;
+	--f-3xl: 3rem;
+	--f-4xl: 4rem;
+	--font: 'Inter Variable', 'Ubuntu', 'DejaVu Sans', sans-serif;
+	--font-num: 'Inter Variable', 'Ubuntu', sans-serif;
+
+	/* spacing (4px grid at 1920) */
+	--s-1: 0.25rem;
+	--s-2: 0.5rem;
+	--s-3: 0.75rem;
+	--s-4: 1rem;
+	--s-5: 1.5rem;
+	--s-6: 2rem;
+	--s-7: 3rem;
+	--s-8: 4rem;
+
+	/* safe area: TVs overscan, keep content inside 5% / 3.5% */
+	--safe-x: 5rem;
+	--safe-y: 2.75rem;
+
+	/* shape */
+	--r-sm: 0.5rem;
+	--r-md: 0.875rem;
+	--r-lg: 1.25rem;
+	--r-xl: 1.75rem;
+	--r-full: 999px;
+
+	/* depth */
+	--shadow-1: 0 0.25rem 1rem rgba(0, 0, 0, 0.35);
+	--shadow-2: 0 0.75rem 2.5rem rgba(0, 0, 0, 0.5);
+	--shadow-focus: 0 0 0 0.1875rem var(--c-text), 0 0.75rem 2rem rgba(0, 0, 0, 0.55);
+
+	/* motion: transform and opacity only */
+	--t-fast: 120ms;
+	--t-med: 180ms;
+	--t-slow: 260ms;
+	--ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

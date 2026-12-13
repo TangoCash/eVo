@@ -1,0 +1,284 @@
+/* Settings: section rail on the left, the section's rows on the right. */
+
+.settings__body {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	gap: var(--s-7);
+	margin-top: var(--s-5);
+}
+
+/* ---------------------------------------------------------------- rail */
+
+.settings__rail {
+	width: 24rem;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-1);
+	padding: var(--s-2);
+	margin: calc(-1 * var(--s-2));
+}
+
+.srail {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	padding: var(--s-3) var(--s-4);
+	border-radius: var(--r-md);
+	color: var(--c-text-2);
+	transition:
+		transform var(--t-fast) var(--ease),
+		background-color var(--t-fast),
+		color var(--t-fast);
+}
+
+.srail__icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	flex: none;
+}
+
+.srail__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.srail__label {
+	font-size: var(--f-md);
+	font-weight: 600;
+}
+
+.srail__hint {
+	font-size: var(--f-xs);
+	color: var(--c-text-3);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* the open section, while the focus is in its rows */
+.srail--on {
+	background: var(--c-surface-2);
+	color: var(--c-text);
+	box-shadow: inset 0.1875rem 0 0 var(--c-accent);
+}
+
+.srail:focus {
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+	transform: scale(1.02);
+	box-shadow: var(--shadow-1);
+}
+
+.srail:focus .srail__hint {
+	color: rgba(11, 13, 16, 0.6);
+}
+
+/* ------------------------------------------------------------- content */
+
+.settings__content {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	padding: var(--s-2) var(--s-3) var(--s-7);
+	margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-3));
+}
+
+.settings__title {
+	margin: 0 0 var(--s-4) var(--s-5);
+	font-size: var(--f-xl);
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.sbody {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-6);
+}
+
+.sgroup {
+	display: flex;
+	flex-direction: column;
+}
+
+.sgroup__title {
+	margin: 0 0 var(--s-2) var(--s-5);
+	font-size: var(--f-xs);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--c-text-3);
+}
+
+.sgroup__note {
+	margin: var(--s-2) var(--s-5) 0;
+	max-width: 52rem;
+	font-size: var(--f-sm);
+	color: var(--c-text-3);
+	line-height: 1.5;
+}
+
+.svalue {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+.svalue__lock {
+	width: 1.125rem;
+	height: 1.125rem;
+	color: var(--c-text-3);
+}
+
+.row:focus .svalue__lock {
+	color: rgba(11, 13, 16, 0.5);
+}
+
+/* a meter inside a row value (storage, memory) */
+.smeter {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+.smeter .progress {
+	width: 10rem;
+}
+
+/* --------------------------------------------------------------- dialogs */
+
+.sdialog {
+	display: flex;
+	flex-direction: column;
+	max-height: 34rem;
+	overflow: hidden;
+	padding: var(--s-2);
+	margin: calc(-1 * var(--s-2));
+}
+
+.sdialog > .sgroup__note:first-child {
+	margin: 0 var(--s-5) var(--s-3);
+}
+
+/* one input of a tuner: satellite, LNB and its values */
+.lnb {
+	display: flex;
+	flex-direction: column;
+	margin-top: var(--s-3);
+	padding-top: var(--s-3);
+	border-top: 1px solid var(--c-line);
+}
+
+.lnb .row:not(:first-child) {
+	padding-left: calc(var(--s-5) + 2.5rem + var(--s-4));
+}
+
+/* ------------------------------------------------------------------ scan */
+
+.scan {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-4);
+}
+
+.scan__head {
+	display: flex;
+	align-items: baseline;
+	gap: var(--s-4);
+	min-width: 0;
+}
+
+.scan__pct {
+	font-size: var(--f-3xl);
+	font-weight: 700;
+	flex: none;
+}
+
+.scan__counts {
+	display: flex;
+	gap: var(--s-6);
+	color: var(--c-text-2);
+}
+
+.scan__counts span {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.scan__counts svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.scan__found {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-2);
+	min-height: 5.5rem;
+	align-content: flex-start;
+	overflow: hidden;
+}
+
+.scan__ch {
+	padding: var(--s-1) var(--s-3);
+	border-radius: var(--r-full);
+	background: var(--c-surface-3);
+	font-size: var(--f-sm);
+	color: var(--c-text-2);
+	animation: scan-ch var(--t-med) var(--ease-out);
+}
+
+@keyframes scan-ch {
+	from {
+		opacity: 0;
+		transform: translateY(0.375rem);
+	}
+}
+
+/* ------------------------------------------------------------------ facts */
+
+.facts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--s-2) var(--s-6);
+	padding: var(--s-3) var(--s-5);
+}
+
+.fact {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--s-4);
+	padding: var(--s-2) 0;
+	border-bottom: 1px solid var(--c-line);
+	min-width: 0;
+}
+
+.fact__label {
+	color: var(--c-text-3);
+	flex: none;
+}
+
+.fact__value {
+	color: var(--c-text);
+	font-weight: 500;
+	text-align: right;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* provider notice (TMDB / TheTVDB terms) */
+.attribution {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	padding: var(--s-3) var(--s-5);
+	font-size: var(--f-sm);
+	color: var(--c-text-3);
+	line-height: 1.5;
+}

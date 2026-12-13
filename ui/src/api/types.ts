@@ -1,0 +1,475 @@
+/* The data evod answers (docs/API.md). Times are Unix seconds. */
+
+export type Source = 'sat' | 'cable' | 'terrestrial' | 'iptv';
+
+export interface Channel {
+	id: string;
+	number: number;
+	name: string;
+	source: Source;
+	radio: boolean;
+	logo?: string;
+	provider?: string;
+	hd?: boolean;
+	uhd?: boolean;
+	encrypted?: boolean;
+	/** orbital position for sat, e.g. "19.2°E" */
+	position?: string;
+	/** IPTV: playlist, group-title, tvg-id */
+	playlistId?: string;
+	group?: string;
+	tvgId?: string;
+	url?: string;
+}
+
+export type BouquetKind = 'favorites' | 'user' | 'provider' | 'iptv' | 'all';
+
+export interface Bouquet {
+	id: string;
+	name: string;
+	kind: BouquetKind;
+	source?: Source;
+	radio: boolean;
+	count: number;
+}
+
+export interface EpgEvent {
+	id: string;
+	channelId: string;
+	start: number;
+	duration: number;
+	title: string;
+	subtitle?: string;
+	description?: string;
+	genre?: string;
+	/** parental rating, years */
+	rating?: number;
+}
+
+export interface NowNext {
+	channelId: string;
+	now?: EpgEvent;
+	next?: EpgEvent;
+}
+
+export interface Signal {
+	locked: boolean;
+	/** percent */
+	strength: number;
+	snr: number;
+	ber: number;
+}
+
+export type PlayState = 'live' | 'iptv' | 'recording' | 'none';
+
+export interface Current {
+	channel: Channel | null;
+	state: PlayState;
+	/** a problem with the picture: no signal, scrambled, stream error */
+	problem?: 'no-signal' | 'scrambled' | 'stream-error' | 'no-tuner';
+	tuner?: number;
+	video?: { width: number; height: number; fps?: number; codec?: string };
+	audio?: { tracks: AudioTrack[]; selected: number };
+	subtitles?: { tracks: { id: number; language: string }[]; selected: number };
+	/** scrambled channels: what the softcam / CI module reported */
+	ca?: CaInfo;
+}
+
+export interface CaInfo {
+	/** CA systems the channel signals, e.g. ['0x1830', '0x09C4'] */
+	caids: string[];
+	/** who descrambles: softcam name, 'CI 1', or none yet */
+	via?: string;
+	state: 'waiting' | 'descrambling' | 'failed';
+	/** from ECM_INFO */
+	ecm?: { caid: string; pid: string; provider?: string; system?: string; reader?: string; from?: string; hops?: number; ms?: number };
+}
+
+export interface Softcam {
+	id: string;
+	name: string;
+	version?: string;
+	running: boolean;
+	active: boolean;
+	/** connected to evod over camd.socket */
+	connected: boolean;
+	webif?: string;
+}
+
+export interface CiSlot {
+	slot: number;
+	present: boolean;
+	name?: string;
+	ready: boolean;
+	ciPlus?: boolean;
+}
+
+export interface AudioTrack {
+	id: number;
+	language: string;
+	codec: string;
+}
+
+export interface Recording {
+	id: string;
+	title: string;
+	subtitle?: string;
+	channelName: string;
+	channelId?: string;
+	start: number;
+	duration: number;
+	/** bytes */
+	size: number;
+	description?: string;
+	/** resume position, seconds; 0 = unseen */
+	position: number;
+	recording?: boolean;
+}
+
+export type TimerRepeat = 'once' | 'daily' | 'weekdays' | 'weekly';
+
+export interface Timer {
+	id: string;
+	type: 'record' | 'zap';
+	channelId: string;
+	channelName: string;
+	eventId?: string;
+	title: string;
+	start: number;
+	end: number;
+	repeat: TimerRepeat;
+	state: 'scheduled' | 'running' | 'done' | 'failed';
+}
+
+export interface Playlist {
+	id: string;
+	name: string;
+	kind: 'url' | 'file';
+	/** http(s) address or file path on the box */
+	location: string;
+	/** XMLTV address the playlist names (url-tvg) or the user gave */
+	epgUrl?: string;
+	autoUpdate: 'off' | 'start' | 'daily';
+	updated?: number;
+	channelCount: number;
+	groups: string[];
+	status: 'ok' | 'updating' | 'error';
+	error?: string;
+}
+
+export interface PlaylistInput {
+	name: string;
+	kind: 'url' | 'file';
+	location: string;
+	epgUrl?: string;
+	autoUpdate: Playlist['autoUpdate'];
+}
+
+export type TunerType = 'DVB-S2' | 'DVB-C' | 'DVB-T2';
+
+export interface Satellite {
+	/** tenths of degrees, east positive: 192 = 19.2°E */
+	position: number;
+	name: string;
+}
+
+/** how the dish hangs on the tuner — backend/modules/dvb/sec.h */
+export type SwitchType =
+	| 'none' // one LNB straight on the tuner
+	| 'toneburst' // mini DiSEqC A/B
+	| 'diseqc-1.0' // committed switch, 4 inputs
+	| 'diseqc-1.1' // cascade of uncommitted + committed switches, up to 64 inputs
+	| 'diseqc-1.2' // positioner, stored positions
+	| 'usals' // positioner, positions calculated from the site
+	| 'unicable' // EN 50494: 8 user bands, positions A/B
+	| 'jess'; // Unicable II / JESS, EN 50607: 32 user bands, 64 positions
+
+export interface LnbConfig {
+	/** input this satellite comes in on: 0-based (A = 0). DiSEqC 1.0 port,
+	 *  1.1 input (cascade × port), tone burst A/B, single-cable position */
+	input: number;
+	/** tenths of degrees, east positive */
+	satellite: number;
+	lnb: 'universal' | 'single' | 'c-band' | 'custom';
+	/** MHz, for 'single' (lofLow) and 'custom' */
+	lofLow?: number;
+	lofHigh?: number;
+	lofSwitch?: number;
+	/** DiSEqC 1.2: stored motor position 1–255 */
+	rotorIndex?: number;
+	/** overrides; normally automatic from polarisation and band */
+	power?: 'auto' | '13v' | '18v' | 'off';
+	tone?: 'auto' | 'on' | 'off';
+}
+
+export interface TunerConfig {
+	mode: 'off' | 'sat' | 'loop' | 'cable' | 'terrestrial';
+	/** sat: switching between dish and tuner */
+	switch?: SwitchType;
+	/** DiSEqC 1.0/1.1: repeats (0–3) */
+	repeats?: number;
+	/** DiSEqC 1.1: which command first */
+	order?: 'uncommitted-first' | 'committed-first';
+	/** DiSEqC 1.0: an extra tone burst switch behind the committed one */
+	toneBurstAfter?: boolean;
+	/** DiSEqC 1.1: inputs in use (4–64) */
+	inputs?: number;
+	/** single cable */
+	unicable?: {
+		/** 1-based as printed on the multiswitch: UB1 … */
+		userBand: number;
+		/** centre frequency of the user band, MHz */
+		frequency: number;
+		/** PIN-protected (MDU) installations, 0–255 */
+		pin?: number;
+		/** positions in use: EN 50494 1–2, EN 50607 1–64 */
+		positions: number;
+	};
+	/** motor */
+	positioner?: { latitude: number; longitude: number; motorAt18V: boolean };
+	lnbs: LnbConfig[];
+	/** loop: tuner index this one is fed through; FBC link in 'loop'/'twin':
+	 *  the root whose input it uses */
+	loopFrom?: number;
+	/** FBC link tuners (mode 'loop'):
+	 *  auto – tied at zap time to any root of the set that already carries
+	 *         the same satellite/polarisation/band;
+	 *  loop – fixed to the root in loopFrom, the LNB is left to that root;
+	 *  twin – on the input of loopFrom with control of its own (single cable
+	 *         with its own user band) */
+	fbcLink?: 'auto' | 'loop' | 'twin';
+	/** terrestrial: 5V antenna power */
+	antennaPower?: boolean;
+}
+
+export interface Tuner {
+	/** 0-based over all adapters in (adapter, frontend) order */
+	index: number;
+	/** /dev/dvb/adapter<adapter>/frontend<frontend>: built-in tuners are on
+	 *  adapter 0, USB sticks and further cards on 1 and up */
+	adapter: number;
+	frontend: number;
+	name: string;
+	types: TunerType[];
+	state: 'idle' | 'live' | 'recording' | 'scan' | 'off';
+	config: TunerConfig;
+	signal?: Signal;
+	/** FBC (full band capture) tuners: one set shares the inputs of its
+	 *  roots; only built-in ones (adapter 0) */
+	fbc?: FbcInfo;
+}
+
+export interface FbcInfo {
+	setId: number;
+	/** a root owns an input; a link has none and is looped from a root */
+	root: boolean;
+	/** counted from 1 within its kind: input number of a root, link number */
+	number: number;
+}
+
+export interface ScanRequest {
+	tuner: number;
+	kind: 'sat' | 'cable' | 'terrestrial';
+	satellites?: number[];
+	/** cable/terrestrial region or 'full' */
+	region?: string;
+	network?: boolean;
+	freeOnly?: boolean;
+	clear?: boolean;
+}
+
+export interface ScanStatus {
+	running: boolean;
+	progress: number;
+	transponder?: string;
+	tv: number;
+	radio: number;
+	found: string[];
+	error?: string;
+}
+
+export interface NetworkConfig {
+	interface: string;
+	dhcp: boolean;
+	address: string;
+	netmask: string;
+	gateway: string;
+	dns: string[];
+	hostname: string;
+	mac?: string;
+	connected?: boolean;
+}
+
+export interface SystemSettings {
+	language: 'de' | 'en';
+	timezone: string;
+	resolution: 'auto' | '720p50' | '1080i50' | '1080p50' | '2160p50';
+	aspect: '16:9' | '4:3';
+	aspectMode: 'letterbox' | 'panscan' | 'bestfit' | 'fill';
+	audioDigital: 'pcm' | 'passthrough';
+	audioLanguage: string;
+	subtitleLanguage: string;
+	hdmiCec: boolean;
+	infobarSeconds: number;
+	zapDigitsSeconds: number;
+}
+
+export interface EpgSettings {
+	sources: { dvb: boolean; xmltv: boolean };
+	xmltvUrls: string[];
+	days: number;
+	updateHours: number;
+	updated?: number;
+}
+
+export interface SystemInfo {
+	model: string;
+	version: string;
+	uptime: number;
+	cpuLoad: number;
+	memTotal: number;
+	memFree: number;
+	storage: { path: string; total: number; free: number }[];
+	update?: { available: boolean; version?: string };
+	/** the box is in standby */
+	standby?: boolean;
+	/** evod runs under start_evo and neutrino is installed: "switch to neutrino" works */
+	canSwitch?: boolean;
+}
+
+export interface Weather {
+	location: string;
+	temperature: number;
+	condition: 'clear' | 'cloudy' | 'rain' | 'snow' | 'storm' | 'fog';
+}
+
+export type ServerEvent =
+	| { type: 'zap'; current: Current }
+	| { type: 'epg'; channelIds: string[] }
+	| { type: 'volume'; volume: number; muted: boolean }
+	| { type: 'recordings' }
+	| { type: 'timers' }
+	| { type: 'playlist'; playlist: Playlist }
+	| { type: 'scan'; status: ScanStatus }
+	| { type: 'signal'; signal: Signal }
+	| { type: 'standby'; on: boolean }
+	/** the CA module's view of the live channel (null: free to air) */
+	| { type: 'ca'; channelId: string; ca: CaInfo | null }
+	| ({ type: 'modules' } & Modules);
+
+export interface MediaEntry {
+	name: string;
+	path: string;
+	kind: 'dir' | 'video' | 'audio' | 'image' | 'other';
+	size?: number;
+	mtime?: number;
+}
+
+/* ------------------------------------------------ metadata (TMDB / TVDB) */
+
+export type MetaProvider = 'tmdb' | 'tvdb';
+
+export interface MetaPerson {
+	name: string;
+	/** character for actors, job for crew */
+	role?: string;
+	/** evod-cached image URL */
+	photo?: string;
+}
+
+/** What evod found for a programme, recording or file. Image URLs point at
+ *  evod's cache (`/api/meta/image/...`), never straight at the provider. */
+export interface MetaInfo {
+	provider: MetaProvider;
+	/** provider id, e.g. `movie/603` (TMDB) or `series/81189` (TVDB) */
+	id: string;
+	kind: 'movie' | 'series';
+	title: string;
+	originalTitle?: string;
+	year?: number;
+	overview?: string;
+	genres: string[];
+	/** 0–10 */
+	rating?: number;
+	votes?: number;
+	/** minutes */
+	runtime?: number;
+	poster?: string;
+	backdrop?: string;
+	/** series only: the episode the programme was matched to */
+	episode?: { season: number; number: number; title?: string; overview?: string; still?: string; aired?: string };
+	network?: string;
+	directors?: string[];
+	cast: MetaPerson[];
+	imdbId?: string;
+	/** how sure the match is: 'pinned' = chosen by the user */
+	match: 'exact' | 'fuzzy' | 'pinned';
+}
+
+/** What to look up. evod derives year/season/episode from EIT
+ *  (content descriptors, extended event text) where the UI has none. */
+export interface MetaQuery {
+	title: string;
+	subtitle?: string;
+	year?: number;
+	kind?: 'movie' | 'series';
+	eventId?: string;
+	channelId?: string;
+	recordingId?: string;
+	path?: string;
+}
+
+export interface MetaProviderSettings {
+	enabled: boolean;
+	/** true once a key is stored; the key itself never leaves evod */
+	hasKey: boolean;
+	/** last check against the provider */
+	status?: 'ok' | 'invalid-key' | 'unreachable';
+}
+
+export interface MetaSettings {
+	tmdb: MetaProviderSettings;
+	tvdb: MetaProviderSettings & { hasPin: boolean };
+	/** ISO 639-1, falls back to English where a text is missing */
+	language: string;
+	/** which provider answers first for series (TMDB is always first for movies) */
+	seriesProvider: MetaProvider;
+	/** look up every new recording in the background */
+	autoRecordings: boolean;
+	/** show artwork in the programme details */
+	showInEpg: boolean;
+	cacheDays: number;
+	/** bytes held in /var/tuxbox/evo/cache/meta */
+	cacheSize?: number;
+}
+
+/** write side of MetaSettings: keys go in, never come back out */
+export type MetaSettingsInput = Partial<Omit<MetaSettings, 'tmdb' | 'tvdb' | 'cacheSize'>> & {
+	tmdb?: { enabled?: boolean; apiKey?: string };
+	tvdb?: { enabled?: boolean; apiKey?: string; pin?: string };
+};
+
+/* ---------------------------------------------------------------- modules */
+
+/** evod's feature modules (docs/MODULES.md) */
+export interface ModuleStatus {
+	name: string;
+	title: string;
+	version: string;
+	state: 'running' | 'disabled' | 'missing-dependency' | 'failed' | 'incompatible' | 'duplicate' | 'stopped';
+	/** why it does not run */
+	reason?: string;
+	/** "built-in" or the .so path */
+	source: string;
+	/** switched on/off, takes effect when evod restarts */
+	restartRequired: boolean;
+	depends: string[];
+	uses: string[];
+	features: string[];
+}
+
+export interface Modules {
+	modules: ModuleStatus[];
+	/** features of the running modules: what the interface may offer */
+	features: string[];
+}

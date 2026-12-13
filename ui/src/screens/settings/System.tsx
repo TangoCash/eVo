@@ -1,0 +1,186 @@
+/* System: language, operation, network, updates, power. */
+import { useState } from 'react';
+import { ArrowLeftRight, CloudDownload, Globe2, Hash, Info as InfoIcon, Moon, Network, Power, PowerOff, RefreshCw, RotateCcw, Timer, Wifi } from 'lucide-react';
+import type { NetworkConfig, SystemSettings } from '../../api/types';
+import { useApp } from '../../lib/store';
+import { useAsync } from '../../lib/hooks';
+import { Button, Row, Select, TextField, Toggle } from '../../components/controls';
+import { Group } from '../../components/Nav';
+import { Badge, Spinner } from '../../components/display';
+import { Confirm, Dialog } from '../../components/Dialog';
+import { SGroup, SectionLoad, useSettings } from './common';
+
+type PowerAction = 'reboot' | 'restart-ui' | 'standby' | 'shutdown' | 'neutrino' | 'update';
+
+const POWER: Record<PowerAction, { title: string; text: string; confirm: string; done: string }> = {
+	standby: { title: 'In Standby schalten?', text: 'Laufende Aufnahmen gehen weiter.', confirm: 'Standby', done: 'Standby' },
+	'restart-ui': { title: 'Oberfläche neu starten?', text: 'evod und die Oberfläche starten neu, Aufnahmen laufen weiter.', confirm: 'Neu starten', done: 'Oberfläche startet neu' },
+	reboot: { title: 'Receiver neu starten?', text: 'Laufende Aufnahmen werden beendet.', confirm: 'Neu starten', done: 'Receiver startet neu' },
+	neutrino: { title: 'Zu Neutrino wechseln?', text: 'evo wird beendet, der Receiver startet ab jetzt Neutrino.', confirm: 'Wechseln', done: 'Neutrino startet' },
+	shutdown: { title: 'Receiver ausschalten?', text: 'Laufende Aufnahmen werden beendet, Timer starten ihn nicht mehr.', confirm: 'Ausschalten', done: 'Receiver wird ausgeschaltet' },
+	update: { title: 'Update installieren?', text: 'Der Receiver startet danach neu.', confirm: 'Installieren', done: 'Update wird installiert' },
+};
+
+export function SystemSettingsSection() {
+	const app = useApp();
+	const sys = useSettings<SystemSettings>(
+		() => app.api.systemSettings(),
+		async (p) => {
+			const s = await app.api.setSystemSettings(p);
+			app.syncSettings(s);
+			return s;
+		},
+		[app.api],
+	);
+	const info = useAsync(() => app.api.systemInfo(), [app.api]);
+	const [netOpen, setNetOpen] = useState(false);
+	const [ask, setAsk] = useState<PowerAction | null>(null);
+	const update = info.data?.update;
+
+	const power = async (a: PowerAction) => {
+		setAsk(null);
+		try {
+			await app.api.system(a);
+			app.toast(POWER[a].done, 'ok');
+		} catch (e: any) {
+			app.toast(e.message, 'error');
+		}
+	};
+
+	return (
+		<Group id="set-system" className="sbody">
+			<SectionLoad state={sys}>
+				{(s) => (
+					<SGroup title="Bedienung">
+						<Select
+							id="sys-lang"
+							icon={Globe2}
+							label="Sprache"
+							value={s.language}
+							options={[
+								{ value: 'de', label: 'Deutsch' },
+								{ value: 'en', label: 'English' },
+							]}
+							onChange={(language) => sys.patch({ language })}
+							autoFocus
+						/>
+						<Select id="sys-infobar" icon={InfoIcon} label="Infoleiste anzeigen" value={s.infobarSeconds} options={[3, 5, 8, 10, 0].map((v) => ({ value: v, label: v ? `${v} Sekunden` : 'bis zur nächsten Taste' }))} onChange={(infobarSeconds) => sys.patch({ infobarSeconds })} />
+						<Select id="sys-digits" icon={Hash} label="Senderwahl mit Zifferntasten" hint="so lange wird auf die nächste Ziffer gewartet" value={s.zapDigitsSeconds} options={[1, 2, 3, 4].map((v) => ({ value: v, label: `${v} ${v === 1 ? 'Sekunde' : 'Sekunden'}` }))} onChange={(zapDigitsSeconds) => sys.patch({ zapDigitsSeconds })} />
+					</SGroup>
+				)}
+			</SectionLoad>
+
+			{app.has('network') && (
+				<SGroup title="Netzwerk">
+					<NetworkRow onOpen={() => setNetOpen(true)} />
+				</SGroup>
+			)}
+
+			{app.has('update') && (
+				<SGroup title="Software">
+					<Row
+						id="sys-update"
+						icon={CloudDownload}
+						label={update?.available ? `Update ${update.version ?? ''} verfügbar` : 'Nach Updates suchen'}
+						hint={info.data ? `installiert: ${info.data.version}` : undefined}
+						value={update?.available ? <Badge kind="accent">neu</Badge> : undefined}
+						onOk={() => (update?.available ? setAsk('update') : info.reload())}
+					/>
+				</SGroup>
+			)}
+
+			<SGroup title="Ein/Aus">
+				<Row id="sys-standby" icon={Moon} label="Standby" onOk={() => setAsk('standby')} />
+				<Row id="sys-restart-ui" icon={RotateCcw} label="Oberfläche neu starten" onOk={() => setAsk('restart-ui')} />
+				<Row id="sys-reboot" icon={RefreshCw} label="Receiver neu starten" onOk={() => setAsk('reboot')} />
+				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label="Zu Neutrino wechseln" hint="evo startet wieder, wenn /var/etc/.evo angelegt wird" onOk={() => setAsk('neutrino')} />}
+				<Row id="sys-shutdown" icon={PowerOff} label="Ausschalten" onOk={() => setAsk('shutdown')} />
+			</SGroup>
+
+			{netOpen && <NetworkSettings onClose={() => setNetOpen(false)} />}
+			{ask && <Confirm title={POWER[ask].title} text={POWER[ask].text} confirm={POWER[ask].confirm} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
+		</Group>
+	);
+}
+
+function NetworkRow({ onOpen }: { onOpen: () => void }) {
+	const app = useApp();
+	const net = useAsync(() => app.api.network(), [app.api]);
+	const n = net.data;
+	return (
+		<Row
+			id="sys-net"
+			icon={n?.interface.startsWith('wlan') ? Wifi : Network}
+			label="Netzwerk"
+			hint={n ? `${n.interface} · ${n.dhcp ? 'DHCP' : 'fest'} · ${n.address}` : 'wird gelesen…'}
+			value={n && <Badge kind={n.connected ? 'ok' : 'error'}>{n.connected ? 'verbunden' : 'getrennt'}</Badge>}
+			chevron
+			onOk={onOpen}
+		/>
+	);
+}
+
+const IP = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
+/** network: DHCP or fixed address; applied by evod when saved */
+export function NetworkSettings({ onClose }: { onClose: () => void }) {
+	const app = useApp();
+	const net = useAsync(() => app.api.network(), [app.api]);
+	const [n, setN] = useState<NetworkConfig | null>(null);
+	const [busy, setBusy] = useState(false);
+	const cur = n ?? net.data;
+	const set = (p: Partial<NetworkConfig>) => setN({ ...(cur as NetworkConfig), ...p });
+
+	const save = async () => {
+		if (!cur) return;
+		if (!cur.dhcp) {
+			const bad = [cur.address, cur.netmask, cur.gateway, ...cur.dns].find((v) => !IP.test(v));
+			if (bad !== undefined) return app.toast(`„${bad || 'leer'}“ ist keine IPv4-Adresse`, 'error');
+		}
+		if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$/.test(cur.hostname)) return app.toast('Der Name darf nur Buchstaben, Ziffern und - enthalten', 'error');
+		setBusy(true);
+		try {
+			await app.api.setNetwork(cur);
+			app.toast('Netzwerk gespeichert', 'ok');
+			onClose();
+		} catch (e: any) {
+			app.toast(e.message, 'error');
+			setBusy(false);
+		}
+	};
+
+	return (
+		<Dialog
+			title="Netzwerk"
+			wide
+			onClose={onClose}
+			footer={
+				<>
+					<Button id="net-cancel" variant="ghost" onOk={onClose}>
+						Abbrechen
+					</Button>
+					<Button id="net-save" variant="primary" disabled={busy || !cur} onOk={save}>
+						Speichern
+					</Button>
+				</>
+			}
+		>
+			{!cur ? (
+				<Spinner />
+			) : (
+				<Group id="net-fields" className="sdialog" scroll>
+					<p className="sgroup__note">
+						{cur.interface}
+						{cur.mac && <span className="num"> · {cur.mac}</span>}
+					</p>
+					<Toggle id="net-dhcp" icon={Timer} label="Automatisch (DHCP)" hint="Adresse vom Router beziehen" value={cur.dhcp} onChange={(dhcp) => set({ dhcp })} autoFocus />
+					<TextField id="net-ip" label="IP-Adresse" kind="ip" value={cur.address} disabled={cur.dhcp} onChange={(address) => set({ address })} />
+					<TextField id="net-mask" label="Netzmaske" kind="ip" value={cur.netmask} disabled={cur.dhcp} onChange={(netmask) => set({ netmask })} />
+					<TextField id="net-gw" label="Gateway" kind="ip" value={cur.gateway} disabled={cur.dhcp} onChange={(gateway) => set({ gateway })} />
+					<TextField id="net-dns" label="DNS-Server" hint="mehrere mit Leerzeichen trennen" kind="text" value={cur.dns.join(' ')} disabled={cur.dhcp} onChange={(v) => set({ dns: v.split(/[\s,]+/).filter(Boolean) })} />
+					<TextField id="net-host" icon={Power} label="Gerätename" hint="so heißt der Receiver im Netzwerk" value={cur.hostname} onChange={(hostname) => set({ hostname })} />
+				</Group>
+			)}
+		</Dialog>
+	);
+}

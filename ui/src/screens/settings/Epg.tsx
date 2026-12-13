@@ -1,0 +1,85 @@
+/* TV-Programm: where programme data comes from, how far ahead, when it is
+ * refreshed, and the time zone it is shown in. */
+import { useState } from 'react';
+import { CalendarDays, Clock, Globe, Link, Plus, RefreshCw, Satellite } from 'lucide-react';
+import type { EpgSettings, SystemSettings } from '../../api/types';
+import { useApp } from '../../lib/store';
+import { Row, Select, TextField, Toggle } from '../../components/controls';
+import { Group } from '../../components/Nav';
+import { Confirm } from '../../components/Dialog';
+import { dayLabel, hhmm } from '../../lib/format';
+import { SGroup, SectionLoad, useSettings } from './common';
+
+const ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Amsterdam', 'Europe/Brussels', 'Europe/Paris', 'Europe/London', 'Europe/Warsaw', 'Europe/Istanbul', 'UTC'];
+
+export function EpgSettingsSection() {
+	const app = useApp();
+	const epg = useSettings<EpgSettings>(() => app.api.epgSettings(), (p) => app.api.setEpgSettings(p), [app.api]);
+	const sys = useSettings<SystemSettings>(() => app.api.systemSettings(), (p) => app.api.setSystemSettings(p), [app.api]);
+	const [removing, setRemoving] = useState<string | null>(null);
+	const [refreshing, setRefreshing] = useState(false);
+
+	const refresh = async () => {
+		setRefreshing(true);
+		try {
+			await app.api.refreshEpg();
+			app.toast('TV-Programm wird aktualisiert', 'ok');
+			epg.reload();
+		} catch (e: any) {
+			app.toast(e.message, 'error');
+		}
+		setRefreshing(false);
+	};
+
+	return (
+		<Group id="set-epg" className="sbody">
+			<SectionLoad state={epg}>
+				{(e) => (
+					<>
+						<SGroup title="Quellen">
+							<Toggle id="epg-dvb" icon={Satellite} label="Aus dem Sendesignal (EIT)" hint="jetzt/danach und bis zu 7 Tage, je nach Sender" value={e.sources.dvb} onChange={(dvb) => epg.patch({ sources: { ...e.sources, dvb } })} autoFocus />
+							<Toggle id="epg-xmltv" icon={Globe} label="XMLTV aus dem Netz" hint="für IPTV und Sender ohne eigene Daten; Zuordnung über tvg-id" value={e.sources.xmltv} onChange={(xmltv) => epg.patch({ sources: { ...e.sources, xmltv } })} />
+						</SGroup>
+
+						{e.sources.xmltv && (
+							<SGroup title="XMLTV-Adressen" note="Adressen aus Playlists (url-tvg) kommen automatisch dazu. .xml und .xml.gz werden gelesen.">
+								{e.xmltvUrls.map((u) => (
+									<Row key={u} id={`xmltv-${u}`} icon={Link} label={<span className="clip">{u}</span>} hint="OK zum Entfernen" onOk={() => setRemoving(u)} />
+								))}
+								<TextField id="xmltv-add" icon={Plus} label="Adresse hinzufügen" kind="url" value="" placeholder="https://…/epg.xml.gz" onChange={(v) => /^https?:\/\/./.test(v) ? epg.patch({ xmltvUrls: [...e.xmltvUrls, v] }) : v && app.toast('Die Adresse muss mit http:// oder https:// beginnen', 'error')} />
+							</SGroup>
+						)}
+
+						<SGroup title="Aktualisierung">
+							<Select id="epg-days" icon={CalendarDays} label="Tage im Voraus" value={e.days} options={[1, 3, 7, 10, 14].map((d) => ({ value: d, label: d === 1 ? '1 Tag' : `${d} Tage` }))} onChange={(days) => epg.patch({ days })} />
+							<Select id="epg-every" icon={Clock} label="Automatisch laden" value={e.updateHours} options={[3, 6, 12, 24].map((h) => ({ value: h, label: `alle ${h} Stunden` }))} onChange={(updateHours) => epg.patch({ updateHours })} />
+							<Row id="epg-now" icon={RefreshCw} label="Jetzt aktualisieren" hint={e.updated ? `zuletzt ${dayLabel(e.updated)} ${hhmm(e.updated)}` : 'noch nie'} disabled={refreshing} onOk={refresh} />
+						</SGroup>
+					</>
+				)}
+			</SectionLoad>
+
+			<SectionLoad state={sys}>
+				{(s) => (
+					<SGroup title="Zeit">
+						<Select id="epg-tz" icon={Globe} label="Zeitzone" value={s.timezone} options={ZONES.map((z) => ({ value: z, label: z.replace('_', ' ') }))} onChange={(timezone) => sys.patch({ timezone })} />
+					</SGroup>
+				)}
+			</SectionLoad>
+
+			{removing && epg.data && (
+				<Confirm
+					title="Adresse entfernen?"
+					text={removing}
+					confirm="Entfernen"
+					danger
+					onCancel={() => setRemoving(null)}
+					onConfirm={() => {
+						epg.patch({ xmltvUrls: epg.data!.xmltvUrls.filter((u) => u !== removing) });
+						setRemoving(null);
+					}}
+				/>
+			)}
+		</Group>
+	);
+}

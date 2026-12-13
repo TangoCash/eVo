@@ -1,0 +1,196 @@
+.infobar {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	animation: fade-in var(--t-med) var(--ease);
+}
+
+.infobar__top {
+	position: absolute;
+	top: var(--safe-y);
+	right: var(--safe-x);
+	padding: var(--s-3) var(--s-5);
+	border-radius: var(--r-lg);
+	background: var(--c-glass);
+	box-shadow: 0 0 0 1px var(--c-line);
+}
+
+/* the scrim keeps text readable over any picture, without a blur */
+.infobar::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 55%;
+	background: linear-gradient(180deg, rgba(5, 6, 8, 0) 0%, rgba(5, 6, 8, 0.7) 45%, rgba(5, 6, 8, 0.92) 100%);
+}
+
+.infobar__panel {
+	position: absolute;
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: calc(var(--safe-y) + 2.5rem);
+	display: flex;
+	align-items: flex-end;
+	gap: var(--s-7);
+	animation: slide-in-up var(--t-slow) var(--ease-out);
+}
+
+.infobar--expanded .infobar__panel {
+	bottom: calc(var(--safe-y) + 12rem);
+}
+
+.infobar__channel {
+	display: flex;
+	align-items: center;
+	gap: var(--s-5);
+	width: 34rem;
+	flex: none;
+}
+
+.infobar__ident {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: 0.25rem;
+}
+
+.infobar__number {
+	font-size: var(--f-lg);
+	font-weight: 600;
+	color: var(--c-accent-strong);
+}
+
+.infobar__name {
+	font-size: var(--f-2xl);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.1;
+}
+
+.infobar__meta {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-sm);
+	margin-top: var(--s-1);
+}
+
+.infobar__epg {
+	flex: 1;
+	display: flex;
+	gap: var(--s-6);
+	min-width: 0;
+	padding-left: var(--s-6);
+	border-left: 1px solid var(--c-line-strong);
+}
+
+.infobar__now {
+	flex: 1.6;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+}
+
+.infobar__now .progress {
+	margin-top: var(--s-3);
+	height: 0.375rem;
+}
+
+.infobar__next {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	min-width: 0;
+	opacity: 0.85;
+}
+
+.infobar__label {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+	font-size: var(--f-sm);
+	color: var(--c-text-2);
+}
+
+.infobar__title {
+	font-size: var(--f-xl);
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	margin-top: var(--s-1);
+}
+
+.infobar__subtitle {
+	font-size: var(--f-md);
+	color: var(--c-text-2);
+}
+
+.infobar__next-title {
+	font-size: var(--f-lg);
+	font-weight: 550;
+	margin-top: var(--s-1);
+}
+
+.infobar__noepg {
+	align-self: center;
+	font-size: var(--f-lg);
+}
+
+.infobar__details {
+	position: absolute;
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: calc(var(--safe-y) + 2.5rem);
+	display: flex;
+	gap: var(--s-7);
+	padding-top: var(--s-5);
+	border-top: 1px solid var(--c-line);
+	animation: fade-in var(--t-slow) var(--ease);
+}
+
+.infobar__desc {
+	flex: 1;
+	min-width: 0;
+}
+
+.infobar__desc p {
+	margin: var(--s-2) 0 0;
+	font-size: var(--f-md);
+	line-height: 1.5;
+	color: var(--c-text-2);
+}
+
+.infobar__tech {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	width: 22rem;
+	font-size: var(--f-sm);
+}
+
+.infobar__sig {
+	width: 1rem;
+	height: 1rem;
+	vertical-align: -0.125rem;
+}
+
+.infobar__keys {
+	position: absolute;
+	left: var(--safe-x);
+	bottom: var(--safe-y);
+}
+
+.infobar__ca--descrambling {
+	color: var(--c-ok);
+}
+
+.infobar__ca--waiting {
+	color: var(--c-warn);
+}
+
+.infobar__ca--failed {
+	color: var(--c-error);
+}

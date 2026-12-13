@@ -1,0 +1,104 @@
+.livetv {
+	position: absolute;
+	inset: 0;
+}
+
+.livetv__radio {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-4);
+	background: radial-gradient(ellipse at 50% 40%, #1b2433 0%, #0a0c10 60%, #050608 100%);
+}
+
+.livetv__radio-name {
+	font-size: var(--f-3xl);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	margin-top: var(--s-4);
+}
+
+.livetv__radio-now {
+	font-size: var(--f-lg);
+}
+
+.livetv__radio-icon {
+	width: 2rem;
+	height: 2rem;
+	color: var(--c-accent);
+	margin-top: var(--s-5);
+	animation: pulse 2.4s ease-in-out infinite;
+}
+
+.livetv__problem {
+	position: absolute;
+	left: 50%;
+	top: 38%;
+	transform: translate(-50%, -50%);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--s-3);
+	width: 38rem;
+	padding: var(--s-6);
+	border-radius: var(--r-xl);
+	background: var(--c-glass-strong);
+	box-shadow: 0 0 0 1px var(--c-line-strong);
+	text-align: center;
+	animation: fade-in var(--t-slow) var(--ease);
+}
+
+/* beside the open channel list, above its preview */
+.livetv__problem--side {
+	left: calc(var(--safe-x) + 50rem + var(--s-5));
+	top: var(--safe-y);
+	transform: none;
+	width: 30rem;
+}
+
+.livetv__problem svg {
+	width: 2.75rem;
+	height: 2.75rem;
+	color: var(--c-warn);
+}
+
+.livetv__problem-title {
+	font-size: var(--f-xl);
+	font-weight: 650;
+}
+
+.livetv__digits {
+	position: absolute;
+	top: var(--safe-y);
+	left: var(--safe-x);
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: var(--s-3) var(--s-6);
+	border-radius: var(--r-lg);
+	background: var(--c-glass-strong);
+	box-shadow:
+		0 0 0 1px var(--c-line-strong),
+		var(--shadow-2);
+	font-size: var(--f-4xl);
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	animation: fade-in var(--t-fast);
+}
+
+.livetv__digits-cursor {
+	width: 0.25rem;
+	height: 3rem;
+	background: var(--c-accent);
+	animation: pulse 1s steps(1) infinite;
+}
+
+.livetv__picker-icon {
+	width: 1.75rem;
+	height: 1.75rem;
+	vertical-align: -0.3rem;
+	margin-right: 0.5rem;
+}

@@ -1,0 +1,146 @@
+/* What the interface needs from the box. client.ts implements it against
+ * evod (docs/API.md), mock.ts with clearly marked mock data. */
+import type {
+	CaInfo,
+	Bouquet,
+	CiSlot,
+	MediaEntry,
+	Modules,
+	MetaInfo,
+	MetaProvider,
+	MetaProviderSettings,
+	MetaQuery,
+	MetaSettings,
+	MetaSettingsInput,
+	Softcam,
+	Channel,
+	Current,
+	EpgEvent,
+	EpgSettings,
+	NetworkConfig,
+	NowNext,
+	Playlist,
+	PlaylistInput,
+	Recording,
+	Satellite,
+	ScanRequest,
+	ScanStatus,
+	ServerEvent,
+	Source,
+	SystemInfo,
+	SystemSettings,
+	Timer,
+	Tuner,
+	TunerConfig,
+	Weather,
+} from './types';
+
+export interface Backend {
+	readonly kind: 'evod' | 'mock';
+
+	// channels
+	sources(): Promise<{ source: Source; channels: number; available: boolean }[]>;
+	bouquets(radio: boolean): Promise<Bouquet[]>;
+	channels(bouquetId: string): Promise<Channel[]>;
+	channel(id: string): Promise<Channel>;
+	logoUrl(ch: Channel): string | undefined;
+	setFavorites(channelIds: string[]): Promise<void>;
+	moveChannel(bouquetId: string, channelId: string, toIndex: number): Promise<void>;
+	removeChannel(bouquetId: string, channelId: string): Promise<void>;
+	renameBouquet(bouquetId: string, name: string): Promise<void>;
+
+	// playback
+	current(): Promise<Current>;
+	zap(channelId: string): Promise<Current>;
+	zapRelative(step: number): Promise<Current>;
+	playRecording(id: string): Promise<void>;
+	stopPlayback(): Promise<void>;
+	/** null: full screen */
+	videoWindow(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
+	volume(): Promise<{ volume: number; muted: boolean }>;
+	setVolume(v: { volume?: number; muted?: boolean }): Promise<{ volume: number; muted: boolean }>;
+	selectAudio(trackId: number): Promise<void>;
+
+	// EPG
+	nowNext(channelIds: string[]): Promise<NowNext[]>;
+	events(channelId: string, from: number, to: number): Promise<EpgEvent[]>;
+	grid(channelIds: string[], from: number, to: number): Promise<Record<string, EpgEvent[]>>;
+	searchEpg(query: string): Promise<EpgEvent[]>;
+
+	// recordings and timers
+	recordings(): Promise<Recording[]>;
+	deleteRecording(id: string): Promise<void>;
+	/** media directories (`/media/...`); '' lists the mounted media */
+	media(path: string): Promise<{ path: string; parent?: string; entries: MediaEntry[] }>;
+	playFile(path: string): Promise<void>;
+	timers(): Promise<Timer[]>;
+	addTimer(t: { type: Timer['type']; channelId: string; eventId?: string; start: number; end: number; title: string; repeat: Timer['repeat'] }): Promise<Timer>;
+	deleteTimer(id: string): Promise<void>;
+	recordNow(): Promise<void>;
+
+	// IPTV
+	playlists(): Promise<Playlist[]>;
+	addPlaylist(p: PlaylistInput): Promise<Playlist>;
+	updatePlaylist(id: string, p: PlaylistInput): Promise<Playlist>;
+	deletePlaylist(id: string): Promise<void>;
+	refreshPlaylist(id: string): Promise<Playlist>;
+	playlistChannels(id: string): Promise<Channel[]>;
+
+	// tuners and scan
+	tuners(): Promise<Tuner[]>;
+	setTunerConfig(index: number, c: TunerConfig): Promise<Tuner>;
+	satellites(): Promise<Satellite[]>;
+	startScan(r: ScanRequest): Promise<ScanStatus>;
+	scanStatus(): Promise<ScanStatus>;
+	stopScan(): Promise<void>;
+
+	// modules (docs/MODULES.md)
+	modules(): Promise<Modules>;
+	/** takes effect when evod restarts (restartRequired) */
+	setModuleEnabled(name: string, enabled: boolean): Promise<Modules>;
+
+	// conditional access
+	/** what descrambles the live channel (ca-softcam) */
+	caStatus(): Promise<{ channelId: string; ca: CaInfo | null }>;
+	softcams(): Promise<Softcam[]>;
+	softcam(id: string, action: 'start' | 'stop' | 'restart' | 'activate'): Promise<Softcam[]>;
+	ciSlots(): Promise<CiSlot[]>;
+
+	// metadata (TMDB / TVDB, docs/ARCHITECTURE.md "Metadata")
+	/** best match, or null (nothing found, or no provider set up) */
+	meta(q: MetaQuery): Promise<MetaInfo | null>;
+	/** candidates for picking a match by hand */
+	metaSearch(q: MetaQuery): Promise<MetaInfo[]>;
+	/** pin a match for a recording or file (null = back to automatic) */
+	pinMeta(target: { recordingId?: string; path?: string }, match: { provider: MetaProvider; id: string } | null): Promise<MetaInfo | null>;
+	metaSettings(): Promise<MetaSettings>;
+	setMetaSettings(s: MetaSettingsInput): Promise<MetaSettings>;
+	/** checks the stored key against the provider */
+	testMeta(provider: MetaProvider): Promise<MetaProviderSettings>;
+	clearMetaCache(): Promise<void>;
+
+	// settings and system
+	systemSettings(): Promise<SystemSettings>;
+	setSystemSettings(s: Partial<SystemSettings>): Promise<SystemSettings>;
+	epgSettings(): Promise<EpgSettings>;
+	setEpgSettings(s: Partial<EpgSettings>): Promise<EpgSettings>;
+	refreshEpg(): Promise<void>;
+	network(): Promise<NetworkConfig>;
+	setNetwork(n: NetworkConfig): Promise<NetworkConfig>;
+	systemInfo(): Promise<SystemInfo>;
+	weather(): Promise<Weather | null>;
+	system(action: 'reboot' | 'restart-ui' | 'standby' | 'wakeup' | 'shutdown' | 'neutrino' | 'update'): Promise<void>;
+
+	/** server events; returns the unsubscribe function */
+	subscribe(fn: (e: ServerEvent) => void): () => void;
+}
+
+export class ApiError extends Error {
+	constructor(
+		public status: number,
+		public code: string,
+		message: string,
+	) {
+		super(message);
+	}
+}

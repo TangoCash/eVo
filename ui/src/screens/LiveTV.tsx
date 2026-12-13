@@ -1,0 +1,256 @@
+/* Full-screen TV: the picture is the video plane behind this transparent
+ * layer. Everything here is an overlay that comes and goes.
+ *
+ *   OK / LEFT        channel list          CH± / UP DOWN   zap
+ *   INFO             banner, twice: details 0–9           zap by number
+ *   BACK             previous channel       FAV / RADIO    list of those
+ *   red / green      audio / subtitles      yellow         switch source
+ *   blue             favourite on/off
+ */
+import { useEffect, useRef, useState } from 'react';
+import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
+import type { Channel } from '../api/types';
+import { useApp } from '../lib/store';
+import { useActions } from '../nav/NavProvider';
+import { Layer } from '../components/Nav';
+import { ChannelLogo } from '../components/display';
+import { Picker } from '../components/controls';
+import { ChannelInfo } from './ChannelInfo';
+import { ChannelList } from './ChannelList';
+import './LiveTV.css';
+
+export function LiveTV({ active }: { active: boolean }) {
+	const app = useApp();
+	const { api, current, nowNext, settings, infobarTick, favorites } = app;
+	const [banner, setBanner] = useState<'off' | 'on' | 'expanded'>('off');
+	const [list, setList] = useState<null | { radio: boolean; bouquet?: string }>(null);
+	const [digits, setDigits] = useState('');
+	const [audioPicker, setAudioPicker] = useState(false);
+	const [sourcePicker, setSourcePicker] = useState(false);
+	const previous = useRef<{ last?: string; now?: string }>({});
+	// a zap made from inside the open channel list: its notice may show
+	const [zappedInList, setZappedInList] = useState(false);
+	const bannerTimer = useRef<number>();
+	const digitTimer = useRef<number>();
+
+	// remember the channel before the current one, for BACK
+	useEffect(() => {
+		const id = current?.channel?.id;
+		if (id && id !== previous.current.now) {
+			previous.current = { last: previous.current.now, now: id };
+		}
+	}, [current?.channel?.id]);
+
+	// over the channel list the notice only gets in the way while browsing —
+	// it shows again once the user zaps from the list
+	useEffect(() => setZappedInList(false), [list]);
+	const listOpen = useRef(false);
+	listOpen.current = !!list;
+	useEffect(() => {
+		if (listOpen.current) setZappedInList(true);
+	}, [current?.channel?.id]);
+
+	// the banner shows on every zap and hides on its own
+	useEffect(() => {
+		if (!infobarTick || !active) return;
+		setBanner((b) => (b === 'expanded' ? b : 'on'));
+		window.clearTimeout(bannerTimer.current);
+		bannerTimer.current = window.setTimeout(() => setBanner('off'), settings.infobarSeconds * 1000);
+	}, [infobarTick, active, settings.infobarSeconds]);
+
+	// back on TV: full-screen picture, no banner left over
+	useEffect(() => {
+		if (active) api.videoWindow(null).catch(() => undefined);
+		else {
+			setBanner('off');
+			setList(null);
+		}
+	}, [active, api]);
+
+	const showBanner = (expanded = false) => {
+		setBanner(expanded ? 'expanded' : 'on');
+		window.clearTimeout(bannerTimer.current);
+		bannerTimer.current = window.setTimeout(() => setBanner('off'), (expanded ? 12 : settings.infobarSeconds) * 1000);
+	};
+
+	const commitDigits = (text: string) => {
+		window.clearTimeout(digitTimer.current);
+		setDigits('');
+		const n = Number(text);
+		const radio = !!current?.channel?.radio;
+		const source = current?.channel?.source;
+		// the number in the list the current channel is from, else any
+		api.bouquets(radio)
+			.then(async (bq) => {
+				const all = bq.find((b) => b.kind === 'all') ?? bq[0];
+				const chans = await api.channels(all.id);
+				const hit = chans.find((c) => c.number === n && c.source === source) ?? chans.find((c) => c.number === n);
+				if (hit) app.zap(hit);
+				else app.toast(`Kein Sender mit der Nummer ${n}`);
+			})
+			.catch((e) => app.toast(e.message, 'error'));
+	};
+
+	useActions((e) => {
+		if (!active || list) return;
+		switch (e.action) {
+			case 'ok':
+			case 'left':
+				setBanner('off');
+				setList({ radio: !!current?.channel?.radio });
+				return true;
+			case 'fav':
+				setBanner('off');
+				setList({ radio: false, bouquet: 'fav' });
+				return true;
+			case 'radio':
+				setBanner('off');
+				setList({ radio: !current?.channel?.radio });
+				return true;
+			case 'up':
+			case 'chUp':
+				app.zapStep(1);
+				return true;
+			case 'down':
+			case 'chDown':
+				app.zapStep(-1);
+				return true;
+			case 'right':
+				showBanner(false);
+				return true;
+			case 'info':
+				showBanner(banner === 'on');
+				if (banner === 'expanded') setBanner('off');
+				return true;
+			case 'back':
+				if (banner !== 'off') return setBanner('off'), true;
+				if (previous.current.last) app.zap(previous.current.last);
+				return true;
+			case 'exit':
+				setBanner('off');
+				return true;
+			case 'digit': {
+				const text = (digits + e.digit).slice(0, 4);
+				setDigits(text);
+				window.clearTimeout(digitTimer.current);
+				digitTimer.current = window.setTimeout(() => commitDigits(text), settings.zapDigitsSeconds * 1000);
+				return true;
+			}
+			case 'red':
+				if (current?.audio?.tracks.length) setAudioPicker(true);
+				else app.toast('Keine weiteren Tonspuren');
+				return true;
+			case 'green':
+				app.toast(current?.subtitles?.tracks.length ? 'Untertitel folgen in einer späteren Version' : 'Keine Untertitel verfügbar');
+				return true;
+			case 'yellow':
+				setSourcePicker(true);
+				return true;
+			case 'blue':
+				if (current?.channel) app.toggleFavorite(current.channel);
+				return true;
+		}
+	});
+
+	// OK while typing digits zaps at once
+	useActions(
+		(e) => {
+			if (digits && e.action === 'ok') {
+				commitDigits(digits);
+				return true;
+			}
+		},
+		active && !!digits,
+	);
+
+	const ch: Channel | null | undefined = current?.channel;
+	// encrypted channels: the notice only when the CA module reports no key
+	// (or there is none); while the softcam works on it, or descrambles, the
+	// picture is coming
+	const ca = current?.ca;
+	const problem = current?.problem === 'scrambled' && ca && ca.state !== 'failed' ? undefined : current?.problem;
+	const iptv = current?.channel?.source === 'iptv';
+
+	return (
+		<Layer priority={active ? 1 : -1} className="livetv">
+			{ch?.radio && (
+				<div className="livetv__radio">
+					<ChannelLogo channel={ch} size="xl" />
+					<div className="livetv__radio-name">{ch.name}</div>
+					{nowNext?.now && <div className="livetv__radio-now muted">{nowNext.now.title}</div>}
+					<RadioIcon className="livetv__radio-icon" />
+				</div>
+			)}
+
+			{problem && active && !audioPicker && !sourcePicker && (!list || zappedInList) && (
+				<div className={`livetv__problem ${list ? 'livetv__problem--side' : ''}`}>
+					{/* stream-error: an IPTV address does not answer, or a DVB
+					    service is not in the PAT / has no PMT (part-time channels) */}
+					{problem === 'scrambled' ? <Lock /> : problem === 'stream-error' ? <WifiOff /> : <SignalZero />}
+					<span className="livetv__problem-title">
+						{problem === 'scrambled' ? 'Sender verschlüsselt' : problem === 'stream-error' ? (iptv ? 'Stream nicht erreichbar' : 'Sender nicht auf Sendung') : problem === 'no-tuner' ? 'Kein freier Tuner' : 'Kein Signal'}
+					</span>
+					<span className="muted">
+						{problem === 'scrambled'
+							? ca
+								? ca.via
+									? `${ca.via} hat keinen Schlüssel geliefert (CAID ${ca.caids.slice(0, 3).join(', ')}${ca.caids.length > 3 ? ', …' : ''}).`
+									: 'Kein Softcam verbunden – unter Einstellungen → Entschlüsselung starten.'
+								: 'Für diesen Sender wird eine Entschlüsselung benötigt.'
+							: problem === 'stream-error'
+								? iptv
+									? 'Die Adresse des Senders antwortet nicht.'
+									: 'Der Sender ist auf dem Transponder gerade nicht zu finden – Teilzeitsender oder geänderte Belegung.'
+								: problem === 'no-tuner'
+									? 'Alle Tuner sind durch Aufnahmen belegt.'
+									: 'Bitte Antennenkabel und Tunereinstellungen prüfen.'}
+					</span>
+				</div>
+			)}
+
+			{active && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} favorite={!!ch && favorites.has(ch.id)} />}
+
+			{digits && (
+				<div className="livetv__digits num">
+					{digits}
+					<span className="livetv__digits-cursor" />
+				</div>
+			)}
+
+			{active && list && <ChannelList radio={list.radio} initialBouquet={list.bouquet} onClose={() => setList(null)} />}
+
+			{audioPicker && current?.audio && (
+				<Picker
+					title={
+						<>
+							<AudioLines className="livetv__picker-icon" /> Tonspur
+						</>
+					}
+					options={current.audio.tracks.map((t) => ({ value: t.id, label: `${t.language} · ${t.codec}` }))}
+					value={current.audio.tracks[current.audio.selected]?.id}
+					onClose={() => setAudioPicker(false)}
+					onPick={(id) => {
+						setAudioPicker(false);
+						api.selectAudio(id).catch((e) => app.toast(e.message, 'error'));
+					}}
+				/>
+			)}
+			{sourcePicker && (
+				<Picker
+					title="Empfangsart"
+					options={[
+						{ value: 'src-sat', label: 'Satellit' },
+						{ value: 'src-cable', label: 'Kabel' },
+						{ value: 'src-terrestrial', label: 'DVB-T2' },
+						{ value: 'src-iptv', label: 'IPTV' },
+					]}
+					onClose={() => setSourcePicker(false)}
+					onPick={(b) => {
+						setSourcePicker(false);
+						setList({ radio: false, bouquet: b });
+					}}
+				/>
+			)}
+		</Layer>
+	);
+}

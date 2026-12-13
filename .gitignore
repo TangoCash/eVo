@@ -1,0 +1,5 @@
+node_modules/
+ui/build/
+backend/build/
+browser/build/
+*.o

@@ -1,0 +1,762 @@
+// The dvb module: tuners (DVB API v5, frontend.cpp), satellite equipment
+// control (sec.cpp), FBC tuner sets (fbc.cpp) and live TV: a zap tunes a
+// frontend, points demux 0 at it, reads PAT and PMT and hands the PIDs to
+// the player module's decoders (service "av"); the event "tuned" tells
+// the epg module which demux to read EIT from. Scan follows.
+//
+// Settings (dvb.json): tuners keyed "a<adapter>f<frontend>" with the
+// interface's TunerConfig, lastChannel. Tuners without a configuration are
+// taken from neutrino's frontend.conf when there is one.
+#include "module.h"
+#include "devices.h"
+#include "fbc.h"
+#include "frontend.h"
+#include "sec.h"
+#include "tunercfg.h"
+
+#include "demux.h"
+#include "psi.h"
+#include "evo/services/av.h"
+#include "evo/services/channels.h"
+#include "evo/services/tuners.h"
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdlib>
+#include <fcntl.h>
+#include <linux/dvb/frontend.h>
+#include <memory>
+#include <mutex>
+#include <pugixml.hpp>
+#include <set>
+#include <string>
+#include <sys/ioctl.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+
+namespace {
+
+using evo::Request;
+using evo::Response;
+using evo::services::Channel;
+using evo::services::Transponder;
+
+std::string hex4(unsigned v)
+{
+	char b[8];
+	snprintf(b, sizeof(b), "0x%04X", v & 0xffff);
+	return b;
+}
+
+std::string positionText(int pos)
+{
+	char b[16];
+	snprintf(b, sizeof(b), "%d.%d°%c", std::abs(pos) / 10, std::abs(pos) % 10, pos < 0 ? 'W' : 'E');
+	return b;
+}
+
+struct Tuner {
+	evo::dvb::FrontendDev dev;
+	std::unique_ptr<evo::dvb::Frontend> fe;
+	Json::Value config;
+	std::string state = "idle"; // idle | live | off
+	bool fbc = false;
+	int fbcSet = -1, fbcNumber = 0;
+	bool fbcRoot = false;
+	std::string key() const { return "a" + std::to_string(dev.adapter) + "f" + std::to_string(dev.frontend); }
+};
+
+class DvbModule : public evo::Module, public evo::services::Tuners {
+public:
+	evo::ModuleInfo info() const override
+	{
+		evo::ModuleInfo i;
+		i.name = "dvb";
+		i.title = "Live-TV (DVB-S/S2, DVB-C, DVB-T/T2)";
+		i.version = "0.2";
+		i.depends = {"player", "channels"};
+		i.uses = {"epg"};
+		i.features = {"live-tv", "tuners", "scan", "sat", "unicable", "positioner", "fbc"};
+		return i;
+	}
+
+	bool start(evo::Context &ctx) override
+	{
+		ctx_ = &ctx;
+		av_ = ctx.services().get<evo::services::AvOutput>("av");
+		channels_ = ctx.services().get<evo::services::ChannelList>("channels");
+		if (!av_ || !channels_) {
+			ctx.log().warn("dvb braucht die Module player und channels");
+			return false;
+		}
+		auto devs = evo::dvb::findFrontends();
+		if (devs.empty()) {
+			ctx.log().warn("Kein Tuner gefunden (/dev/dvb/adapter*/frontend*)");
+			return false;
+		}
+		settings_ = ctx.settings().load();
+		if (!settings_.isObject())
+			settings_ = Json::Value(Json::objectValue);
+		std::string feConf = settings_.get("neutrinoFrontendConf", "/var/tuxbox/config/zapit/frontend.conf").asString();
+		auto neutrino = evo::dvb::readKeyValueFile(feConf);
+		bool changed = false;
+		for (auto &d : devs) {
+			auto t = std::make_unique<Tuner>();
+			t->dev = d;
+			t->fe.reset(new evo::dvb::Frontend(d.adapter, d.frontend));
+			std::string err;
+			if (!t->fe->open(err))
+				ctx.log().warn("tuner " + std::to_string(d.index) + ": " + err);
+			const Json::Value &saved = settings_["tuners"][t->key()];
+			if (saved.isObject())
+				t->config = saved;
+			else {
+				t->config = evo::dvb::importNeutrino(neutrino, d.adapter, d.frontend);
+				if (!t->config.isNull())
+					ctx.log().info("tuner " + std::to_string(d.index) + ": Einstellungen aus " + feConf);
+				else
+					t->config = evo::dvb::defaultConfig();
+				settings_["tuners"][t->key()] = t->config;
+				changed = true;
+			}
+			ctx.log().info("tuner " + std::to_string(d.index) + ": " + d.path + " " + t->fe->name() + " (" +
+				       t->config.get("mode", "sat").asString() + ", " + t->config.get("switch", "none").asString() + ")");
+			tuners_.push_back(std::move(t));
+		}
+		if (changed)
+			ctx.settings().save(settings_);
+		probeFbc(ctx);
+		routes(ctx);
+		ctx.services().provide<evo::services::Tuners>("tuners", this);
+		// standby (system module): live TV off and its tuner free (for the
+		// EPG, the user band of a unicable tuner too); on waking the channel
+		// again — on the worker, the event comes on an HTTP thread
+		standbyToken_ = ctx.events().subscribe("standby", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(wm_);
+			standbyWanted_ = e.get("on", false).asBool() ? 1 : 0;
+			wcv_.notify_all();
+		});
+
+		worker_ = std::thread([this] { run(); });
+		return true;
+	}
+
+	void stop() override
+	{
+		{
+			std::lock_guard<std::mutex> l(wm_);
+			quit_ = true;
+		}
+		wcv_.notify_all();
+		if (worker_.joinable())
+			worker_.join();
+		ctx_->events().unsubscribe(standbyToken_);
+		std::lock_guard<std::mutex> l(zap_);
+		av_->stop();
+		pmtFilter_.close();
+		for (auto &t : tuners_)
+			if (t->fe->isOpen()) {
+				t->fe->standby(evo::dvb::secConfig(t->config)); // free the user band
+				t->fe->close();
+			}
+	}
+
+private:
+	evo::Context *ctx_ = nullptr;
+	evo::services::AvOutput *av_ = nullptr;
+	evo::services::ChannelList *channels_ = nullptr;
+	Json::Value settings_;
+	std::vector<std::unique_ptr<Tuner>> tuners_;
+	evo::dvb::CFBCTunerManager fbc_;
+
+	// zap state, under zap_
+	std::mutex zap_;
+	Channel current_;
+	bool haveCurrent_ = false;
+	int liveTuner_ = -1;
+	std::string problem_;
+	evo::dvb::Pmt pmt_;
+	int audioIndex_ = 0;
+	evo::dvb::DemuxFilter pmtFilter_;
+
+	std::thread worker_;
+	std::mutex wm_;
+	std::condition_variable wcv_;
+	bool quit_ = false;
+	evo::Events::Token standbyToken_ = 0;
+	int standbyWanted_ = -1; // under wm_: -1 nothing to do, 0 wake, 1 standby
+	bool standby_ = false;   // under zap_
+
+	/* ------------------------------------------------------------- FBC */
+
+	// The built-in frontends in slot order, as neutrino's femanager does
+	// it: the positions of an FBC set are counted by the slots met before.
+	// Slots are frontend numbers on adapter0 (/proc/stb/frontend/<n>);
+	// tuners on other adapters are never FBC.
+	void probeFbc(evo::Context &ctx)
+	{
+		fbc_.log = [&ctx](const std::string &l) { ctx.log().info(l); };
+		fbc_.Clear();
+		for (auto &t : tuners_) {
+			if (!evo::dvb::fbcCapable(t->dev))
+				continue;
+			if (fbc_.Init(t->dev.frontend, t->fe->canSat())) {
+				t->fbc = true;
+				t->fbcSet = fbc_.GetSetID(t->dev.frontend);
+				t->fbcRoot = fbc_.IsRoot(t->dev.frontend);
+				t->fbcNumber = fbc_.GetNumberInKind(t->dev.frontend);
+			}
+		}
+	}
+
+	/* ---------------------------------------------------------- worker */
+
+	// zaps the last channel at start, then reports the signal of the live
+	// tuner every second
+	void run()
+	{
+		Channel c;
+		std::string last = settings_.get("lastChannel", "").asString();
+		if ((!last.empty() && channels_->find(last, c)) || channels_->first(c)) {
+			std::string err;
+			zapTo(c, err);
+		}
+		std::unique_lock<std::mutex> l(wm_);
+		while (!quit_) {
+			wcv_.wait_for(l, std::chrono::seconds(1));
+			if (quit_)
+				break;
+			int sb = standbyWanted_;
+			standbyWanted_ = -1;
+			l.unlock();
+			if (sb == 1)
+				enterStandby();
+			else if (sb == 0)
+				leaveStandby();
+			Json::Value s;
+			{
+				std::lock_guard<std::mutex> z(zap_);
+				if (liveTuner_ >= 0)
+					s = signalJson(tuners_[liveTuner_]->fe->signal());
+			}
+			if (!s.isNull()) {
+				Json::Value e;
+				e["signal"] = s;
+				ctx_->events().publish("signal", e);
+			}
+			l.lock();
+		}
+	}
+
+	/* --------------------------------------------------------- standby */
+
+	void enterStandby()
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		if (standby_)
+			return;
+		standby_ = true;
+		av_->stop();
+		pmtFilter_.close();
+		if (liveTuner_ >= 0) {
+			Tuner &t = *tuners_[liveTuner_];
+			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+			t.state = "idle";
+		}
+		liveTuner_ = -1;
+		// no live transponder: the epg module closes its filters
+		Json::Value e;
+		e["tuner"] = -1;
+		e["adapter"] = -1;
+		ctx_->events().publish("tuned", e);
+		ctx_->log().info("Standby: Live-TV aus, Tuner frei");
+	}
+
+	void leaveStandby()
+	{
+		Channel c;
+		{
+			std::lock_guard<std::mutex> l(zap_);
+			if (!standby_)
+				return;
+			standby_ = false;
+			if (!haveCurrent_)
+				return;
+			c = current_;
+		}
+		std::string err;
+		zapTo(c, err);
+	}
+
+	/* ------------------------------------------------------------- zap */
+
+	/** can tuner `i` receive `tp` (configuration, delivery system) */
+	bool fits(int i, const Transponder &tp)
+	{
+		const Tuner &t = *tuners_[i];
+		std::string mode = t.config.get("mode", "sat").asString();
+		if (!t.fe->isOpen() || mode == "off" || mode == "loop")
+			return false;
+		if (tp.isSat())
+			return mode == "sat" && t.fe->canSat() && evo::dvb::lnbFor(t.config, tp.orbitalPosition);
+		if (tp.delivery == Transponder::Delivery::DvbC)
+			return mode == "cable" && t.fe->canCable();
+		return mode == "terrestrial" && t.fe->canTerr();
+	}
+
+	/** a tuner that can receive `tp`: the live one first, then the idle
+	 *  ones, a lent one (epg) last — live TV takes it back */
+	int pickTuner(const Transponder &tp)
+	{
+		if (liveTuner_ >= 0 && fits(liveTuner_, tp))
+			return liveTuner_;
+		int lent = -1;
+		for (int i = 0; i < (int)tuners_.size(); i++)
+			if (fits(i, tp)) {
+				if (tuners_[i]->state != "epg")
+					return i;
+				if (lent < 0)
+					lent = i;
+			}
+		return lent;
+	}
+
+	/* ------------------------------------------------- lent tuners (epg) */
+
+	// service "tuners": a tuner live TV does not use, tuned for someone
+	// else on a demux of its own (4 + tuner: 0 is live TV, 1–3 are left for
+	// recordings). Under zap_, so a zap waits for the tune (a lock takes
+	// well under a second).
+	bool lease(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		for (int i = 0; i < (int)tuners_.size(); i++) {
+			Tuner &t = *tuners_[i];
+			if (i == liveTuner_ || t.state != "idle" || !fits(i, tp))
+				continue;
+			if (!tune(t, tp, err))
+				return false;
+			out.tuner = i;
+			out.adapter = t.dev.adapter;
+			out.demux = 4 + i;
+			if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err))
+				return false;
+			t.state = "epg";
+			return true;
+		}
+		err = "kein freier Tuner";
+		return false;
+	}
+
+	void release(const evo::services::TunerLease &lease) override
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		if (lease.tuner >= 0 && lease.tuner < (int)tuners_.size() && tuners_[lease.tuner]->state == "epg")
+			tuners_[lease.tuner]->state = "idle";
+	}
+
+	bool tune(Tuner &t, const Transponder &tp, std::string &err)
+	{
+		if (!tp.isSat())
+			return t.fe->tuneTerrestrialOrCable(tp, 3000, err);
+		const Json::Value *lnb = evo::dvb::lnbFor(t.config, tp.orbitalPosition);
+		evo::sec::Config c = evo::dvb::secConfig(t.config);
+		evo::sec::Target target = evo::dvb::secTarget(t.config, *lnb);
+		target.frequency = tp.frequency;
+		target.horizontal = tp.horizontal();
+		evo::sec::Plan p = evo::sec::plan(c, target, t.fe->secState());
+		ctx_->log().debug("tune " + std::to_string(tp.frequency) + (tp.horizontal() ? " H" : " V") + " sr " +
+				  std::to_string(tp.symbolRate) + " -> " + std::to_string(p.tuneFrequency) + " kHz, " +
+				  std::to_string(p.steps.size()) + " SEC steps");
+		// a positioner needs its time
+		return t.fe->tuneSat(p, tp, p.moving ? 30000 : 3000, err);
+	}
+
+	/** reads one section of `pid`/`tableId` (`ext` = table id extension) */
+	std::vector<uint8_t> readTable(int adapter, uint16_t pid, uint8_t tableId, int ext, int timeoutMs)
+	{
+		evo::dvb::DemuxFilter f;
+		if (!f.open(adapter, 0) || !f.section(pid, tableId, ext, true))
+			return {};
+		return f.readSection(timeoutMs);
+	}
+
+	bool zapTo(const Channel &c, std::string &err)
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		auto t0 = std::chrono::steady_clock::now();
+		av_->stop();
+		current_ = c;
+		haveCurrent_ = true;
+		problem_.clear();
+		pmt_ = evo::dvb::Pmt();
+		audioIndex_ = 0;
+
+		int ti = pickTuner(c.tp);
+		if (ti < 0) {
+			problem_ = "no-tuner";
+			err = "Kein Tuner empfängt " + (c.tp.isSat() ? positionText(c.tp.orbitalPosition) : c.source);
+			finishZap(err);
+			return false;
+		}
+		if (liveTuner_ >= 0 && liveTuner_ != ti)
+			tuners_[liveTuner_]->state = "idle";
+		liveTuner_ = ti;
+		Tuner &t = *tuners_[ti];
+		t.state = "live";
+
+		if (!tune(t, c.tp, err)) {
+			problem_ = "no-signal";
+			publishTuned(nullptr, c);
+			finishZap(err);
+			return false;
+		}
+		auto tLock = std::chrono::steady_clock::now();
+		evo::dvb::setDemuxSource(t.dev.adapter, 0, t.dev.frontend, &err);
+		publishTuned(&t, c);
+
+		auto pat = readTable(t.dev.adapter, 0, 0x00, -1, 2000);
+		uint16_t pmtPid = pat.empty() ? 0 : evo::dvb::patPmtPid(pat, c.sid);
+		if (!pmtPid) {
+			problem_ = "stream-error";
+			err = pat.empty() ? "Keine PAT" : "Sender nicht in der PAT";
+			finishZap(err);
+			return false;
+		}
+		auto pmtSec = readTable(t.dev.adapter, pmtPid, 0x02, c.sid, 2000);
+		if (pmtSec.empty() || !evo::dvb::parsePmt(pmtSec, pmt_)) {
+			problem_ = "stream-error";
+			err = "Keine PMT";
+			finishZap(err);
+			return false;
+		}
+		evo::services::LiveStream s;
+		s.adapter = t.dev.adapter;
+		s.demux = 0;
+		s.pcrPid = pmt_.pcrPid;
+		if (const auto *v = pmt_.video()) {
+			s.videoPid = v->pid;
+			s.videoType = v->decoderType;
+		}
+		const auto *a = pmt_.audio(languages());
+		if (a) {
+			s.audioPid = a->pid;
+			s.audioType = a->decoderType;
+			audioIndex_ = audioIndexOf(a->pid);
+		}
+		if (!av_->playLive(s, err))
+			ctx_->log().warn("Decoder: " + err);
+		publishPmt(t, c, pmtPid, pmtSec);
+		if (!pmt_.caids.empty() && c.encrypted)
+			problem_ = "scrambled";
+		auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
+			return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count());
+		};
+		ctx_->log().info("zap " + c.name + ": tuner " + std::to_string(ti) + ", lock " + ms(t0, tLock) + " ms, ab Sendebeginn " +
+				 ms(t0, std::chrono::steady_clock::now()) + " ms, v " + std::to_string(s.videoPid) + " a " +
+				 std::to_string(s.audioPid) + " pcr " + std::to_string(s.pcrPid));
+		err.clear();
+		finishZap("");
+		watchPmt(t.dev.adapter, pmtPid, c.sid);
+		return true;
+	}
+
+	/* "tuned": which demux carries the live transponder, for modules that
+	 * read tables of their own from it (epg: EIT on PID 0x12). `t` null =
+	 * no transponder (tuning failed). idPrefix + "-<onid>-<tsid>-<sid>"
+	 * (hex) names a channel of this source, as the channels module does. */
+	void publishTuned(const Tuner *t, const Channel &c)
+	{
+		Json::Value e;
+		e["tuner"] = liveTuner_;
+		e["adapter"] = t ? t->dev.adapter : -1;
+		e["demux"] = 0;
+		e["onid"] = c.tp.onid;
+		e["tsid"] = c.tp.tsid;
+		e["idPrefix"] = c.id.substr(0, c.id.find('-'));
+		ctx_->events().publish("tuned", e);
+	}
+
+	/* "pmt": the live service's PMT section (hex) and where it runs, for
+	 * the CA modules (ca-softcam builds the CA PMT from it, as enigma2's
+	 * cahandler). Published while the zap lock is held: handlers only
+	 * take the data and return. */
+	void publishPmt(const Tuner &t, const Channel &c, uint16_t pmtPid, const std::vector<uint8_t> &sec)
+	{
+		static const char *hx = "0123456789abcdef";
+		std::string h;
+		h.reserve(sec.size() * 2);
+		for (uint8_t b : sec) {
+			h += hx[b >> 4];
+			h += hx[b & 15];
+		}
+		Json::Value e;
+		e["channelId"] = c.id;
+		e["name"] = c.name;
+		e["tuner"] = liveTuner_;
+		e["adapter"] = t.dev.adapter;
+		e["demux"] = 0;
+		e["pmtPid"] = pmtPid;
+		e["sid"] = c.sid;
+		e["onid"] = c.tp.onid;
+		e["tsid"] = c.tp.tsid;
+		e["sat"] = c.tp.isSat();
+		e["cable"] = c.tp.delivery == evo::services::Transponder::Delivery::DvbC;
+		e["orbitalPosition"] = c.tp.orbitalPosition;
+		e["encrypted"] = c.encrypted;
+		e["section"] = h;
+		ctx_->events().publish("pmt", e);
+	}
+
+	// PMT version changes (new audio PIDs, …) are left for later; keep the
+	// filter so the section is known to the demux like enigma2 does
+	void watchPmt(int adapter, uint16_t pid, uint16_t sid)
+	{
+		pmtFilter_.close();
+		if (pmtFilter_.open(adapter, 0))
+			pmtFilter_.section(pid, 0x02, sid, false);
+	}
+
+	void finishZap(const std::string &err)
+	{
+		if (!err.empty())
+			ctx_->log().warn("zap " + current_.name + ": " + err);
+		if (settings_.get("lastChannel", "").asString() != current_.id) {
+			settings_["lastChannel"] = current_.id;
+			ctx_->settings().save(settings_);
+		}
+		Json::Value e;
+		e["current"] = currentJson();
+		ctx_->events().publish("zap", e);
+	}
+
+	std::vector<std::string> languages()
+	{
+		std::vector<std::string> l;
+		for (const auto &v : settings_["audioLanguages"])
+			l.push_back(v.asString());
+		if (l.empty())
+			l = {"deu", "ger"};
+		return l;
+	}
+
+	int audioIndexOf(uint16_t pid)
+	{
+		int n = 0;
+		for (const auto &st : pmt_.streams) {
+			if (st.kind != evo::dvb::PmtStream::Kind::Audio)
+				continue;
+			if (st.pid == pid)
+				return n;
+			n++;
+		}
+		return 0;
+	}
+
+	/* ------------------------------------------------------------ JSON */
+
+	Json::Value channelJson(const Channel &c)
+	{
+		Json::Value j;
+		j["id"] = c.id;
+		j["number"] = c.number;
+		j["name"] = c.name;
+		j["source"] = c.source;
+		j["radio"] = c.radio;
+		if (!c.provider.empty()) j["provider"] = c.provider;
+		if (c.hd) j["hd"] = true;
+		if (c.uhd) j["uhd"] = true;
+		if (c.encrypted) j["encrypted"] = true;
+		if (c.tp.isSat())
+			j["position"] = positionText(c.tp.orbitalPosition);
+		return j;
+	}
+
+	// zap_ held
+	Json::Value currentJson()
+	{
+		Json::Value j;
+		j["channel"] = haveCurrent_ ? channelJson(current_) : Json::Value();
+		j["state"] = haveCurrent_ ? "live" : "none";
+		if (!problem_.empty())
+			j["problem"] = problem_;
+		if (liveTuner_ >= 0)
+			j["tuner"] = liveTuner_;
+		int w = 0, h = 0, fps = 0;
+		av_->videoInfo(w, h, fps);
+		const auto *v = pmt_.video();
+		if (w > 0 || v) {
+			Json::Value vj;
+			vj["width"] = w;
+			vj["height"] = h;
+			if (fps > 0) vj["fps"] = fps;
+			if (v) vj["codec"] = v->codec;
+			j["video"] = vj;
+		}
+		Json::Value tracks(Json::arrayValue);
+		int n = 0;
+		for (const auto &st : pmt_.streams) {
+			if (st.kind != evo::dvb::PmtStream::Kind::Audio)
+				continue;
+			Json::Value a;
+			a["id"] = n++;
+			a["language"] = st.language.empty() ? "und" : st.language;
+			a["codec"] = st.codec + (st.audioDescription ? " (AD)" : "");
+			tracks.append(a);
+		}
+		if (n) {
+			j["audio"]["tracks"] = tracks;
+			j["audio"]["selected"] = audioIndex_;
+		}
+		if (!pmt_.caids.empty()) {
+			Json::Value ca;
+			for (auto id : pmt_.caids)
+				ca["caids"].append(hex4(id));
+			ca["state"] = "waiting";
+			j["ca"] = ca;
+		}
+		return j;
+	}
+
+	static Json::Value signalJson(const evo::dvb::SignalInfo &s)
+	{
+		Json::Value j;
+		j["locked"] = s.locked;
+		j["strength"] = s.strength;
+		j["snr"] = s.snr;
+		j["ber"] = s.ber;
+		return j;
+	}
+
+	// zap_ held
+	Json::Value tunerJson(int i)
+	{
+		const Tuner &t = *tuners_[i];
+		Json::Value j;
+		j["index"] = t.dev.index;
+		j["adapter"] = t.dev.adapter;
+		j["frontend"] = t.dev.frontend;
+		std::string name = std::string("Tuner ") + char('A' + i);
+		if (!t.fe->name().empty())
+			name += " · " + t.fe->name();
+		j["name"] = name;
+		Json::Value types(Json::arrayValue);
+		if (t.fe->canSat()) types.append("DVB-S2");
+		if (t.fe->canCable()) types.append("DVB-C");
+		if (t.fe->canTerr()) types.append("DVB-T2");
+		j["types"] = types;
+		j["state"] = t.config.get("mode", "sat").asString() == "off" ? "off" : t.state;
+		j["config"] = t.config;
+		if (i == liveTuner_)
+			j["signal"] = signalJson(t.fe->signal());
+		if (t.fbc) {
+			j["fbc"]["setId"] = t.fbcSet;
+			j["fbc"]["root"] = t.fbcRoot;
+			j["fbc"]["number"] = t.fbcNumber;
+		}
+		return j;
+	}
+
+	Json::Value satellitesJson()
+	{
+		Json::Value a(Json::arrayValue);
+		pugi::xml_document doc;
+		std::string path = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
+		std::set<int> seen;
+		if (doc.load_file(path.c_str())) {
+			for (auto s : doc.child("satellites").children("sat")) {
+				int pos = s.attribute("position").as_int(-10000);
+				if (pos == -10000 || !seen.insert(pos).second)
+					continue;
+				Json::Value j;
+				j["position"] = pos;
+				j["name"] = s.attribute("name").as_string();
+				a.append(j);
+			}
+		}
+		// what the tuners are set up for, when the file lacks it
+		for (auto &t : tuners_)
+			for (const auto &l : t->config["lnbs"]) {
+				int pos = l.get("satellite", 0).asInt();
+				if (!seen.insert(pos).second)
+					continue;
+				Json::Value j;
+				j["position"] = pos;
+				j["name"] = positionText(pos);
+				a.append(j);
+			}
+		return a;
+	}
+
+	/* ---------------------------------------------------------- routes */
+
+	void routes(evo::Context &ctx)
+	{
+		ctx.http().add("GET", "/current", [this](const Request &) {
+			std::lock_guard<std::mutex> l(zap_);
+			return Response::json(currentJson());
+		});
+		ctx.http().add("POST", "/zap", [this](const Request &r) {
+			Channel c;
+			if (r.body.isMember("channel")) {
+				if (!channels_->find(r.body["channel"].asString(), c))
+					return Response::error(404, "unknown-channel", "Unbekannter Sender");
+			} else if (r.body.isMember("step")) {
+				std::string cur;
+				{
+					std::lock_guard<std::mutex> l(zap_);
+					cur = haveCurrent_ ? current_.id : "";
+				}
+				std::string bouquet = r.body.get("bouquet", settings_.get("lastBouquet", "").asString()).asString();
+				if (cur.empty() ? !channels_->first(c) : !channels_->neighbour(cur, r.body["step"].asInt(), bouquet, c))
+					return Response::error(404, "no-channel", "Kein Sender");
+			} else
+				return Response::error(400, "bad-request", "channel oder step fehlt");
+			std::string err;
+			zapTo(c, err);
+			std::lock_guard<std::mutex> l(zap_);
+			return Response::json(currentJson());
+		});
+		ctx.http().add("PUT", "/current/audio", [this](const Request &r) {
+			std::lock_guard<std::mutex> l(zap_);
+			int want = r.body.get("track", 0).asInt(), n = 0;
+			for (const auto &st : pmt_.streams) {
+				if (st.kind != evo::dvb::PmtStream::Kind::Audio)
+					continue;
+				if (n++ == want) {
+					av_->switchAudio(st.pid, st.decoderType);
+					audioIndex_ = want;
+					return Response::noContent();
+				}
+			}
+			return Response::error(404, "unknown-track", "Unbekannte Tonspur");
+		});
+		ctx.http().add("GET", "/tuners", [this](const Request &) {
+			std::lock_guard<std::mutex> l(zap_);
+			Json::Value a(Json::arrayValue);
+			for (int i = 0; i < (int)tuners_.size(); i++)
+				a.append(tunerJson(i));
+			return Response::json(a);
+		});
+		ctx.http().add("PUT", "/tuners/{i}", [this](const Request &r) {
+			int i = std::atoi(r.params.at("i").c_str());
+			if (i < 0 || i >= (int)tuners_.size())
+				return Response::error(404, "unknown-tuner", "Unbekannter Tuner");
+			if (!r.body.isObject() || !r.body.isMember("mode"))
+				return Response::error(400, "bad-request", "Ungültige Einstellungen");
+			std::lock_guard<std::mutex> l(zap_);
+			Tuner &t = *tuners_[i];
+			t.config = r.body;
+			t.fe->secState() = evo::sec::State(); // everything goes out again
+			settings_["tuners"][t.key()] = t.config;
+			ctx_->settings().save(settings_);
+			return Response::json(tunerJson(i));
+		});
+		ctx.http().add("GET", "/satellites", [this](const Request &) { return Response::json(satellitesJson()); });
+	}
+};
+
+} // namespace
+
+EVO_MODULE(DvbModule)

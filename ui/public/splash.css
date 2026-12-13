@@ -1,0 +1,81 @@
+/* The eVo splash: evo-browser shows it from its start while evod does not
+ * answer (it reads this file and the font from /usr/share/evo/ui/ and puts
+ * them into its waiting page), the interface's index.html while app.js
+ * loads; the app fades it out once it knows what plays, not before 2.5 s.
+ * Sizes in vh: the same at the browser's 1280x720 and on a PC. */
+
+/* Inter (SIL OFL 1.1), as in index.html: the waiting page has no other */
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: block; font-weight: 100 900;
+  src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF; }
+
+.splash {
+	position: fixed;
+	inset: 0;
+	z-index: 10000;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4.5vh;
+	background:
+		radial-gradient(ellipse 55% 45% at 50% 48%, rgba(124, 196, 255, 0.10), rgba(180, 156, 255, 0.04) 45%, transparent 75%),
+		#050608;
+	font-family: 'Inter Variable', 'Ubuntu', 'DejaVu Sans', sans-serif;
+	transition: opacity 0.45s ease;
+}
+
+.splash--out {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.splash__mark {
+	font-size: 22vh;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.045em;
+	color: #f2f4f7;
+	/* optical centre: the descender-less word sits a little low otherwise */
+	margin-top: -2vh;
+}
+
+.splash__mark span {
+	background: linear-gradient(160deg, #7cc4ff 10%, #b49cff 90%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	padding: 0 0.01em;
+}
+
+.splash__bar {
+	position: relative;
+	width: 18vh;
+	height: 0.45vh;
+	border-radius: 1vh;
+	background: rgba(255, 255, 255, 0.08);
+	overflow: hidden;
+}
+
+.splash__bar::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 40%;
+	border-radius: inherit;
+	background: linear-gradient(90deg, transparent, #7cc4ff, #b49cff, transparent);
+	animation: splash-run 1.4s ease-in-out infinite;
+}
+
+@keyframes splash-run {
+	from { left: -40%; }
+	to { left: 100%; }
+}
+
+html.splash-page,
+html.splash-page body {
+	margin: 0;
+	height: 100%;
+	background: #050608;
+}

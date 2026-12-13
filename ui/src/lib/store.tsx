@@ -1,0 +1,281 @@
+/* App-wide state: backend, what is playing, volume, favourites, screens,
+ * toasts. Screens read it with useApp(). */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Backend } from '../api/backend';
+import type { CaInfo, Channel, Current, Modules, NowNext, SystemSettings } from '../api/types';
+
+export type Screen =
+	| { name: 'tv' }
+	| { name: 'home' }
+	| { name: 'guide'; channelId?: string; search?: boolean }
+	| { name: 'recordings'; tab?: 'recordings' | 'timers' | 'media' }
+	| { name: 'favorites' }
+	| { name: 'iptv' }
+	| { name: 'settings'; section?: string };
+
+export interface Toast {
+	id: number;
+	kind: 'info' | 'ok' | 'error';
+	text: string;
+}
+
+interface AppState {
+	api: Backend;
+	current: Current | null;
+	nowNext: NowNext | null;
+	volume: { volume: number; muted: boolean };
+	favorites: Set<string>;
+	settings: Pick<SystemSettings, 'infobarSeconds' | 'zapDigitsSeconds'>;
+	/** artwork from TMDB/TVDB in programme details (a provider is on and the user wants it) */
+	metaInEpg: boolean;
+	/** evod's modules; null until the first answer */
+	modules: Modules | null;
+	/** does a running module offer one of these features (docs/MODULES.md)?
+	 *  true while the module list is not known yet */
+	has(...features: string[]): boolean;
+	screen: Screen;
+	/** bumps whenever the infobar should show (zap, OK in TV, info) */
+	infobarTick: number;
+	volumeTick: number;
+	toasts: Toast[];
+	/** the box is in standby (system module, event "standby") */
+	standby: boolean;
+
+	go(s: Screen): void;
+	back(): void;
+	toTv(): void;
+	zap(ch: Channel | string): Promise<void>;
+	zapStep(step: number): Promise<void>;
+	showInfobar(): void;
+	changeVolume(delta: number): void;
+	toggleMute(): void;
+	toggleFavorite(ch: Channel): Promise<void>;
+	toast(text: string, kind?: Toast['kind']): void;
+	refreshNowNext(): void;
+	setMetaInEpg(on: boolean): void;
+	/** after the favourites were saved elsewhere (Favorites screen) */
+	syncFavorites(ids: string[]): void;
+	/** after the system settings were saved (Settings screen) */
+	syncSettings(s: Partial<SystemSettings>): void;
+	setModules(m: Modules): void;
+}
+
+const Ctx = createContext<AppState | null>(null);
+
+export function useApp(): AppState {
+	const c = useContext(Ctx);
+	if (!c) throw new Error('useApp outside AppProvider');
+	return c;
+}
+
+export function AppProvider({ api, children }: { api: Backend; children: ReactNode }) {
+	const [current, setCurrent] = useState<Current | null>(null);
+	// the CA module's word on the live channel (event "ca"), merged into current
+	const [caState, setCaState] = useState<{ channelId: string; ca: CaInfo | null } | null>(null);
+	const currentCa = useMemo<Current | null>(() => {
+		if (!current || !caState || current.channel?.id !== caState.channelId) return current;
+		return { ...current, ca: caState.ca ?? undefined };
+	}, [current, caState]);
+	const [nowNext, setNowNext] = useState<NowNext | null>(null);
+	const [volume, setVolume] = useState({ volume: 50, muted: false });
+	const [favorites, setFavorites] = useState<Set<string>>(new Set());
+	const [metaInEpg, setMetaInEpg] = useState(false);
+	const [modules, setModules] = useState<Modules | null>(null);
+	const features = useMemo(() => (modules ? new Set(modules.features) : null), [modules]);
+	const [settings, setSettings] = useState({ infobarSeconds: 5, zapDigitsSeconds: 2 });
+	// ?screen=home|guide|recordings|favorites|iptv|settings opens that screen
+	// at start (development, and browsers that keep MENU for themselves)
+	const [stack, setStack] = useState<Screen[]>(() => {
+		const name = new URLSearchParams(location.search).get('screen');
+		const known = ['home', 'guide', 'recordings', 'favorites', 'iptv', 'settings'];
+		return name && known.includes(name) ? [{ name: 'tv' }, { name } as Screen] : [{ name: 'tv' }];
+	});
+	const [infobarTick, setInfobarTick] = useState(0);
+	const [volumeTick, setVolumeTick] = useState(0);
+	const [toasts, setToasts] = useState<Toast[]>([]);
+	const [standby, setStandby] = useState(false);
+	const toastId = useRef(0);
+	const zapSeq = useRef(0);
+
+	const toast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
+		const id = ++toastId.current;
+		setToasts((t) => [...t.slice(-2), { id, kind, text }]);
+		window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3500);
+	}, []);
+
+	const loadNowNext = useCallback(
+		async (chId: string | undefined) => {
+			if (!chId) return setNowNext(null);
+			try {
+				const [nn] = await api.nowNext([chId]);
+				setNowNext(nn ?? null);
+			} catch {
+				setNowNext(null);
+			}
+		},
+		[api],
+	);
+
+	// start: what plays, volume, favourites, settings, events
+	useEffect(() => {
+		api.current().then(
+			(c) => {
+				setCurrent(c);
+				loadNowNext(c.channel?.id);
+			},
+			(e) => toast(`Keine Verbindung zum Receiver: ${e.message}`, 'error'),
+		);
+		api.volume().then(setVolume, () => undefined);
+		api.channels('fav').then((l) => setFavorites(new Set(l.map((c) => c.id))), () => undefined);
+		api.systemSettings().then((s) => setSettings({ infobarSeconds: s.infobarSeconds, zapDigitsSeconds: s.zapDigitsSeconds }), () => undefined);
+		api.modules().then(setModules, () => undefined);
+		api.systemInfo().then((i) => setStandby(!!i.standby), () => undefined);
+		api.caStatus().then(setCaState, () => undefined); // 404 without ca-softcam
+		api.metaSettings().then((m) => setMetaInEpg(m.showInEpg && ((m.tmdb.enabled && m.tmdb.hasKey) || (m.tvdb.enabled && m.tvdb.hasKey))), () => undefined);
+		return api.subscribe((e) => {
+			if (e.type === 'zap') {
+				setCurrent(e.current);
+				loadNowNext(e.current.channel?.id);
+			} else if (e.type === 'modules') setModules({ modules: e.modules, features: e.features });
+			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
+			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			else if (e.type === 'standby') {
+				setStandby(e.on);
+				// standby lands in live TV; waking up shows the infobar there
+				if (e.on) setStack([{ name: 'tv' }]);
+				else setInfobarTick((t) => t + 1);
+			}
+			else if (e.type === 'epg') {
+				setCurrent((c) => {
+					if (c?.channel && e.channelIds.includes(c.channel.id)) loadNowNext(c.channel.id);
+					return c;
+				});
+			}
+		});
+	}, [api, loadNowNext, toast]);
+
+	// now/next rolls over when the programme ends
+	useEffect(() => {
+		const end = nowNext?.now ? nowNext.now.start + nowNext.now.duration : 0;
+		if (!end || !current?.channel) return;
+		const wait = Math.max(1000, end * 1000 - Date.now() + 1500);
+		const t = window.setTimeout(() => loadNowNext(current.channel!.id), Math.min(wait, 2 ** 31 - 1));
+		return () => window.clearTimeout(t);
+	}, [nowNext, current, loadNowNext]);
+
+	const zap = useCallback(
+		async (ch: Channel | string) => {
+			const id = typeof ch === 'string' ? ch : ch.id;
+			const seq = ++zapSeq.current;
+			if (typeof ch !== 'string') setCurrent((c) => ({ ...(c ?? { state: 'live' }), channel: ch, problem: undefined }) as Current);
+			setInfobarTick((t) => t + 1);
+			try {
+				const c = await api.zap(id);
+				if (seq !== zapSeq.current) return;
+				setCurrent(c);
+				loadNowNext(c.channel?.id);
+			} catch (e: any) {
+				toast(`Umschalten fehlgeschlagen: ${e.message}`, 'error');
+			}
+		},
+		[api, loadNowNext, toast],
+	);
+
+	const zapStep = useCallback(
+		async (step: number) => {
+			const seq = ++zapSeq.current;
+			setInfobarTick((t) => t + 1);
+			try {
+				const c = await api.zapRelative(step);
+				if (seq !== zapSeq.current) return;
+				setCurrent(c);
+				loadNowNext(c.channel?.id);
+			} catch (e: any) {
+				toast(`Umschalten fehlgeschlagen: ${e.message}`, 'error');
+			}
+		},
+		[api, loadNowNext, toast],
+	);
+
+	const changeVolume = useCallback(
+		(delta: number) => {
+			setVolumeTick((t) => t + 1);
+			setVolume((v) => {
+				const nv = { volume: Math.max(0, Math.min(100, v.volume + delta)), muted: false };
+				api.setVolume(nv).catch(() => undefined);
+				return nv;
+			});
+		},
+		[api],
+	);
+
+	const toggleMute = useCallback(() => {
+		setVolumeTick((t) => t + 1);
+		setVolume((v) => {
+			const nv = { ...v, muted: !v.muted };
+			api.setVolume({ muted: nv.muted }).catch(() => undefined);
+			return nv;
+		});
+	}, [api]);
+
+	const toggleFavorite = useCallback(
+		async (ch: Channel) => {
+			const next = new Set(favorites);
+			const had = next.has(ch.id);
+			if (had) next.delete(ch.id);
+			else next.add(ch.id);
+			setFavorites(next);
+			try {
+				const order = await api.channels('fav').then((l) => l.map((c) => c.id));
+				const ids = had ? order.filter((x) => x !== ch.id) : [...order.filter((x) => x !== ch.id), ch.id];
+				await api.setFavorites(ids);
+				toast(had ? `${ch.name} aus den Favoriten entfernt` : `${ch.name} zu den Favoriten hinzugefügt`, 'ok');
+			} catch (e: any) {
+				setFavorites(favorites);
+				toast(`Favoriten nicht gespeichert: ${e.message}`, 'error');
+			}
+		},
+		[api, favorites, toast],
+	);
+
+	const value = useMemo<AppState>(
+		() => ({
+			api,
+			current: currentCa,
+			nowNext,
+			volume,
+			favorites,
+			settings,
+			metaInEpg: metaInEpg && (!features || features.has('tmdb') || features.has('tvdb')),
+			modules,
+			has: (...f) => !features || f.some((x) => features.has(x)),
+			screen: stack[stack.length - 1],
+			infobarTick,
+			volumeTick,
+			toasts,
+			standby,
+			go: (s) => setStack((st) => (st[st.length - 1].name === s.name ? [...st.slice(0, -1), s] : [...st, s])),
+			back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
+			toTv: () => setStack([{ name: 'tv' }]),
+			zap,
+			zapStep,
+			showInfobar: () => setInfobarTick((t) => t + 1),
+			changeVolume,
+			toggleMute,
+			toggleFavorite,
+			toast,
+			refreshNowNext: () => loadNowNext(current?.channel?.id),
+			setMetaInEpg,
+			syncFavorites: (ids) => setFavorites(new Set(ids)),
+			setModules,
+			syncSettings: (p) =>
+				setSettings((o) => ({
+					infobarSeconds: p.infobarSeconds ?? o.infobarSeconds,
+					zapDigitsSeconds: p.zapDigitsSeconds ?? o.zapDigitsSeconds,
+				})),
+		}),
+		[api, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, toast, loadNowNext],
+	);
+
+	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}

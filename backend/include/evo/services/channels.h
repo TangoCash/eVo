@@ -1,0 +1,67 @@
+// Service "channels" (module channels): the channel and bouquet lists.
+// The dvb module asks it where a channel is broadcast; the UI reads the
+// lists over /api/sources, /api/bouquets, /api/channels.
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace evo {
+namespace services {
+
+/** where a channel is broadcast */
+struct Transponder {
+	enum class Delivery { DvbS, DvbS2, DvbC, DvbT, DvbT2 } delivery = Delivery::DvbS;
+	int orbitalPosition = 0;   // tenths of a degree, east positive (sat)
+	uint32_t frequency = 0;    // kHz
+	uint32_t symbolRate = 0;   // symbols/s
+	enum class Pol { H, V, L, R } polarization = Pol::H;
+	int modulation = -1;       // linux fe_modulation_t, -1 = auto
+	int fec = -1;              // linux fe_code_rate_t, -1 = auto
+	int inversion = 2;         // INVERSION_AUTO
+	uint16_t tsid = 0, onid = 0;
+	bool isSat() const { return delivery == Delivery::DvbS || delivery == Delivery::DvbS2; }
+	bool horizontal() const { return polarization == Pol::H || polarization == Pol::L; }
+};
+
+struct Channel {
+	/** stable id: "s<pos>-<onid>-<tsid>-<sid>" (hex) for DVB */
+	std::string id;
+	std::string name;
+	std::string provider;
+	/** sat | cable | terrestrial | iptv */
+	std::string source;
+	int number = 0;
+	bool radio = false, hd = false, uhd = false, encrypted = false;
+	uint16_t sid = 0;
+	/** DVB service_type (1 TV, 2 radio, 0x19 HD, 0x1f UHD, …) */
+	int serviceType = 0;
+	Transponder tp;
+};
+
+/** a transponder of the list, with how its channels' ids start (the part
+ *  before "-<onid>-<tsid>-<sid>") and how many channels it carries */
+struct TransponderInfo {
+	Transponder tp;
+	std::string idPrefix;
+	int channels = 0;
+};
+
+class ChannelList {
+public:
+	virtual ~ChannelList() = default;
+	/** false when the id is unknown */
+	virtual bool find(const std::string &id, Channel &out) const = 0;
+	/** the channel `step` places away in the same list as `id` (bouquet
+	 *  `bouquet`, or all TV/radio channels), wrapping around */
+	virtual bool neighbour(const std::string &id, int step, const std::string &bouquet, Channel &out) const = 0;
+	/** the first TV channel (start-up without a last channel) */
+	virtual bool first(Channel &out) const = 0;
+	/** is `id` in the list (cheaper than find) */
+	virtual bool has(const std::string &id) const = 0;
+	/** the transponders of the DVB channels, the ones carrying most first */
+	virtual std::vector<TransponderInfo> transponders() const = 0;
+};
+
+} // namespace services
+} // namespace evo

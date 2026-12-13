@@ -1,0 +1,370 @@
+.home {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-6);
+	padding: var(--safe-y) var(--safe-x);
+	/* transparent: the preview paints the background around itself (below),
+	   so only its hole shows the video plane */
+	background: transparent;
+	animation: fade-in var(--t-slow) var(--ease);
+	overflow: hidden;
+}
+
+.home__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.home__logo {
+	font-size: var(--f-2xl);
+	font-weight: 800;
+	letter-spacing: -0.04em;
+	background: linear-gradient(90deg, #e8f4ff 0%, #9cc9ff 50%, #b49cff 100%);
+	-webkit-background-clip: text;
+	color: transparent;
+}
+
+.home__status {
+	display: flex;
+	align-items: center;
+	gap: var(--s-6);
+}
+
+.home__weather {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-lg);
+	font-weight: 600;
+}
+
+.home__weather-icon {
+	width: 2rem;
+	height: 2rem;
+	color: var(--c-accent-strong);
+}
+
+.home__weather .dim {
+	font-size: var(--f-sm);
+	font-weight: 400;
+	margin-left: var(--s-1);
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.home__hero {
+	display: flex;
+	gap: var(--s-7);
+	align-items: stretch;
+}
+
+.home__preview {
+	position: relative;
+	width: 56rem;
+	flex: none;
+	border-radius: var(--r-xl);
+	transition: transform var(--t-med) var(--ease);
+}
+
+/* the ring above the picture; the page background is the hole's shadow */
+.home__preview::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: var(--r-xl);
+	box-shadow: inset 0 0 0 1px var(--c-line-strong);
+	pointer-events: none;
+	transition: box-shadow var(--t-med) var(--ease);
+}
+
+.home__preview:focus {
+	transform: scale(1.02);
+}
+
+.home__preview:focus::after {
+	box-shadow: 0 0 0 0.25rem var(--c-text);
+}
+
+/* the hole: nothing drawn inside, the decoders' picture is scaled into it;
+   its spread shadow is the background of the whole home screen */
+.home__video {
+	position: relative;
+	width: 100%;
+	padding-top: 56.25%;
+	border-radius: var(--r-xl);
+	background: transparent;
+	box-shadow: 0 0 0 300vmax #080b0f;
+}
+
+body.evo-desktop .home__video {
+	background: linear-gradient(135deg, #24384f 0%, #1a2230 40%, #2c2240 100%);
+}
+
+.home__radio,
+.home__novideo {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--r-xl);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: radial-gradient(ellipse at 50% 40%, #1b2433 0%, #0a0c10 70%);
+}
+
+.home__preview-info {
+	border-radius: 0 0 var(--r-xl) var(--r-xl);
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	padding: var(--s-7) var(--s-5) var(--s-5);
+	background: linear-gradient(180deg, rgba(5, 6, 8, 0) 0%, rgba(5, 6, 8, 0.85) 60%);
+}
+
+.home__preview-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+
+.home__preview-channel {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-md);
+	font-weight: 600;
+}
+
+.home__preview-channel .badge {
+	margin-left: var(--s-2);
+}
+
+.home__preview-title {
+	font-size: var(--f-xl);
+	font-weight: 650;
+}
+
+.home__play {
+	display: flex;
+	width: 3.5rem;
+	height: 3.5rem;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.16);
+	opacity: 0;
+	transform: scale(0.8);
+	transition:
+		opacity var(--t-med) var(--ease),
+		transform var(--t-med) var(--ease);
+}
+
+.home__play svg {
+	width: 1.5rem;
+	height: 1.5rem;
+	margin-left: 0.2rem;
+}
+
+.home__preview:focus .home__play {
+	opacity: 1;
+	transform: none;
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+}
+
+.home__preview-progress {
+	position: absolute;
+	left: 1.25rem;
+	right: 1.25rem;
+	bottom: 0;
+	height: 0.25rem;
+	border-radius: var(--r-full) var(--r-full) 0 0;
+}
+
+.home__now {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--s-3);
+	min-width: 0;
+}
+
+.home__now-title {
+	margin: 0;
+	font-size: var(--f-3xl);
+	font-weight: 750;
+	letter-spacing: -0.03em;
+	line-height: 1.1;
+}
+
+.home__now-desc {
+	margin: var(--s-2) 0 0;
+	font-size: var(--f-md);
+	line-height: 1.5;
+	max-width: 40rem;
+}
+
+.home__next {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	margin-top: var(--s-4);
+	padding-top: var(--s-4);
+	border-top: 1px solid var(--c-line);
+}
+
+.home__next-title {
+	font-size: var(--f-lg);
+	font-weight: 550;
+}
+
+/* --------------------------------------------------------------- tiles */
+
+.home__tiles {
+	display: flex;
+	gap: var(--s-4);
+}
+
+.tile {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.125rem;
+	padding: var(--s-5);
+	border-radius: var(--r-lg);
+	background: var(--c-surface-2);
+	box-shadow: inset 0 0 0 1px var(--c-line);
+	transition:
+		transform var(--t-med) var(--ease),
+		background-color var(--t-med) var(--ease),
+		color var(--t-med) var(--ease),
+		box-shadow var(--t-med) var(--ease);
+}
+
+.tile__icon {
+	width: 2.25rem;
+	height: 2.25rem;
+	margin-bottom: var(--s-4);
+	color: var(--c-accent-strong);
+	transition: color var(--t-med);
+}
+
+.tile__label {
+	font-size: var(--f-md);
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+.tile__hint {
+	font-size: var(--f-sm);
+	color: var(--c-text-3);
+	transition: color var(--t-med);
+}
+
+.tile:focus {
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+	transform: translateY(-0.375rem) scale(1.04);
+	box-shadow: var(--shadow-2);
+}
+
+.tile:focus .tile__icon {
+	color: #2b6fb0;
+}
+
+.tile:focus .tile__hint {
+	color: rgba(11, 13, 16, 0.6);
+}
+
+/* ---------------------------------------------------------- favourites */
+
+.home__favs {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	min-height: 0;
+}
+
+.home__fav-row {
+	display: flex;
+	gap: var(--s-4);
+	overflow: hidden;
+	/* room for the focus lift and ring */
+	padding: var(--s-3) var(--s-2);
+	margin: calc(-1 * var(--s-3)) calc(-1 * var(--s-2));
+}
+
+.fcard {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	width: 25rem;
+	flex: none;
+	padding: var(--s-3) var(--s-4);
+	border-radius: var(--r-lg);
+	background: var(--c-surface-1);
+	box-shadow: inset 0 0 0 1px var(--c-line);
+	transition:
+		transform var(--t-med) var(--ease),
+		background-color var(--t-med),
+		color var(--t-med);
+}
+
+.fcard--on {
+	box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.5);
+}
+
+.fcard__text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+
+.fcard__name {
+	font-weight: 650;
+}
+
+.fcard__now {
+	font-size: var(--f-sm);
+	color: var(--c-text-2);
+	margin-bottom: var(--s-2);
+}
+
+.fcard:focus {
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+	transform: scale(1.04);
+	box-shadow: var(--shadow-2);
+}
+
+.fcard:focus .fcard__now {
+	color: rgba(11, 13, 16, 0.62);
+}
+
+.fcard:focus .progress {
+	background: rgba(11, 13, 16, 0.15);
+}
+
+/* everything but the preview lies above the preview's background shadow */
+.home__top,
+.home__now,
+.home__tiles,
+.home__favs {
+	position: relative;
+	z-index: 1;
+}

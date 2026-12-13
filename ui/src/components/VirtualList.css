@@ -1,0 +1,30 @@
+.vlist {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	flex: 1;
+}
+
+.vlist__view {
+	position: relative;
+	flex: 1;
+	overflow: hidden;
+}
+
+.vlist__inner {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	transition: transform var(--t-med) var(--ease);
+	will-change: transform;
+}
+
+.vlist__row {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	padding: 0.1875rem 0;
+}

@@ -1,0 +1,92 @@
+#!/bin/sh
+# start_evo: evo instead of neutrino. Started by /etc/init.d/start_neutrino
+# (inittab "gui") when /var/etc/.evo exists; keeps evod (the backend) and
+# evo-browser (the interface) running, each started again when it ends.
+#
+# Exit actions as neutrino's: a line in /tmp/evo.exit-action —
+#   poweroff | reboot | restart (evod and the browser anew) |
+#   neutrino (back to neutrino: /var/etc/.evo is removed)
+#
+# /var/tuxbox/evo/start.conf (optional, sourced) may set
+#   EVOD_ARGS            extra evod options (default: --listen 0.0.0.0)
+#   EVO_BROWSER_ARGS     evo-browser options (default: --gpu)
+
+. /etc/init.d/globals
+. /etc/init.d/functions
+
+EVO_FLAG=/var/etc/.evo
+EVO_CONFIG=/var/tuxbox/evo
+ACTION_FILE=/tmp/evo.exit-action
+LOG=/tmp/evod.log
+
+EVOD_ARGS="--listen 0.0.0.0"
+EVO_BROWSER_ARGS="--gpu"
+[ -r $EVO_CONFIG/start.conf ] && . $EVO_CONFIG/start.conf
+
+mkdir -p $EVO_CONFIG
+
+start_evod() {
+	LOGINFO "starting evod"
+	# evod's system module writes exit actions only when this script runs it
+	EVO_SUPERVISED=1 evod --config $EVO_CONFIG $EVOD_ARGS >> $LOG 2>&1 &
+}
+
+start_browser() {
+	LOGINFO "starting evo-browser $EVO_BROWSER_ARGS"
+	evo-browser $EVO_BROWSER_ARGS > /tmp/evo-browser.log 2>&1 &
+}
+
+# evod ends its modules on SIGTERM (unicable: the user band is freed,
+# the EPG cache written): a few seconds
+stop_all() {
+	killall evo-browser 2> /dev/null
+	killall evod 2> /dev/null
+	i=0
+	while pidof evod evo-browser > /dev/null && [ $i -lt 15 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	killall -9 evod evo-browser 2> /dev/null
+}
+
+# the log of the last run stays for a look, the one before is dropped
+[ -e $LOG ] && mv -f $LOG $LOG.old
+rm -f $ACTION_FILE
+display_msg "evo"
+
+while true; do
+	if [ -r $ACTION_FILE ]; then
+		read -r ACTION < $ACTION_FILE
+		rm -f $ACTION_FILE
+		LOGINFO "evo's exit action is \"$ACTION\""
+		case "$ACTION" in
+			poweroff)
+				stop_all
+				display_msg "evo: POWEROFF"
+				poweroff
+				exit 0
+			;;
+			reboot)
+				stop_all
+				display_msg "evo: REBOOT"
+				reboot
+				exit 0
+			;;
+			restart)
+				stop_all
+			;;
+			neutrino)
+				stop_all
+				rm -f $EVO_FLAG
+				exec /etc/init.d/start_neutrino
+			;;
+		esac
+	fi
+
+	pidof evod > /dev/null || start_evod
+	# the browser waits for evod by itself (showing the eVo splash)
+	if [ -x /usr/bin/evo-browser ] && ! pidof evo-browser > /dev/null; then
+		start_browser
+	fi
+	sleep 2
+done

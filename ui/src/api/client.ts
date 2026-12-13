@@ -1,0 +1,150 @@
+/* Backend against evod's HTTP API (docs/API.md). */
+import { ApiError, type Backend } from './backend';
+import type { Channel, Current, MetaInfo, ServerEvent } from './types';
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+	let res: Response;
+	try {
+		res = await fetch(path, {
+			method,
+			headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+			body: body !== undefined ? JSON.stringify(body) : undefined,
+		});
+	} catch (e) {
+		throw new ApiError(0, 'unreachable', 'Die Box antwortet nicht');
+	}
+	if (res.status === 204) return undefined as T;
+	const text = await res.text();
+	let data: any = undefined;
+	if (text) {
+		try {
+			data = JSON.parse(text);
+		} catch {
+			throw new ApiError(res.status, 'bad-answer', text.slice(0, 200));
+		}
+	}
+	if (!res.ok) throw new ApiError(res.status, data?.error ?? 'error', data?.message ?? res.statusText);
+	return data as T;
+}
+
+const get = <T>(p: string) => call<T>('GET', p);
+const post = <T>(p: string, b: unknown = {}) => call<T>('POST', p, b);
+const put = <T>(p: string, b: unknown) => call<T>('PUT', p, b);
+const del = <T>(p: string) => call<T>('DELETE', p);
+const q = (o: Record<string, string | number | boolean | undefined>) =>
+	Object.entries(o)
+		.filter(([, v]) => v !== undefined)
+		.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
+		.join('&');
+
+export function createClient(base = ''): Backend {
+	const b = (p: string) => base + p;
+	/* evod answers with cache paths (/api/meta/image/...); a UI served from
+	 * elsewhere (?box=) needs them absolute */
+	const abs = (u?: string) => (u && u.startsWith('/') ? b(u) : u);
+	const img = (m: MetaInfo): MetaInfo => ({
+		...m,
+		poster: abs(m.poster),
+		backdrop: abs(m.backdrop),
+		cast: m.cast.map((p) => ({ ...p, photo: abs(p.photo) })),
+		episode: m.episode && { ...m.episode, still: abs(m.episode.still) },
+	});
+	return {
+		kind: 'evod',
+		sources: () => get(b('/api/sources')),
+		bouquets: (radio) => get(b(`/api/bouquets?${q({ radio })}`)),
+		channels: (id) => get(b(`/api/bouquets/${encodeURIComponent(id)}/channels`)),
+		channel: (id) => get(b(`/api/channels/${id}`)),
+		logoUrl: (ch: Channel) => (ch.logo ? b(`/api/channels/${ch.id}/logo`) : undefined),
+		setFavorites: (ids) => put(b('/api/favorites'), { channels: ids }),
+		moveChannel: (bq, ch, to) => post(b(`/api/bouquets/${encodeURIComponent(bq)}/move`), { channel: ch, index: to }),
+		removeChannel: (bq, ch) => del(b(`/api/bouquets/${encodeURIComponent(bq)}/channels/${ch}`)),
+		renameBouquet: (bq, name) => put(b(`/api/bouquets/${encodeURIComponent(bq)}/name`), { name }),
+
+		current: () => get<Current>(b('/api/current')),
+		zap: (id) => post<Current>(b('/api/zap'), { channel: id }),
+		zapRelative: (step) => post<Current>(b('/api/zap'), { step }),
+		playRecording: (id) => post(b(`/api/recordings/${id}/play`)),
+		stopPlayback: () => post(b('/api/playback/stop')),
+		// page pixels; evod maps them onto the video plane
+		videoWindow: (r) => post(b('/api/video/window'), r ? { ...r, page_width: innerWidth, page_height: innerHeight } : { full: true }),
+		volume: () => get(b('/api/volume')),
+		setVolume: (v) => put(b('/api/volume'), v),
+		selectAudio: (id) => put(b('/api/current/audio'), { track: id }),
+
+		nowNext: (ids) => get(b(`/api/epg/now?${q({ channels: ids.join(',') })}`)),
+		events: (id, from, to) => get(b(`/api/epg/channel/${id}?${q({ from, to })}`)),
+		grid: (ids, from, to) => get(b(`/api/epg/grid?${q({ channels: ids.join(','), from, to })}`)),
+		searchEpg: (query) => get(b(`/api/epg/search?${q({ q: query })}`)),
+
+		recordings: () => get(b('/api/recordings')),
+		deleteRecording: (id) => del(b(`/api/recordings/${id}`)),
+		media: (path) => get(b(`/api/media?${q({ path })}`)),
+		playFile: (path) => post(b('/api/media/play'), { path }),
+		timers: () => get(b('/api/timers')),
+		addTimer: (t) => post(b('/api/timers'), t),
+		deleteTimer: (id) => del(b(`/api/timers/${id}`)),
+		recordNow: () => post(b('/api/recordings/now')),
+
+		playlists: () => get(b('/api/iptv/playlists')),
+		addPlaylist: (p) => post(b('/api/iptv/playlists'), p),
+		updatePlaylist: (id, p) => put(b(`/api/iptv/playlists/${id}`), p),
+		deletePlaylist: (id) => del(b(`/api/iptv/playlists/${id}`)),
+		refreshPlaylist: (id) => post(b(`/api/iptv/playlists/${id}/refresh`)),
+		playlistChannels: (id) => get(b(`/api/iptv/playlists/${id}/channels`)),
+
+		tuners: () => get(b('/api/tuners')),
+		setTunerConfig: (i, c) => put(b(`/api/tuners/${i}`), c),
+		satellites: () => get(b('/api/satellites')),
+		startScan: (r) => post(b('/api/scan'), r),
+		scanStatus: () => get(b('/api/scan')),
+		stopScan: () => del(b('/api/scan')),
+
+		modules: () => get(b('/api/modules')),
+		setModuleEnabled: (name, enabled) => put(b(`/api/modules/${encodeURIComponent(name)}`), { enabled }),
+
+		caStatus: () => get(b('/api/ca/status')),
+		softcams: () => get(b('/api/ca/softcams')),
+		softcam: (id, action) => post(b(`/api/ca/softcams/${encodeURIComponent(id)}/${action}`)),
+		ciSlots: () => get(b('/api/ca/ci')),
+
+		meta: (m) => get<MetaInfo | null>(b(`/api/meta?${q({ ...m })}`)).then((r) => r && img(r)),
+		metaSearch: (m) => get<MetaInfo[]>(b(`/api/meta/search?${q({ ...m })}`)).then((l) => l.map(img)),
+		pinMeta: (target, match) => put<MetaInfo | null>(b('/api/meta/pin'), { ...target, match }).then((r) => r && img(r)),
+		metaSettings: () => get(b('/api/settings/meta')),
+		setMetaSettings: (s) => put(b('/api/settings/meta'), s),
+		testMeta: (p) => post(b(`/api/meta/test/${p}`)),
+		clearMetaCache: () => del(b('/api/meta/cache')),
+
+		systemSettings: () => get(b('/api/settings/system')),
+		setSystemSettings: (s) => put(b('/api/settings/system'), s),
+		epgSettings: () => get(b('/api/settings/epg')),
+		setEpgSettings: (s) => put(b('/api/settings/epg'), s),
+		refreshEpg: () => post(b('/api/epg/refresh')),
+		network: () => get(b('/api/network')),
+		setNetwork: (n) => put(b('/api/network'), n),
+		systemInfo: () => get(b('/api/system')),
+		weather: () => get(b('/api/weather')),
+		system: (action) => post(b(`/api/system/${action}`)),
+
+		subscribe(fn) {
+			const es = new EventSource(b('/api/events'));
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'modules'];
+			const handlers = names.map((type) => {
+				const h = (m: MessageEvent) => {
+					try {
+						fn({ type, ...JSON.parse(m.data) } as ServerEvent);
+					} catch {
+						/* a broken event is dropped, the next one counts */
+					}
+				};
+				es.addEventListener(type, h as EventListener);
+				return [type, h] as const;
+			});
+			return () => {
+				for (const [t, h] of handlers) es.removeEventListener(t, h as EventListener);
+				es.close();
+			};
+		},
+	};
+}

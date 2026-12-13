@@ -1,0 +1,189 @@
+.iptv__split {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	gap: var(--s-7);
+}
+
+.iptv__lists {
+	width: 30rem;
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	padding: var(--s-2);
+	margin: calc(-1 * var(--s-2));
+	overflow: hidden;
+}
+
+.iptv__add {
+	align-self: flex-start;
+	margin-top: var(--s-2);
+}
+
+.plcard {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	padding: var(--s-4) var(--s-5);
+	border-radius: var(--r-lg);
+	background: var(--c-surface-1);
+	box-shadow: inset 0 0 0 1px var(--c-line);
+	transition:
+		transform var(--t-fast) var(--ease),
+		background-color var(--t-fast),
+		color var(--t-fast);
+}
+
+.plcard--sel {
+	box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.45);
+}
+
+.plcard__head {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+.plcard__head > svg {
+	width: 1.375rem;
+	height: 1.375rem;
+	color: var(--c-accent-strong);
+	flex: none;
+}
+
+.plcard__name {
+	flex: 1;
+	font-size: var(--f-lg);
+	font-weight: 700;
+}
+
+.plcard__loc {
+	font-size: var(--f-sm);
+}
+
+.plcard__facts {
+	display: flex;
+	gap: var(--s-4);
+	font-size: var(--f-sm);
+	color: var(--c-text-2);
+}
+
+.plcard__facts span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+}
+
+.plcard__facts svg {
+	width: 1rem;
+	height: 1rem;
+}
+
+.plcard__error {
+	font-size: var(--f-sm);
+	color: #ff9aa2;
+}
+
+.plcard:focus {
+	outline: none;
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+	transform: scale(1.02);
+	box-shadow: var(--shadow-2);
+}
+
+.plcard:focus .plcard__head > svg {
+	color: var(--c-text-inverse);
+}
+
+.plcard:focus .plcard__facts,
+.plcard:focus .dim {
+	color: rgba(11, 13, 16, 0.62);
+}
+
+.plcard:focus .plcard__error {
+	color: #b3141f;
+}
+
+/* ------------------------------------------------------ channels */
+
+.iptv__chans {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-4);
+}
+
+.iptv__chans .vlist {
+	flex: 1;
+	min-height: 0;
+}
+
+.iptv__groups {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-2);
+}
+
+.ichrow {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	height: 100%;
+	padding: 0 var(--s-4);
+	border-radius: var(--r-md);
+	transition:
+		background-color var(--t-fast),
+		color var(--t-fast);
+}
+
+.ichrow__nr {
+	width: 2.5rem;
+	text-align: right;
+	font-size: var(--f-sm);
+	color: var(--c-text-3);
+}
+
+.ichrow__text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.ichrow__name {
+	font-size: var(--f-md);
+	font-weight: 600;
+}
+
+.ichrow__meta {
+	font-size: var(--f-sm);
+	color: var(--c-text-3);
+}
+
+.ichrow--sel {
+	background: rgba(255, 255, 255, 0.05);
+}
+
+.vlist--focused .ichrow--sel {
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+}
+
+.vlist--focused .ichrow--sel .ichrow__nr,
+.vlist--focused .ichrow--sel .ichrow__meta {
+	color: rgba(11, 13, 16, 0.6);
+}
+
+.iptv__keys {
+	padding-top: var(--s-4);
+	margin-top: var(--s-4);
+	border-top: 1px solid var(--c-line);
+}
+
+.ple {
+	display: flex;
+	flex-direction: column;
+}

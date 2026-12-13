@@ -1,0 +1,477 @@
+# evo — architecture
+
+evo is a receiver software of its own for Linux set-top boxes. It runs on the
+box **instead of** neutrino (or enigma2), not on top of it: its own backend
+drives tuners, demux and decoders, its own user interface draws the screen.
+First target: AX/Mut@nt HD51 (Broadcom BCM7251s, 2 × Cortex-A15, 1 GB RAM,
+two DVB-S2 tuners, `/dev/dvb/adapter0`), built by ni-buildsystem.
+
+```
+ ┌───────────────────────────── box ───────────────────────────────┐
+ │                                                                  │
+ │  evo-browser (Qt 5.15 WebEngine, eglfs, full screen, transparent)│
+ │    └─ ui/  React + TypeScript single page app  ──────┐           │
+ │         remote control → raw key events 'evo-key'    │ HTTP/JSON │
+ │                                                      │ + SSE     │
+ │  evod (C++17 daemon, 127.0.0.1:8090) ◄───────────────┘           │
+ │    api/      REST + Server-Sent Events (libmicrohttpd)           │
+ │    dvb/      frontends (DVB API v5), DiSEqC/LNB, scan            │
+ │    si/       PAT/PMT/SDT/NIT/EIT (libdvbsi++)                    │
+ │    av/       live decoding + IPTV playback (libstb-hal)          │
+ │    db/       channels, bouquets, favourites (XML/JSON), EPG cache │
+ │    iptv/     M3U/M3U8 playlists, XMLTV                           │
+ │    ca/       softcams (OSCam, NCam: DVBAPI v3), CI (libdvbci)    │
+ │                                                                  │
+ │  video plane (decoders)  ◄── below ──  OSD plane (evo-browser)   │
+ └──────────────────────────────────────────────────────────────────┘
+```
+
+## Decisions
+
+### Two processes: evod and evo-browser
+The receiver logic (tuning, decoding, recording, EPG collection, timers) lives
+in `evod`, a daemon that knows nothing about drawing. The interface is a web
+application shown by `evo-browser`. They talk only through the HTTP API, so:
+
+- the UI can be restarted or replaced without interrupting live TV or a
+  recording;
+- the UI runs unchanged in a desktop browser against a box on the network, or
+  against the mock adapter without any box (development, screenshots, tests);
+- a timer recording does not depend on the UI being alive.
+
+### Modules
+evod is a small core (HTTP/SSE, event bus, settings, service registry,
+module host) and one module per feature — `player`, `channels`, `dvb`,
+`iptv`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
+`weather`, `network`, `update`. A module is a shared object in
+`/usr/lib/evo/modules/` (or linked in with `STATIC=1`); adding or removing
+it adds or removes the feature, `/var/tuxbox/evo/modules.json` switches one
+off. Modules depend on each other only through declared dependencies,
+services and events. The interface reads `GET /api/modules` and shows only
+what the running modules offer. Details: [MODULES.md](MODULES.md).
+
+### Interface: React + TypeScript, rendered by Qt WebEngine
+React 18 + TypeScript as asked, bundled by esbuild (no dev server on the box,
+one `app.js` + `app.css`), icons from `lucide-react` (tree-shaken, only used
+icons end up in the bundle).
+
+Qt WebEngine 5.15 is chromium 87. That decides a few things:
+
+- **No Tailwind.** Tailwind 4 needs Chrome 111 (`oklch()`, `color-mix()`,
+  `@property`); Tailwind 3 would work but adds a node build step for little
+  gain. The design system is plain CSS with custom properties
+  (`ui/src/styles/tokens.css`), one stylesheet per component.
+- **No `backdrop-filter`.** The page is rasterised without the GPU on the
+  Broadcom boxes (`--disable-gpu`, see the openhbbtvbrowser notes in
+  ni-buildsystem's CLAUDE.md); blur behind panels costs a full software pass
+  per frame. "Glass" panels are translucent fills plus a hairline border and
+  shadow instead.
+- **Animations only on `transform` and `opacity`**, 120–220 ms, so a frame
+  is a composite and not a repaint. Long lists are virtualised (EPG grid,
+  channel list).
+
+### Resolution: one layout for 720p, 1080p and 2160p
+All sizes are `rem`; the root font size follows the viewport
+(`font-size: calc(100vw / 120)` → 16 px at 1920 px, 10.67 px at 1280 px,
+32 px at 3840 px). The shell may render at 1280×720 and let the display
+scaler stretch (cheapest), or at 1920×1080 for sharper text; the layout is
+the same. Logos and icons are SVG or sized images, never bitmaps scaled up.
+
+### Video: the decoders' plane, not `<video>`
+Live TV and IPTV are decoded by the hardware (libstb-hal `cVideo`/`cAudio`,
+`cPlayback` with libeplayer3 for HTTP/HLS/DASH). The picture is on the video
+plane below the OSD; the page is transparent where the picture should show.
+The live preview on the home screen is a transparent hole plus
+`POST /api/video/window` (libstb-hal `cVideo::Pig`) to scale the picture into it.
+
+### Remote control
+`evo-browser` grabs every input device (`EVIOCGRAB`, as the HbbTV browser
+does, so no other process acts on the keys; devices plugged in later are
+picked up) and hands each key event on **raw** as the window event
+`evo-key` — `{code, value, device, age}`: Linux key code, 0 release /
+1 press / 2 auto-repeat, the device's name, ms since the kernel saw it.
+It knows nothing about what a key means. The interface maps them in one
+table (`ui/src/nav/remote.ts`), so a remote with other codes or another
+behaviour is a UI change, not a Qt build:
+
+| remote (key code)                      | action                    | keyboard (desktop, keys.ts) |
+|----------------------------------------|---------------------------|-----------------------------|
+| arrows, OK                             | up/down/left/right, ok    | arrows, Enter               |
+| EXIT / BACK / HOME, short              | back (one level)          | Backspace                   |
+| EXIT / BACK / HOME, held 0.7 s         | exit (straight to TV)     | Esc                         |
+| MENU                                   | menu                      | M                           |
+| CH+ / CH− (also PAGE UP/DOWN)          | chUp / chDown             | PageUp / PageDown           |
+| VOL+ / VOL− / MUTE                     | volUp / volDown / mute    | + / −                       |
+| 0–9 (and keypad)                       | digit                     | same                        |
+| red/green/yellow/blue                  | red … blue                | F1–F4                       |
+| EPG, INFO, TV, RADIO, FAV              | guide, info, tv, radio, fav | G, I, T, R, F             |
+| play/pause, stop, record               | playPause, stop, record   | Space                       |
+| POWER                                  | power (standby)           |                             |
+
+Auto-repeat is dropped while the previous action is not painted yet, so
+the focus does not run on after the key is let go when the box paints
+slower than the remote repeats. `?keylog` in the URL logs key → screen
+latency to evo-browser's output.
+
+The UI's focus engine (`ui/src/nav/`) moves focus spatially between elements
+marked `data-nav`, inside the topmost layer (page, overlay, dialog), and
+remembers the last focus of every group. Focus is always drawn (ring + lift).
+
+### evo-browser and rendering on the box
+Measured on the hd51 (`?keylog`, December 2026): a key reaches the page in
+0–26 ms; what costs is painting. Chromium rasterises in software
+(`--disable-gpu`); a move in the channel list took 800–1000 ms with its
+shadows, full-screen gradient and transitions, 25–150 ms without them
+(`?lite`, styles/base.css) — measured with the Qt build then on the box;
+with the current one (`root/`) software and GPU settle at ~150 ms per move
+after the first moves (below). The page has to be cheap for a CPU rasteriser:
+large blurred shadows, full-screen gradients and per-row transitions are
+what to avoid on the box.
+
+`evo-browser --gpu` lets chromium composite and rasterise with GLES
+(in-process GPU thread, contexts shared with Qt's). The Broadcom driver
+(`libv3ddriver.so`, hd51 20250217) crashes in `glInvalidateFramebuffer`,
+which chromium calls for `glDiscardFramebufferEXT` from its compositor
+(`GLES2DecoderImpl::InvalidateFramebufferImpl`, found with a core dump and
+a host cross gdb against `root/`); chromium's driver workaround
+`--disable_discard_framebuffer` leaves the call out, `--gpu` passes it.
+With it the GPU path runs stably (soak test: keys, list, zaps).
+
+What it buys is limited: after a few moves the channel list costs about
+150 ms per move in every mode (GPU, GPU compositing only, software), with
+or without `?lite`. The time is on the main thread — the key handler
+alone (React re-rendering the list) takes 45–105 ms, style and layout
+come on top. The GPU mainly takes animations and transitions (composited
+layers) off the CPU; the next gain is in the UI's render work per key.
+
+That work was then cut down:
+- **Re-render only what changed.** The channel list is split into memoised
+  `BouquetRail`, `ChannelRow` and `ChannelPreview` (screens/ChannelList.tsx),
+  so a move re-renders two rows and the preview instead of the rail and every
+  visible row. `VirtualList` computes its scroll position during render (no
+  second render from an effect) and caches the rem size. The EPG fetch for
+  the visible rows waits 300 ms and only runs when the epg module is loaded.
+- **Box profile.** `main.tsx` sets `body.evo-box` when the user agent is
+  QtWebEngine (`?full` turns it off; desktop browsers get `evo-desktop`).
+  styles/base.css gives the box small shadows, no row transitions or lift on
+  the selected row, and no panel animations.
+
+Measured with CDP counters in Chromium 87 at 4× CPU throttle (real channel
+data, 2896 channels): a move went from 70–95 ms of main-thread work to
+13–34 ms, opening the list from 723 ms to ~350 ms. On the hd51 (`?keylog`):
+17–60 ms per move in software, 17–73 ms with `--gpu`; with full effects
+(`?full`) 65–190 ms (software) and 60–95 ms (GPU).
+
+Opening the list was then the slow part (~900 ms on the box): the rail put
+all 228 bouquets, each with an SVG icon, into the DOM, and focusing it
+restyled all of them. The rail is now a `VirtualList` as well (only the
+entries in view exist; it keeps its own highlight, shows the chosen list
+while unfocused, OK/right picks). At 4× throttle opening went from
+420–440 ms to ~180 ms (first time) and 215 to ~105 ms (again), moving into
+the rail from ~185 to ~26 ms. On the hd51 (`?keylog`, software): opening
+150–210 ms, into the rail ~100 ms, moves in the rail 15–35 ms; with
+`--gpu` opening 37–150 ms after the first (290 ms), into the rail ~85 ms.
+
+### EPG: the epg module
+The guide comes from the broadcast (EIT, EN 300 468), collected as
+neutrino's sectionsd and enigma2's epgcache do, from three places:
+- **live:** the dvb module publishes `tuned` (tuner, adapter, demux, ID
+  prefix) after each lock; the epg module reads PID 0x12 on that demux:
+  present/following of this and other transport streams (0x4e/0x4f) and
+  the schedule of this and the others (0x50–0x5f, 0x60–0x6f; ARD, ZDF and
+  Sky send their whole bouquet's).
+- **free tuners:** the dvb module lends tuners live TV does not use
+  (service `tuners`, include/evo/services/tuners.h; demux 4 + tuner). The
+  epg module visits the transponders of the channel list, most channels
+  first (`ChannelList::transponders()`), each until no new section came for
+  6 s (at least 10 s, at most 90 s), and repeats the pass every
+  `updateHours`. Live TV takes a lent tuner back (`pickTuner` prefers idle
+  ones; `tuned` names the tuner, the borrower stops).
+- **disc cache:** `epg.cache` in `cacheDir` (default the module's data
+  directory; on the test box /media/sda1/evo/epg), read at start, written
+  after a pass, every 2 hours when something changed and on stop — the data
+  directory is on flash.
+- **watchdog:** every 10 minutes (with or without a tuner delivering) it
+  drops programmes that ended over an hour ago and those beyond `days`,
+  and channels left empty; the next save writes the cache without them.
+
+Only channels of the channel list are kept, `days` (7) ahead; each section
+version is taken once. lib/eit.cpp parses the events: short event (title,
+short text in the preferred language), extended event (the pieces joined,
+a piece without a character table selector continuing in the table of the
+one before), content (genre) and parental rating; texts are decoded to
+UTF-8 from ISO 6937, ISO 8859-1/5/7/9/15, UTF-8 and UCS-2.
+
+The store (modules/epg/store.cpp) is in memory: per channel the events by
+start; a new event replaces the one with its id and those it overlaps; a
+programme that present/following still reports as running stays "now" past
+its announced end. The routes are the ones the interface uses
+(`/epg/now`, `/epg/channel/{id}`, `/epg/grid`, `/epg/search`,
+`/epg/refresh`, `/settings/epg` with scan progress and cache state); the
+event `epg` {channelIds} tells it what changed, at most every 2 s.
+
+On the hd51 (two unicable tuners, Astra list of 184 transponders): live
+EIT alone gave 1722 events for 44 channels; with the other schedule and
+the second tuner 20,000 events for 628 channels after five minutes, evod
+at 14.5 MB RSS, the cache 7 MB. A pass takes hours: transponders carrying
+another TS's schedule keep the tuner for the full 90 s. XMLTV for IPTV
+comes later.
+
+### Screenshots: evo-grab
+The page is on an EGL plane no other process can read, so screenshots are
+put together from three sources by `evo-grab` (source/evo/grab), standalone
+— it works under evo and under neutrino:
+- **video:** a `read()` of `/dev/dvb/adapter0/video0` gives the decoder's
+  picture as 1920x1080 BGR24 (Broadcom, as libstb-hal's
+  `cVideo::GetScreenImage`), placed where `/proc/stb/vmpeg/0/dst_*` puts the
+  plane (720x576 units);
+- **framebuffer:** `/dev/fb0`, the page on screen (neutrino's OSD);
+- **browsers:** `screenshot` on `/tmp/evo-browser.cmd` (browser/screen.cpp)
+  and `/tmp/openhbbtvbrowser.cmd`, each answering in `/tmp/<name>.screen`
+  ("HBBS", width, height, BGRA rows, straight alpha).
+
+Layered bottom up, scaled bilinearly, written as an RGB PNG with zlib:
+`evo-grab [-o file|-] [-s WxH] [-V] [-F] [-B] [-q]` (default
+`/tmp/screen.png`, 1280x720). On the hd51 about 450 ms, of which the browser
+answer takes ~160 ms (GPU mode); the result matches the HDMI output.
+
+### Backend code: reused where it fits
+- Decoders, demux, playback: **libstb-hal** (same library neutrino uses; all
+  box specifics stay there).
+- Tuning, DiSEqC, LNB arithmetic, unicable, blind spots: modelled on
+  **enigma2** `lib/dvb/frontend.cpp` / `sec.cpp` and neutrino's zapit
+  `frontend.cpp`; scan on enigma2 `lib/dvb/scan.cpp`. Frontends are taken
+  from every `/dev/dvb/adapterN` (USB sticks, second cards), as neutrino's
+  femanager walks them.
+- FBC tuners: neutrino's `zapit/fbc.{h,cpp}` (set/root/link from
+  `/proc/stb/frontend`, link modes auto/loop/twin), see MODULES.md.
+- SI tables: **libdvbsi++** (already used by both).
+- Channel import: reads neutrino's `services.xml`/`bouquets.xml`/`ubouquets.xml`
+  and enigma2's `lamedb`/`userbouquet.*.tv`, so a box switched to evo keeps
+  its lists.
+
+Each borrowed piece names its origin in a comment.
+
+### Conditional access (softcams and CI)
+Scrambled channels are part of live TV from the start, not an add-on:
+
+- **Softcams** (OSCam, NCam, anything speaking the DVBAPI protocol): evod is
+  the client on `/tmp/camd.socket`, protocol version 3 — `CLIENT_INFO`,
+  `SERVER_INFO`, then one CA PMT (`0x9F803200`) per programme with the
+  demux and CA device it plays on, list management for several programmes
+  at once (live, PiP, recordings). The code is taken from neutrino's
+  `zapit/dvbapi_client.cpp` and `capmt.cpp`, which follow enigma2's
+  `eDVBCAHandler` / `cahandler.cpp`.
+- **Descrambling:** on the Broadcom boxes the softcam writes the control
+  words into the CA device (`/dev/dvb/adapter0/caN`, `CA_SET_DESCR`/`CA_SET_PID`);
+  where that is not possible the keys come back over the socket
+  (`CA_SET_DESCR`, `DMX_SET_FILTER` messages) and evod descrambles in
+  software (libdvbcsa) or through the dmxcsa kernel module.
+- **ECM info** (`ECM_INFO`: CAID, PID, provider, reader, hops, ECM time) is
+  shown in the info banner, so a dark channel says why it is dark.
+- **Softcam management:** which softcam runs (`/etc/init.d/softcam` style
+  start/stop/restart), its status and its web interface address, in
+  Settings → Entschlüsselung.
+- **CI / CI+ modules** through libstb-hal's libdvbci (`cCA`), MMI menus of
+  the module drawn by the interface.
+
+### Metadata: TMDB and TheTVDB
+Posters, backdrops, ratings, cast and episode data for programmes,
+recordings and media files. The interface only ever talks to evod; evod
+holds the keys, asks the providers and caches the answers.
+
+- **Providers:** TMDB (API v3: `search/multi`, then `movie|tv/<id>` with
+  `append_to_response=credits`, `tv/<id>/season/<n>/episode/<m>`) for films
+  and as the series fallback; TheTVDB (API v4: `POST /login` with key and
+  optional subscriber PIN → bearer token, `GET /search?type=series`,
+  `/series/<id>/extended`, `/series/<id>/episodes/default`) for series.
+  Which one answers series first is a setting. The TMDB lookup follows
+  neutrino's `gui/moviedb/mdb-tmdb.cpp` (search/multi, then details with
+  credits, title retry without suffixes).
+- **Matching:** title normalised (no "(HD)", "Folge 12", year in
+  brackets), year from the EIT content/extended text where present,
+  season/episode parsed from the subtitle ("S03E05", "Staffel 3, Folge 5",
+  "(5)"). A result whose title does not match closely is marked `fuzzy`.
+  Matches the user picks (Aufnahmen → green) are `pinned` and stored in
+  sqlite per recording/file.
+- **What is not asked:** news, weather, sport and other short formats
+  (content nibble 0x2, 0x4, durations under 15 minutes) — saves requests
+  and wrong matches.
+- **Keys:** stored in `/var/tuxbox/evo/meta.conf` (mode 600). The API takes
+  them on `PUT /api/settings/meta` and answers only `hasKey`/`status`; a key
+  never goes back to the interface. Nothing is shipped with a key — the
+  user enters their own (both providers hand out free personal keys).
+- **Cache:** answers as JSON in sqlite, images under
+  `/var/tuxbox/evo/cache/meta/` (moved to `/media/hdd/.evo/` when a disk is
+  mounted), served by `GET /api/meta/image/<hash>.jpg`. Sizes fetched: TMDB
+  `w342` posters, `w780` backdrops, `w185` faces; TheTVDB images scaled to the
+  same widths before they are written, so the browser never decodes a 4K
+  JPEG on the box. Entries expire after `cacheDays`; a request limiter keeps
+  under TMDB's rate limit (~40 requests per 10 s) and TheTVDB's.
+- **Background work:** new recordings are looked up when they finish
+  (`autoRecordings`), so the list has artwork before anyone opens it.
+- **Attribution:** both providers require it — every place that shows
+  their data names the source ("Daten: TMDB"), Settings → Info carries the
+  notices and logos ("This product uses the TMDB API but is not endorsed or
+  certified by TMDB"; TheTVDB's "Metadata provided by TheTVDB").
+
+### Coexistence with neutrino
+evo is installed beside neutrino. `/etc/init.d/start_evo` (dist/, installed
+by package/evo) runs evod and evo-browser; which one the box boots is chosen
+by `/var/etc/.evo` (present → evo). inittab still starts
+`/etc/init.d/start_neutrino`; before each neutrino start its loop looks for
+the file and hands over (`exec start_evo`), so `touch /var/etc/.evo` and a
+restart of neutrino switch over without a reboot. start_evo starts evod or
+the browser again whenever one ends, and reads an exit action from
+`/tmp/evo.exit-action` as neutrino does: `poweroff`, `reboot`, `restart`, or
+`neutrino` — that removes `/var/etc/.evo` and execs start_neutrino.
+Options in `/var/tuxbox/evo/start.conf` (`EVOD_ARGS`, `EVO_BROWSER_ARGS`,
+default `--gpu`). Configuration lives in `/var/tuxbox/evo/`, never in
+neutrino's files. Tested on the hd51: after `reboot -f` evod, its five
+modules and the browser run 30 s after boot.
+
+The power actions come from the interface (Settings → System: restart,
+reboot, power off, "Zu Neutrino wechseln"): the system module writes the
+exit action, only when started by start_evo (`EVO_SUPERVISED`, otherwise
+409). The other way round, the neutrino plugin `evo.lua` (dist/, power
+menu, "Zu evo wechseln") creates `/var/etc/.evo` and restarts neutrino via
+`/control/restart`.
+
+### Standby and the time: the system module
+`POST /api/system/standby|wakeup` publishes `standby` {on}: dvb stops live
+TV and puts the frontend to sleep (frees the unicable user band, tuner
+idle, `tuned` with adapter -1), frontpanel dims to `standbyBrightness` and
+shows the clock, the interface covers everything with a dark screen and a
+dim clock that takes every key. POWER on the remote asks first (a second
+POWER confirms); in standby POWER wakes: dvb zaps to the last channel, the
+interface is back in live TV and shows the infobar.
+
+The time comes from the broadcast as with neutrino's sectionsd: one TDT
+(table 0x70 on PID 0x14, no CRC — the filter must not check it) from the
+live demux every 30 s, every 5 min once the clock is right. The TDT comes
+at least every 30 s (ZDF's transponder: about that), so the read waits up
+to 31 s, in steps of a second for a quick stop. The clock is set (plus
+`/proc/stb/fp/rtc`) only when it is not NTP-synchronised (adjtimex
+`STA_UNSYNC`) and off by more than 2 s; then event `time` {utc, source}.
+Setting `timeFromBroadcast` (default on). Checked on the hd51: with chrony
+stopped and the clock 12 days back it was set from the TDT within ~1.5 min.
+
+The epg module only drops events (watchdog, save, the `days` limit, ended
+events on loading the cache) when the clock is trustworthy: NTP-synced, or
+still where the last `time` event put it (compared against
+CLOCK_MONOTONIC). A clock set back by hand once threw the whole cache out
+as "beyond `days`"; with the guard the same test kept all 19,585 events.
+
+### Start: the eVo splash
+One look from the browser's start to live TV (ui/public/splash.css): the
+wordmark "eVo" (Inter 800, the V in the accent gradient) with a running bar
+on `--c-void`. evo-browser shows it at once as its waiting page (and again
+whenever evod does not answer), with splash.css and the Inter font read
+from `/usr/share/evo/ui/` and put into the page — a font from a `file://`
+URL is blocked as cross-origin and the text stayed invisible. The
+interface's index.html carries the same markup, so loading app.js changes
+nothing on screen; the app fades it out once it knows what plays, not
+before 2.5 s after the page began (else it only flashed up), at the latest
+after 8 s. Before the browser's first frame (Qt starting, ~3–5 s after a
+restart) the screen is still black; an MPEG-2 I-frame for `showiframe`, as
+neutrino's bootlogo.mvi, could fill that — not done.
+
+### Descrambling: the ca-softcam module
+modules/ca-softcam hands the live service to a softcam (OSCam, NCam, DOSCam,
+OSmod) as enigma2's lib/dvb/cahandler.cpp does, on the OSCam setup the box
+has for neutrino (`[dvbapi] pmt_mode = 4`, `boxtype = dreambox`):
+
+- dvb publishes `pmt` (the PMT section in hex, adapter, demux, PMT PID,
+  onid/tsid, position) after each zap. lib/capmt builds the CA PMT from it:
+  APDU 9F 80 32, only the CA descriptors of the PMT, and the private
+  descriptors OSCam reads (0x81 namespace/tsid/onid, 0x82 ca mask + demux,
+  0x83 adapter, 0x84 PMT PID, 0x86 demux). The same CA PMT is not sent
+  twice; a new PMT version (a filter on the PMT PID) goes out as
+  `LIST_UPDATE`, another service as `LIST_ONLY`.
+- One connection to `/tmp/camd.socket`, kept: DVBAPI protocol v3
+  (CLIENT_INFO → SERVER_INFO, then 0xa5 + message id before each CA PMT).
+  When live TV ends (standby) the service goes out with `ca_pmt_cmd_id`
+  not_selected (0x04): OSCam stops it, the connection stays.
+- OSCam's v3 server has a flaw with clients that come and go: after a v3
+  client left it reads every new connection as v3 (the global protocol
+  version is reset too late) and keeps read buffers per poll slot, so a
+  plain CLIENT_INFO leaves bytes behind that shift the next messages
+  ("Unknown socket command 0x65766FFF", "malformed (no start)"). Hence:
+  CLIENT_INFO 300 ms after connect, framed as v3 first when it is the same
+  OSCam process as at the last handshake (`/tmp/evo-softcam.v3`: pid),
+  plain first for a new one, one try per connection, plain and framed by
+  turns. Checked: after an evod restart connected at once, after an OSCam
+  restart within 3 s.
+- With a hardware boxtype OSCam writes the control words to the ca device
+  itself and sends nothing back over the socket (ECM_INFO only for
+  listen-port/pc clients). What descrambles comes from `/tmp/ecm.info`, as
+  enigma2's infobar reads it: it counts when written after the CA PMT and
+  naming one of the service's ECM PIDs (it has no service id). The system
+  name, when the file has none, comes from the CAID range. Event `ca`
+  {channelId, ca: {caids, via, state waiting|descrambling|failed, ecm}};
+  `failed` after 10 s without a key or without a softcam. The interface
+  shows "Sender verschlüsselt" only then — before, every encrypted channel
+  got it, even with the picture there.
+- The softcams: `/var/bin/<id>`, started and stopped through
+  `/etc/init.d/camd` (as neutrino), the active one has the boot flag
+  `/var/etc/.<id>`; version from `<cam> -V`, webif from `[webif] httpport`.
+  API: `GET /ca/status`, `GET /ca/softcams`,
+  `POST /ca/softcams/{id}/{start|stop|restart|activate}`.
+
+Checked on the hd51: RTL HD (HD+, 11 CAIDs) descrambled by the reader of
+the box's OSCam, about 350 ms per ECM; standby stops it, waking up sends
+the service anew; the evod restart and the OSCam restart reconnect.
+
+### Front display: the frontpanel module
+modules/frontpanel drives the hd51's display as neutrino's
+simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
+text scrolls in the driver; written only on change, as each write restarts
+the scrolling), brightness 0–15 as `255/15 × n` in
+`/proc/stb/lcd/oled_brightness`, symbols in `/proc/stb/lcd/symbol_*`. It
+shows the channel name (or number, or the clock: `mode`), the volume for 3 s
+and the clock in standby, and sets the TV, mute and scrambled symbols —
+from the events `zap`, `volume`, `standby` alone. Without `/dev/dbox/oled0`
+it does not start. On stop it leaves the clock. Checked on the hd51: the
+channel name after a zap and the volume show on the display.
+
+## Layout of this repository
+
+```
+backend/   evod (C++17, plain Makefile for the buildsystem)
+  core/           module API (module.h), module host, routes, events, settings
+  modules/<name>/ one directory per feature module (module.mk + sources):
+                  ca-softcam, channels, dvb, epg, frontpanel, player, system
+  lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
+  test/           host tests (make test)
+browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
+grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)
+ui/        React + TypeScript app (esbuild)
+  src/api/        client.ts (real HTTP), mock.ts (MOCK DATA), types.ts
+  src/nav/        focus engine and key handling
+  src/components/ reusable UI parts (Card, Button, ProgressBar, …)
+  src/screens/    Home, LiveTV, EPG, Recordings, Favorites, IPTVManager, Settings
+  src/screens/settings/  one file per Settings section (Reception + TunerSettings,
+                  Channels, Epg, Metadata, Decryption, PictureSound, System, Info)
+  src/styles/     design tokens, base styles
+docs/      this file, DESIGN.md, API.md
+dist/      start_evo (init script), evo.lua/.cfg (neutrino plugin "Zu evo wechseln")
+```
+
+## Milestones
+
+1. **Interface complete against the mock adapter** — every screen, focus
+   navigation, all states (loading, empty, error).
+2. **evod live TV** — channel import, DVB-S/S2 tuning (DiSEqC 1.0, universal
+   LNB), zap, now/next from EIT, video window, volume, SSE events.
+3. **CA** — softcam client (DVBAPI v3, CA PMT, ECM info), softcam
+   management; CI modules.
+4. **evo-browser + packages** — own kiosk browser (Qt WebEngine, replaces the
+   HbbTV browser used for the first interface tests), buildsystem packages,
+   start script; evo boots on the hd51.
+5. **IPTV** — M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title),
+   playback via libeplayer3, XMLTV EPG.
+6. **EPG store, timers, recordings** — including the TMDB/TheTVDB lookup
+   and image cache.
+7. **Scan and tuner setup** — DVB-S/S2 (DiSEqC 1.1/1.2, unicable), DVB-C,
+   DVB-T/T2.
+8. Standby, network and update settings.

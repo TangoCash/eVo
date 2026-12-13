@@ -1,0 +1,155 @@
+// The core's own implementations of the module API: route table, event bus,
+// service registry, settings files, logging — and the module host that
+// finds, orders, starts and stops modules.
+#pragma once
+
+#include "module.h"
+
+#include <mutex>
+#include <set>
+
+namespace evo {
+
+/* ------------------------------------------------------------ route table */
+
+class RouteTable {
+public:
+	void add(const std::string &owner, const std::string &method, const std::string &path, Handler h);
+	void removeOwner(const std::string &owner);
+	/** finds the handler for METHOD /api/... and fills req.params;
+	 *  404 when the path is unknown, 405 when only the method is wrong */
+	Response dispatch(Request req) const;
+	size_t size() const;
+
+private:
+	struct Route {
+		std::string owner, method;
+		std::vector<std::string> parts; // "{id}" = placeholder
+		Handler h;
+	};
+	mutable std::mutex mtx_;
+	std::vector<Route> routes_;
+};
+
+/* -------------------------------------------------------------- event bus */
+
+class EventBus : public Events {
+public:
+	void publish(const std::string &type, const Json::Value &data) override;
+	Token subscribe(const std::string &type, std::function<void(const Json::Value &)> fn) override;
+	void unsubscribe(Token t) override;
+	/** "*" subscribers get every event with {"type": ..., "data": ...} (the SSE stream) */
+
+private:
+	struct Sub {
+		Token t;
+		std::string type;
+		std::function<void(const Json::Value &)> fn;
+	};
+	std::mutex mtx_;
+	std::vector<Sub> subs_;
+	Token next_ = 1;
+};
+
+/* -------------------------------------------------------------- services */
+
+class ServiceRegistry : public Services {
+public:
+	void putOwned(const std::string &owner, const std::string &name, void *impl);
+	void removeOwner(const std::string &owner);
+	std::vector<std::string> names() const;
+
+protected:
+	void put(const std::string &name, void *impl) override { putOwned("", name, impl); }
+	void *find(const std::string &name) const override;
+
+private:
+	mutable std::mutex mtx_;
+	std::map<std::string, std::pair<std::string, void *>> map_; // name → owner, impl
+};
+
+/* -------------------------------------------------------- settings files */
+
+class FileSettings : public Settings {
+public:
+	FileSettings(std::string dir, std::string module);
+	Json::Value load() override;
+	bool save(const Json::Value &v) override;
+	std::string secret(const std::string &key) override;
+	bool setSecret(const std::string &key, const std::string &value) override;
+
+private:
+	std::string dir_, module_;
+};
+
+/* ---------------------------------------------------------------- logging */
+
+class StderrLog : public Log {
+public:
+	explicit StderrLog(std::string tag, LogLevel min = LogLevel::Info) : tag_(std::move(tag)), min_(min) {}
+	void write(LogLevel l, const std::string &msg) override;
+
+private:
+	std::string tag_;
+	LogLevel min_;
+};
+
+/* ------------------------------------------------------------ module host */
+
+struct ModuleStatus {
+	ModuleInfo info;
+	enum class State { Running, Disabled, MissingDependency, Failed, Incompatible, Duplicate, Stopped } state = State::Stopped;
+	std::string reason; // why it is not running, in the UI's language
+	std::string source; // "built-in" or the .so path
+};
+
+const char *stateName(ModuleStatus::State s);
+
+class ModuleHost {
+public:
+	struct Paths {
+		std::string modules = "/usr/lib/evo/modules"; // *.so
+		std::string config = "/var/tuxbox/evo";       // modules.json, <module>.json
+		std::string data = "/var/tuxbox/evo";         // <module>/ data dirs
+	};
+
+	ModuleHost(Paths p, RouteTable &routes, EventBus &events, ServiceRegistry &services);
+	~ModuleHost();
+
+	/** add a module instance (static registry, tests) */
+	void add(std::unique_ptr<Module> m, const std::string &source = "built-in");
+	/** the modules linked into evod (EVO_MODULE with EVO_STATIC_MODULES) */
+	void addStatic();
+	/** dlopen every *.so in paths.modules; returns how many were loaded */
+	int loadDirectory();
+
+	/** names switched off in modules.json; read by startAll() */
+	std::set<std::string> disabled() const;
+	bool setEnabled(const std::string &name, bool on);
+
+	/** starts in dependency order; a module whose dependency is missing,
+	 *  disabled or failed does not start, nor do the ones depending on it */
+	void startAll();
+	void stopAll();
+
+	bool running(const std::string &name) const;
+	std::vector<ModuleStatus> status() const;
+	/** GET /api/modules: {"modules": [...], "features": [...]} */
+	Json::Value toJson() const;
+	/** the routes the core itself answers: /modules, /modules/{name} */
+	void addCoreRoutes();
+
+private:
+	struct Entry;
+	class ModuleContext;
+	Paths paths_;
+	RouteTable &routes_;
+	EventBus &events_;
+	ServiceRegistry &services_;
+	std::vector<std::unique_ptr<Entry>> entries_;
+	std::vector<Entry *> started_; // start order
+	std::vector<void *> handles_;  // dlopen handles, closed last
+	std::set<std::string> pendingRestart_;
+};
+
+} // namespace evo
