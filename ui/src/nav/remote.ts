@@ -67,6 +67,7 @@ const byCode: Record<number, Action> = {
 	// picture in picture: neutrino's key_pip_close / key_pip_swap defaults
 	412: 'pip', // KEY_PREVIOUS
 	407: 'pipSwap', // KEY_NEXT
+	138: 'help', // KEY_HELP
 	116: 'power', // KEY_POWER
 	356: 'power', // KEY_POWER2
 	// desktop keyboard letters, as in keys.ts
@@ -79,6 +80,7 @@ const byCode: Record<number, Action> = {
 	25: 'pip', // KEY_P
 	17: 'pipSwap', // KEY_W
 	57: 'playPause', // KEY_SPACE
+	35: 'help', // KEY_H
 };
 
 // KEY_1 … KEY_9 = 2 … 10, KEY_0 = 11; keypad KP7 71 KP8 72 KP9 73, KP4 75 …,

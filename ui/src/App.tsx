@@ -15,16 +15,26 @@ import { Recordings } from './screens/Recordings';
 import { Favorites } from './screens/Favorites';
 import { IPTVManager } from './screens/IPTVManager';
 import { Settings } from './screens/Settings';
+import { HelpOverlay, helpTopic } from './components/Help';
+import { t } from './lib/i18n';
 import './App.css';
 
 export function App({ api }: { api: Backend }) {
 	return (
 		<NavProvider>
 			<AppProvider api={api}>
-				<Shell />
+				<LangShell />
 			</AppProvider>
 		</NavProvider>
 	);
+}
+
+/* a change of the language remounts the screens: every text is translated
+   while rendering, memoised parts included; the screen stack (AppProvider)
+   stays */
+function LangShell() {
+	const { lang } = useApp();
+	return <Shell key={lang} />;
 }
 
 function Shell() {
@@ -32,6 +42,7 @@ function Shell() {
 	useSplashOut(app.current !== null);
 	const { screen } = app;
 	const [standby, setStandby] = useState(false);
+	const [help, setHelp] = useState<string | null>(null);
 
 	// keys no screen took
 	useActions((e) => {
@@ -72,6 +83,10 @@ function Shell() {
 			case 'power':
 				setStandby(true);
 				return true;
+			case 'help':
+				if (!app.has('help')) return app.toast(t('Hilfe ist nicht verfügbar')), true;
+				setHelp(helpTopic(screen));
+				return true;
 		}
 	}, true, true);
 
@@ -102,6 +117,7 @@ function Shell() {
 				/>
 			)}
 			<VideoModeConfirm />
+			{help && <HelpOverlay topic={help} onClose={() => setHelp(null)} />}
 		</div>
 	);
 }

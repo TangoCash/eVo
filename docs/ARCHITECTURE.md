@@ -119,6 +119,7 @@ behaviour is a UI change, not a Qt build:
 | EPG, INFO, TV, RADIO, FAV              | guide, info, tv, radio, fav | G, I, T, R, F             |
 | play/pause, stop, record               | playPause, stop, record   | Space                       |
 | POWER                                  | power (standby)           |                             |
+| HELP (138)                             | help                      | H                           |
 
 Auto-repeat is dropped while the previous action is not painted yet, so
 the focus does not run on after the key is let go when the box paints
@@ -859,6 +860,26 @@ public/theme-fonts.css (outside the bundle), loaded only while the theme is
 on. Fonts the browser rejects silently (OTS "cmap: Failed to parse table",
 seen with several of that collection) are repaired with fontTools (cmap
 rebuilt), Slider among them.
+
+### Help: the help module
+HELP explains the place the user is at: what can be done there and with
+which keys; HELP again, BACK or EXIT close it (`ui/src/components/Help.tsx`).
+The place is a topic id. Screens, overlays and dialogs carry it as
+`data-help` (`Layer help=…`, `Dialog help=…`, a part of a screen on its own
+element), set from their state: `tv`, `tv/banner`, `tv/playback`, `clist`,
+`clist/rail`, `clist/edit`, `clist/move`, `guide/search`, `settings/<section>`,
+`keyboard`, … The focused element's nearest `data-help` inside the topmost
+layer wins, else the topmost layer's (live TV has nothing focused); ids are
+paths, a topic the texts lack falls back to its parent, then to the
+screen's name.
+
+modules/help has the texts, per interface language (`help.json` next to
+the module, built in as a raw string: `{"de": {"topics": …}, "en": …}`;
+key names as the interface's actions plus `digits`, `arrows`, `updown`,
+`leftright`, drawn as key caps and colour dots). `help.json` in the data
+directory may replace topics in the same shape. `GET /api/help?lang=en`
+returns German for topics the language lacks. Without the module HELP
+only says that there is no help.
 
 ### HbbTV applications: the ait module
 modules/ait reads the Application Information Table (ETSI TS 102 809) of

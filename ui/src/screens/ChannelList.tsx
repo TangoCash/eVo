@@ -239,7 +239,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	});
 
 	return (
-		<Layer priority={10} className="clist">
+		<Layer priority={10} className="clist" help={moving ? 'clist/move' : editing ? 'clist/edit' : railFocus ? 'clist/rail' : 'clist'}>
 			<div className={`clist__panel ${railFocus ? 'clist__panel--rail' : ''}`}>
 				<BouquetRail key={group} title={`${radio ? 'Radio · ' : ''}${GROUP_LABEL[group]}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
 

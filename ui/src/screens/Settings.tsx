@@ -58,7 +58,7 @@ export function Settings({ section }: { section?: string }) {
 	});
 
 	return (
-		<Layer priority={5} className="page settings">
+		<Layer priority={5} className="page settings" help="settings">
 			<PageHeader icon={Cog} title="Einstellungen" />
 			<div className="settings__body">
 				<Group id="settings-rail" className="settings__rail">
@@ -82,7 +82,7 @@ export function Settings({ section }: { section?: string }) {
 						</Nav>
 					))}
 				</Group>
-				<div className="settings__content" data-nav-scroll="" key={sec.id}>
+				<div className="settings__content" data-nav-scroll="" key={sec.id} data-help={`settings/${sec.id}`}>
 					<h2 className="settings__title">{sec.label}</h2>
 					{sec.view()}
 				</div>

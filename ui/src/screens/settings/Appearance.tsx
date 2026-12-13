@@ -124,7 +124,7 @@ function SizeRows({ s, stage, setStage, size }: { s: ThemeSettings; stage: Stage
 		if (e.action === 'ok') return true;
 	});
 	return (
-		<div ref={keys}>
+		<div ref={keys} data-help={stage !== 'off' ? 'settings/appearance/preview' : undefined}>
 			<Slider id={SIZE_IDS[0]} icon={Type} label="Text" value={s.text} min={s.limits.min} max={s.limits.max} step={s.limits.step} unit=" %" onChange={(v) => size('text', v)} />
 			<Slider id={SIZE_IDS[1]} icon={Heading} label="Überschriften" value={s.titles} min={s.limits.min} max={s.limits.max} step={s.limits.step} unit=" %" onChange={(v) => size('titles', v)} />
 		</div>

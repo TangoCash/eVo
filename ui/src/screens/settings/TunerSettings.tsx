@@ -213,6 +213,7 @@ export function TunerSettings({ tuner, tuners, onClose, onSaved }: { tuner: Tune
 	return (
 		<Dialog
 			title={tuner.name}
+			help="settings/reception/tuner"
 			wide
 			onClose={onClose}
 			footer={

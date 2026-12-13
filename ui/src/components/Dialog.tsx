@@ -16,7 +16,8 @@ function useLayerPriority(): number {
 }
 
 /* a modal layer above everything; BACK and EXIT close it */
-export function Dialog({ title, children, onClose, narrow, wide, footer, onAction }: { title?: ReactNode; children: ReactNode; onClose: () => void; narrow?: boolean; wide?: boolean; footer?: ReactNode; onAction?: ActionHandler }) {
+/* help: the topic for the HELP key (components/Help.tsx) */
+export function Dialog({ title, children, onClose, narrow, wide, footer, onAction, help = 'dialog' }: { title?: ReactNode; children: ReactNode; onClose: () => void; narrow?: boolean; wide?: boolean; footer?: ReactNode; onAction?: ActionHandler; help?: string }) {
 	useActions((e) => {
 		if (onAction?.(e) === true) return true;
 		if (e.action === 'back' || e.action === 'exit') {
@@ -36,7 +37,7 @@ export function Dialog({ title, children, onClose, narrow, wide, footer, onActio
 		};
 	}, []);
 	return createPortal(
-		<div className="dialog-backdrop" data-nav-layer={prio}>
+		<div className="dialog-backdrop" data-nav-layer={prio} data-help={help}>
 			<div className={`dialog ${narrow ? 'dialog--narrow' : ''} ${wide ? 'dialog--wide' : ''}`} role="dialog">
 				{title && <h2 className="dialog__title">{title}</h2>}
 				<div className="dialog__body">{children}</div>

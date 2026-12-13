@@ -44,6 +44,8 @@ ALL_MODULES := $(filter-out example,$(notdir $(wildcard modules/*)))
 MODULES ?= $(ALL_MODULES)
 STATIC ?= 0
 
+# a module.mk may bring rules of its own (generated sources): not the default
+.DEFAULT_GOAL := all
 $(foreach m,$(MODULES) example,$(eval include modules/$(m)/module.mk))
 
 CORE_SRCS := core/core.cpp core/http.cpp

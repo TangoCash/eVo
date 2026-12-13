@@ -88,7 +88,7 @@ export function Home() {
 	const next = nowNext?.next;
 
 	return (
-		<Layer priority={5} className="home">
+		<Layer priority={5} className="home" help="home">
 			<header className="home__top">
 				<div className="home__brand">
 					<span className="home__logo">evo</span>

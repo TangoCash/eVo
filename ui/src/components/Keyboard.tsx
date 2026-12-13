@@ -57,7 +57,7 @@ export function Keyboard({ title, value, kind, onDone, onCancel }: { title: Reac
 
 	const small = kind === 'ip' || kind === 'number';
 	return (
-		<Dialog title={title} onClose={onCancel} wide={!small} narrow={small}>
+		<Dialog title={title} onClose={onCancel} wide={!small} narrow={small} help="keyboard">
 			<div className="kb__display">
 				<span className="kb__text">{text}</span>
 				<span className="kb__caret" />

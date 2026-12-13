@@ -152,6 +152,7 @@ export function NetworkSettings({ onClose }: { onClose: () => void }) {
 	return (
 		<Dialog
 			title="Netzwerk"
+			help="settings/system/network"
 			wide
 			onClose={onClose}
 			footer={

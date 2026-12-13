@@ -8,6 +8,7 @@
  *  interface draws a monogram for every channel without one.
  * ======================================================================== */
 import { ApiError, type Backend } from './backend';
+import helpTexts from '../../../backend/modules/help/help.json';
 import type {
 	AitState,
 	ThemeInfo,
@@ -33,6 +34,7 @@ import type {
 	SystemSettings,
 	Timer,
 	Tuner,
+	HelpTexts,
 } from './types';
 
 const MIN = 60;
@@ -434,6 +436,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['weather', 'Wetter', [], [], ['weather']],
 	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
 	['theme', 'Farbschemata', [], [], ['themes']],
+	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
 ];
@@ -623,6 +626,11 @@ export function createMock(): Backend {
 		},
 
 		current: () => delay(currentState(), 60),
+		// the module's own texts (the mock has no evod to ask)
+		help: (lang) => {
+			const all = helpTexts as Record<string, { topics: HelpTexts['topics'] }>;
+			return delay({ lang, topics: { ...all.de.topics, ...(all[lang]?.topics ?? {}) } });
+		},
 		themeSettings: () => delay(themeState()),
 		async setTheme(c) {
 			if (c.theme !== undefined && !THEMES.some((t) => t.id === c.theme)) throw new ApiError(400, 'unknown-theme', c.theme);

@@ -68,10 +68,11 @@ export const Nav = forwardRef<HTMLDivElement, NavProps>(function Nav(
 	);
 });
 
-/* a layer: page, overlay or dialog; the topmost one owns the focus */
-export function Layer({ priority = 0, className, children, style }: { priority?: number; className?: string; children: ReactNode; style?: CSSProperties }) {
+/* a layer: page, overlay or dialog; the topmost one owns the focus.
+   help: its topic for the HELP key (components/Help.tsx) */
+export function Layer({ priority = 0, className, children, style, help }: { priority?: number; className?: string; children: ReactNode; style?: CSSProperties; help?: string }) {
 	return (
-		<div data-nav-layer={priority} className={className} style={style}>
+		<div data-nav-layer={priority} className={className} style={style} data-help={help}>
 			{children}
 		</div>
 	);

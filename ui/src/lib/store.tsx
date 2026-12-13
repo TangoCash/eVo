@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
+import { getLang, setLang, type Lang } from './i18n';
 import type { AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
@@ -21,6 +22,8 @@ export interface Toast {
 }
 
 interface AppState {
+	/** the interface's language (system setting); the screens remount when it changes */
+	lang: Lang;
 	api: Backend;
 	current: Current | null;
 	nowNext: NowNext | null;
@@ -101,6 +104,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		else if (hasThemes) api.themeSettings().then((t) => applyTheme({ theme: t.theme, text: t.text, titles: t.titles }), () => undefined);
 	}, [api, hasThemes]);
 	const [settings, setSettings] = useState({ infobarSeconds: 5, zapDigitsSeconds: 2 });
+	const [lang, setLangState] = useState<Lang>(getLang());
+	const takeLang = useCallback((l?: string) => {
+		if (setLang(l)) setLangState(getLang());
+	}, []);
 	// ?screen=home|guide|recordings|favorites|iptv|settings opens that screen
 	// at start (development, and browsers that keep MENU for themselves)
 	const [stack, setStack] = useState<Screen[]>(() => {
@@ -147,7 +154,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		);
 		api.volume().then(setVolume, () => undefined);
 		api.channels('fav').then((l) => setFavorites(new Set(l.map((c) => c.id))), () => undefined);
-		api.systemSettings().then((s) => setSettings({ infobarSeconds: s.infobarSeconds, zapDigitsSeconds: s.zapDigitsSeconds }), () => undefined);
+		api.systemSettings().then((s) => {
+			setSettings({ infobarSeconds: s.infobarSeconds, zapDigitsSeconds: s.zapDigitsSeconds });
+			takeLang(s.language);
+		}, () => undefined);
 		api.modules().then(setModules, () => undefined);
 		api.systemInfo().then((i) => setStandby(!!i.standby), () => undefined);
 		api.caStatus().then(setCaState, () => undefined); // 404 without ca-softcam
@@ -327,13 +337,16 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			setMetaInEpg,
 			syncFavorites: (ids) => setFavorites(new Set(ids)),
 			setModules,
-			syncSettings: (p) =>
+			syncSettings: (p) => {
 				setSettings((o) => ({
 					infobarSeconds: p.infobarSeconds ?? o.infobarSeconds,
 					zapDigitsSeconds: p.zapDigitsSeconds ?? o.zapDigitsSeconds,
-				})),
+				}));
+				if (p.language) takeLang(p.language);
+			},
+			lang,
 		}),
-		[api, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, toast, loadNowNext],
+		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

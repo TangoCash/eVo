@@ -232,7 +232,7 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 	const byId = useMemo(() => new Map((channels ?? []).map((c) => [c.id, c])), [channels]);
 
 	return (
-		<Layer priority={5} className="page guide">
+		<Layer priority={5} className="page guide" help={query ? 'guide/search' : 'guide'}>
 			<header className="guide__head">
 				<div className="guide__title">
 					<CalendarDays className="guide__title-icon" />

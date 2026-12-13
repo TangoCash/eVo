@@ -100,7 +100,7 @@ export function Favorites() {
 	});
 
 	return (
-		<Layer priority={5} className="page favs">
+		<Layer priority={5} className="page favs" help={moving ? 'favorites/move' : 'favorites'}>
 			<PageHeader icon={Heart} title="Favoriten" extra={order && <span className="dim num">{order.length} Sender</span>} />
 
 			{list.error ? (
@@ -192,6 +192,7 @@ function AddChannels({ have, onAdd, onClose }: { have: Set<string>; onAdd: (c: C
 	return (
 		<Dialog
 			title="Sender hinzufügen"
+			help="favorites/add"
 			onClose={onClose}
 			footer={
 				<>

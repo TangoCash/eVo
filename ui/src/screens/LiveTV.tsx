@@ -270,7 +270,7 @@ export function LiveTV({ active }: { active: boolean }) {
 	const iptv = current?.channel?.source === 'iptv';
 
 	return (
-		<Layer priority={active ? 1 : -1} className="livetv">
+		<Layer priority={active ? 1 : -1} className="livetv" help={playback ? 'tv/playback' : banner !== 'off' ? 'tv/banner' : ch?.radio ? 'tv/radio' : 'tv'}>
 			{ch?.radio && (
 				<div className="livetv__radio">
 					<ChannelLogo channel={ch} size="xl" />

@@ -594,3 +594,17 @@ export interface Modules {
 	/** features of the running modules: what the interface may offer */
 	features: string[];
 }
+
+/* texts for the HELP key (module help): per topic, what can be done there
+   and with which keys; key names as nav/keys.ts actions plus "digits",
+   "arrows", "updown", "leftright" */
+export interface HelpTopic {
+	title: string;
+	text?: string;
+	keys?: { keys: string[]; text: string }[];
+}
+
+export interface HelpTexts {
+	lang: string;
+	topics: Record<string, HelpTopic>;
+}

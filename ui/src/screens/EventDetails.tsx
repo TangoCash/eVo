@@ -37,6 +37,7 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 	return (
 		<Dialog
 			wide
+			help="guide/details"
 			onClose={onClose}
 			footer={
 				<>

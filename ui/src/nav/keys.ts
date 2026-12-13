@@ -34,6 +34,7 @@ export type Action =
 	| 'pip'
 	| 'pipSwap'
 	| 'power'
+	| 'help'
 	| 'digit';
 
 export interface ActionEvent {
@@ -96,6 +97,8 @@ const byKey: Record<string, Action> = {
 	MediaRecord: 'record',
 	Power: 'power',
 	Standby: 'power',
+	Help: 'help',
+	h: 'help',
 };
 
 /* HbbTV / CE-HTML browsers (openhbbtvbrowser, TV browsers) send key codes

@@ -1,0 +1,4340 @@
+{
+	"de": {
+		"topics": {
+			"tv": {
+				"title": "Fernsehen",
+				"text": "Das laufende Programm im Vollbild. Von hier aus wird umgeschaltet, die Senderliste geöffnet und alles Weitere erreicht.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "Senderliste"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "nächster / vorheriger Sender"
+					},
+					{
+						"keys": [
+							"chUp",
+							"chDown"
+						],
+						"text": "nächster / vorheriger Sender"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "Sender über seine Nummer wählen, OK schaltet sofort"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zum zuletzt gesehenen Sender"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "Infoleiste, mehrmals drücken für mehr"
+					},
+					{
+						"keys": [
+							"right"
+						],
+						"text": "Infoleiste"
+					},
+					{
+						"keys": [
+							"fav"
+						],
+						"text": "Senderliste mit den Favoriten"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "zwischen TV und Radio wechseln"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Tonspur wählen"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Empfangsart: Satellit, Kabel, DVB-T2, IPTV"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Sender zu den Favoriten / entfernen"
+					},
+					{
+						"keys": [
+							"pip"
+						],
+						"text": "Bild im Bild ein / aus"
+					},
+					{
+						"keys": [
+							"pipSwap"
+						],
+						"text": "Bild im Bild mit dem Hauptbild tauschen"
+					},
+					{
+						"keys": [
+							"record"
+						],
+						"text": "laufende Sendung aufnehmen"
+					},
+					{
+						"keys": [
+							"volume",
+							"mute"
+						],
+						"text": "Lautstärke, Ton aus"
+					},
+					{
+						"keys": [
+							"power"
+						],
+						"text": "Standby"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"tv/banner": {
+				"title": "Infoleiste",
+				"text": "Sender, laufende und nächste Sendung. INFO zeigt nacheinander mehr: die Beschreibung mit Bild, Ton und Entschlüsselung, dann – wenn eingerichtet – Infos aus TMDB/TheTVDB. Beim Umschalten bleibt die gewählte Stufe stehen.",
+				"keys": [
+					{
+						"keys": [
+							"info"
+						],
+						"text": "nächste Stufe, nach der letzten aus"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "Infoleiste ausblenden"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "umschalten, die Infoleiste bleibt"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Tonspur"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Empfangsart"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Favorit an / aus"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Senderliste"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"tv/radio": {
+				"title": "Radio",
+				"text": "Ein Radiosender läuft: Logo, Name und laufende Sendung stehen auf dem Bildschirm. Die Tasten sind dieselben wie beim Fernsehen.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "Senderliste der Radiosender"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "nächster / vorheriger Sender"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "Infoleiste"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "Sender über seine Nummer"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"tv/playback": {
+				"title": "Wiedergabe",
+				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen.",
+				"keys": [
+					{
+						"keys": [
+							"playPause"
+						],
+						"text": "Pause / weiter"
+					},
+					{
+						"keys": [
+							"left",
+							"right"
+						],
+						"text": "15 s zurück / 30 s vor"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "5 Minuten vor / zurück"
+					},
+					{
+						"keys": [
+							"rewind",
+							"forward"
+						],
+						"text": "2 Minuten zurück / vor"
+					},
+					{
+						"keys": [
+							"ok",
+							"info"
+						],
+						"text": "Leiste zeigen / ausblenden"
+					},
+					{
+						"keys": [
+							"stop"
+						],
+						"text": "Wiedergabe beenden"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "Leiste ausblenden, danach Wiedergabe beenden"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"clist": {
+				"title": "Senderliste",
+				"text": "Links die Listen, in der Mitte die Sender, rechts das Programm des markierten Senders. Die Liste öffnet dort, wo sie zuletzt verlassen wurde.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sender wählen"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "seitenweise blättern"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "umschalten und schließen"
+					},
+					{
+						"keys": [
+							"left"
+						],
+						"text": "zu den Listen"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "zur Sendernummer springen"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Liste bearbeiten (Favoriten und eigene Listen)"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Favorit an / aus"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "zwischen Favoriten- und Anbieter-Listen wechseln"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Sender suchen"
+					},
+					{
+						"keys": [
+							"pip"
+						],
+						"text": "markierten Sender im Bild im Bild"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "Suche aufheben, dann schließen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"clist/rail": {
+				"title": "Senderliste – Listen",
+				"text": "Die Listen der gewählten Gruppe: Favoriten, eigene Listen und alle Sender – oder mit Gelb die Anbieter-Listen aus dem Suchlauf.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Liste wählen"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "Liste öffnen, weiter zu den Sendern"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Favoriten- / Anbieter-Listen"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Sender suchen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"clist/edit": {
+				"title": "Liste bearbeiten",
+				"text": "Die Reihenfolge dieser Liste lässt sich ändern und Sender lassen sich entfernen. Die Anbieter-Listen aus dem Suchlauf sind fest sortiert und lassen sich nicht bearbeiten.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sender wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Sender aufnehmen, um ihn zu verschieben"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Sender aus der Liste entfernen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Favorit an / aus"
+					},
+					{
+						"keys": [
+							"red",
+							"back"
+						],
+						"text": "Bearbeiten beenden"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"clist/move": {
+				"title": "Sender verschieben",
+				"text": "Der aufgenommene Sender wandert mit der Markierung mit.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sender verschieben"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "seitenweise verschieben"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "absetzen und speichern"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen, alte Reihenfolge"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"home": {
+				"title": "Startseite",
+				"text": "Oben das laufende Programm in der Vorschau, darunter alle Bereiche und die Favoriten.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "zwischen Vorschau, Bereichen und Favoriten"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "öffnen – auf der Vorschau zurück zum Fernsehen, auf einem Favoriten umschalten"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"guide": {
+				"title": "TV-Programm",
+				"text": "Die Sendungen aller Sender der gewählten Liste über die Zeit. Oben die Liste, die Tage und die Suche.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "vorherige / nächste Sendung"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sender; oben weiter zu Liste, Tagen und Suche"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "seitenweise"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Details der Sendung"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Sendung aufnehmen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Erinnern: kurz vor Beginn umschalten"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "nächster Tag"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Sendungen suchen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"guide/search": {
+				"title": "TV-Programm – Suche",
+				"text": "Die Sendungen, deren Titel den Suchbegriff enthalten.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sendung wählen"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "seitenweise"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Details der Sendung"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "neu suchen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "Suche aufheben"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"guide/details": {
+				"title": "Sendung",
+				"text": "Beschreibung der Sendung. Unten die Möglichkeiten: umschalten, wenn sie läuft, aufnehmen oder erinnern, wenn sie noch kommt.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Schaltfläche wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"recordings": {
+				"title": "Aufnahmen",
+				"text": "Alle Aufnahmen. Oben die Reiter Aufnahmen, Timer und Mediathek.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Aufnahme wählen; oben zu den Reitern"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "auf den Reitern: Reiter wechseln"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "abspielen"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Aufnahme löschen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Infos aus TMDB/TheTVDB zuordnen"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "nach Titel / Datum sortieren"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"recordings/timers": {
+				"title": "Timer",
+				"text": "Geplante Aufnahmen und Erinnerungen. Neue Timer entstehen im TV-Programm.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Timer wählen; oben zu den Reitern"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Timer löschen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"recordings/media": {
+				"title": "Mediathek",
+				"text": "Filme, Musik und andere Dateien auf den Speichern der Box, nach Ordnern.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Eintrag wählen; oben zu den Reitern"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Ordner öffnen / abspielen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "einen Ordner höher, oben zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"recordings/match": {
+				"title": "Infos zuordnen",
+				"text": "Treffer aus TMDB/TheTVDB für diese Aufnahme. Die gewählte Zuordnung liefert Bild, Beschreibung und Besetzung.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Treffer wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "zuordnen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"favorites": {
+				"title": "Favoriten",
+				"text": "Die Lieblingssender als Kacheln, in der Reihenfolge der Favoritenliste.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "Sender wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "umschalten"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "aus den Favoriten entfernen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Sender hinzufügen"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "verschieben"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"favorites/move": {
+				"title": "Favorit verschieben",
+				"text": "Der Sender wandert mit, die anderen rücken nach.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "eine Stelle"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "eine Reihe"
+					},
+					{
+						"keys": [
+							"ok",
+							"yellow",
+							"back"
+						],
+						"text": "absetzen und speichern"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"favorites/add": {
+				"title": "Sender hinzufügen",
+				"text": "Alle Fernsehsender. Markierte Sender kommen ans Ende der Favoriten.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Sender wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "markieren / Markierung aufheben"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "markierte hinzufügen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"iptv": {
+				"title": "IPTV",
+				"text": "Links die Playlists, rechts deren Sender mit Gruppen. Playlists sind M3U-Listen aus dem Netz oder von einem Speicher.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Playlist bzw. Sender wählen"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "auf einer Playlist: zu ihren Sendern"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "auf einem Sender: umschalten"
+					},
+					{
+						"keys": [
+							"left"
+						],
+						"text": "zurück zu den Playlists"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Playlist löschen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Playlist neu laden"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Playlist bearbeiten"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Sender suchen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"iptv/edit": {
+				"title": "Playlist",
+				"text": "Adresse oder Datei der Playlist, ihr Name, eine XMLTV-Adresse für das Programm und wie oft sie neu geladen wird.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Feld wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Feld ändern"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Auswahl ändern"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen ohne Speichern"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings": {
+				"title": "Einstellungen",
+				"text": "Links die Bereiche, rechts deren Einstellungen. Änderungen gelten sofort.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Bereich wählen"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "in den Bereich"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/reception": {
+				"title": "Empfang",
+				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, IPTV-Playlists und die Übernahme von Neutrino.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/channels": {
+				"title": "Senderverwaltung",
+				"text": "Favoriten und eigene Listen. Eigene Listen lassen sich hier umbenennen; die Reihenfolge ändert man in der Senderliste mit Rot.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/epg": {
+				"title": "TV-Programm",
+				"text": "Woher das Programm kommt: vom Sender selbst und aus XMLTV-Adressen. OK auf einer Adresse entfernt sie.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/metadata": {
+				"title": "Film- & Serieninfos",
+				"text": "Zugang zu TMDB und TheTVDB für Bilder, Beschreibungen und Besetzung. Rot entfernt einen gespeicherten Schlüssel.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/decryption": {
+				"title": "Entschlüsselung",
+				"text": "Softcams und CI-Module. OK auf einer Softcam: starten, stoppen, neu starten oder aktivieren.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/av": {
+				"title": "Bild & Ton",
+				"text": "Auflösung, Bildformat und Tonausgabe. Eine neue Auflösung muss innerhalb von 30 Sekunden bestätigt werden, sonst schaltet die Box zurück.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/appearance": {
+				"title": "Darstellung",
+				"text": "Farbschema und Schriftgrößen. OK auf einem Schema wechselt sofort. Auf einem Größenregler zeigt INFO eine Vorschau mit dem laufenden Programm.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Farbschema wählen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Größe ändern"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "auf einem Größenregler: Vorschau"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/system": {
+				"title": "System",
+				"text": "Sprache, Bedienung, Netzwerk, Updates und Ausschalten.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/info": {
+				"title": "Info",
+				"text": "Gerät, Speicher und Module. OK auf einem Modul schaltet es ein oder aus.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/appearance/preview": {
+				"title": "Vorschau der Schriftgröße",
+				"text": "Die Infoleiste mit dem laufenden Programm in der gewählten Größe. INFO zeigt nacheinander die Details und die TMDB-Stufe.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Größe ändern"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "zwischen Text- und Titelgröße"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "nächste Stufe, nach der letzten aus"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "Vorschau beenden"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/reception/tuner": {
+				"title": "Tuner einrichten",
+				"text": "Die Anlage dieses Tuners: Anschluss, LNB, DiSEqC oder Unicable. Erst Speichern übernimmt die Änderungen.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Feld wählen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Auswahl öffnen / ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen ohne Speichern"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/reception/scan": {
+				"title": "Sendersuchlauf",
+				"text": "Sucht Sender auf den gewählten Satelliten bzw. Frequenzen. Während er läuft, bricht EXIT ihn ab.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Feld wählen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "starten / beenden"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/reception/import": {
+				"title": "Von Neutrino übernehmen",
+				"text": "Übernimmt Senderlisten, Favoriten und Einstellungen von Neutrino. Zusammenführen behält evos eigene Einträge, Überschreiben übernimmt nur die von Neutrino.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Schaltfläche wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/decryption/cam": {
+				"title": "Softcam",
+				"text": "Steuert diese Softcam.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Aktion wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/system/network": {
+				"title": "Netzwerk",
+				"text": "Adresse der Box: automatisch (DHCP) oder fest mit IP-Adresse, Netzmaske, Gateway und DNS.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Feld wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Feld ändern"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Auswahl ändern"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"dialog": {
+				"title": "Rückfrage",
+				"text": "Eine Frage oder ein Fenster über dem Bildschirm. Es muss erst beantwortet oder geschlossen werden.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "Schaltfläche wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"keyboard": {
+				"title": "Bildschirmtastatur",
+				"text": "Text eingeben: Zeichen wählen und mit OK eintippen.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "Zeichen wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "eintippen"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "Ziffern direkt"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "letztes Zeichen löschen"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "fertig, übernehmen"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "Groß-/Kleinschreibung"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "Leerzeichen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"picker": {
+				"title": "Auswahl",
+				"text": "Die möglichen Werte; der aktuelle ist markiert.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Wert wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "übernehmen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			}
+		}
+	},
+	"en": {
+		"topics": {
+			"tv": {
+				"title": "Television",
+				"text": "The current programme in full screen. From here you switch channels, open the channel list and reach everything else.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "Channel list"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "next / previous channel"
+					},
+					{
+						"keys": [
+							"chUp",
+							"chDown"
+						],
+						"text": "next / previous channel"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "choose a channel by its number, OK switches at once"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the channel watched before"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "info bar, press again for more"
+					},
+					{
+						"keys": [
+							"right"
+						],
+						"text": "Info bar"
+					},
+					{
+						"keys": [
+							"fav"
+						],
+						"text": "channel list with the favourites"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "switch between TV and radio"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "choose the audio track"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "reception: satellite, cable, DVB-T2, IPTV"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "add channel to / remove from favourites"
+					},
+					{
+						"keys": [
+							"pip"
+						],
+						"text": "picture in picture on / off"
+					},
+					{
+						"keys": [
+							"pipSwap"
+						],
+						"text": "swap picture in picture with the main picture"
+					},
+					{
+						"keys": [
+							"record"
+						],
+						"text": "record the current programme"
+					},
+					{
+						"keys": [
+							"volume",
+							"mute"
+						],
+						"text": "volume, mute"
+					},
+					{
+						"keys": [
+							"power"
+						],
+						"text": "standby"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"tv/banner": {
+				"title": "Info bar",
+				"text": "Channel, current and next programme. INFO shows more step by step: the description with picture, sound and decryption, then – if set up – information from TMDB/TheTVDB. Switching channels keeps the chosen step.",
+				"keys": [
+					{
+						"keys": [
+							"info"
+						],
+						"text": "next step, off after the last"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "hide the info bar"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "switch channels, the info bar stays"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "audio track"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "reception"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "favourite on / off"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Channel list"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"tv/radio": {
+				"title": "Radio",
+				"text": "A radio channel is playing: logo, name and current programme are on screen. The keys are the same as for television.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "channel list of the radio channels"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "next / previous channel"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "Info bar"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "channel by its number"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"tv/playback": {
+				"title": "Playback",
+				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused.",
+				"keys": [
+					{
+						"keys": [
+							"playPause"
+						],
+						"text": "pause / resume"
+					},
+					{
+						"keys": [
+							"left",
+							"right"
+						],
+						"text": "15 s back / 30 s ahead"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "5 minutes ahead / back"
+					},
+					{
+						"keys": [
+							"rewind",
+							"forward"
+						],
+						"text": "2 minutes back / ahead"
+					},
+					{
+						"keys": [
+							"ok",
+							"info"
+						],
+						"text": "show / hide the bar"
+					},
+					{
+						"keys": [
+							"stop"
+						],
+						"text": "stop playback"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "hide the bar, then stop playback"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"clist": {
+				"title": "Channel list",
+				"text": "Lists on the left, channels in the middle, the highlighted channel's programme on the right. The list opens where it was left.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a channel"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "page by page"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "switch and close"
+					},
+					{
+						"keys": [
+							"left"
+						],
+						"text": "to the lists"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "jump to the channel number"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "edit the list (favourites and own lists)"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "favourite on / off"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "switch between favourite and provider lists"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "search channels"
+					},
+					{
+						"keys": [
+							"pip"
+						],
+						"text": "highlighted channel in picture in picture"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "clear the search, then close"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"clist/rail": {
+				"title": "Channel list – lists",
+				"text": "The lists of the chosen group: favourites, own lists and all channels – or, with yellow, the provider lists from the scan.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a list"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "open the list, on to its channels"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "favourite / provider lists"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "search channels"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"clist/edit": {
+				"title": "Edit list",
+				"text": "The order of this list can be changed and channels can be removed. The provider lists from the scan have a fixed order and cannot be edited.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a channel"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "pick up the channel to move it"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "remove the channel from the list"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "favourite on / off"
+					},
+					{
+						"keys": [
+							"red",
+							"back"
+						],
+						"text": "finish editing"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"clist/move": {
+				"title": "Move channel",
+				"text": "The picked-up channel moves along with the highlight.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Move channel"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "move page by page"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "put down and save"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel, keep the old order"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"home": {
+				"title": "home screen",
+				"text": "The current programme in the preview at the top, below it all areas and the favourites.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "between preview, areas and favourites"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "open – on the preview back to television, on a favourite switch to it"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"guide": {
+				"title": "TV guide",
+				"text": "The programmes of all channels of the chosen list over time. At the top the list, the days and the search.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "previous / next programme"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "channel; at the top on to list, days and search"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "page by page"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "programme details"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "record the programme"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "remind: switch shortly before it starts"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "next day"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "search programmes"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"guide/search": {
+				"title": "TV guide – search",
+				"text": "The programmes whose title contains the search term.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a programme"
+					},
+					{
+						"keys": [
+							"chupdown"
+						],
+						"text": "page by page"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "programme details"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "search again"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "clear the search"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"guide/details": {
+				"title": "Programme",
+				"text": "Description of the programme. Below, what can be done: switch to it while it runs, record it or get reminded while it is still to come.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "choose a button"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"recordings": {
+				"title": "Recordings",
+				"text": "All recordings. At the top the tabs Recordings, Timers and Media library.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a recording; at the top to the tabs"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "on the tabs: switch tab"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "play"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "delete the recording"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "match information from TMDB/TheTVDB"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "sort by title / date"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"recordings/timers": {
+				"title": "Timers",
+				"text": "Planned recordings and reminders. New timers are made in the TV guide.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a timer; at the top to the tabs"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "delete the timer"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"recordings/media": {
+				"title": "Media library",
+				"text": "Films, music and other files on the box's storage, by folder.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose an entry; at the top to the tabs"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "open the folder / play"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "one folder up, at the top back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"recordings/match": {
+				"title": "Match information",
+				"text": "Matches from TMDB/TheTVDB for this recording. The chosen match provides picture, description and cast.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a match"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "match"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"favorites": {
+				"title": "Favourites",
+				"text": "The favourite channels as tiles, in the order of the favourites list.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "choose a channel"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "switch to it"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "remove from the favourites"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "Add channels"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "move"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"favorites/move": {
+				"title": "Move favourite",
+				"text": "The channel moves along, the others make room.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "one place"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "one row"
+					},
+					{
+						"keys": [
+							"ok",
+							"yellow",
+							"back"
+						],
+						"text": "put down and save"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"favorites/add": {
+				"title": "Add channels",
+				"text": "All TV channels. Ticked channels are added at the end of the favourites.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a channel"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "tick / untick"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "add the ticked ones"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"iptv": {
+				"title": "IPTV",
+				"text": "Playlists on the left, their channels with groups on the right. Playlists are M3U lists from the network or from storage.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a playlist or channel"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "on a playlist: to its channels"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "on a channel: switch to it"
+					},
+					{
+						"keys": [
+							"left"
+						],
+						"text": "back to the playlists"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "delete the playlist"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "reload the playlist"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "edit the playlist"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "search channels"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"iptv/edit": {
+				"title": "Playlist",
+				"text": "The playlist's address or file, its name, an XMLTV address for the guide and how often it is reloaded.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a field"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change the field"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the choice"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close without saving"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings": {
+				"title": "Settings",
+				"text": "Areas on the left, their settings on the right. Changes apply at once.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose an area"
+					},
+					{
+						"keys": [
+							"ok",
+							"right"
+						],
+						"text": "into the area"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/reception": {
+				"title": "Reception",
+				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, IPTV playlists and the import from Neutrino.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/channels": {
+				"title": "Channel management",
+				"text": "Favourites and own lists. Own lists can be renamed here; the order is changed in the channel list with red.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/epg": {
+				"title": "TV guide",
+				"text": "Where the guide comes from: the channels themselves and XMLTV addresses. OK on an address removes it.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/metadata": {
+				"title": "Film & series info",
+				"text": "Access to TMDB and TheTVDB for pictures, descriptions and cast. Red removes a stored key.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/decryption": {
+				"title": "Decryption",
+				"text": "Softcams and CI modules. OK on a softcam: start, stop, restart or activate it.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/av": {
+				"title": "Picture & sound",
+				"text": "Resolution, aspect ratio and audio output. A new resolution has to be confirmed within 30 seconds, otherwise the box switches back.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/appearance": {
+				"title": "Appearance",
+				"text": "Colour scheme and font sizes. OK on a scheme switches at once. On a size slider INFO shows a preview with the current programme.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "choose the colour scheme"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the size"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "on a size slider: preview"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/system": {
+				"title": "System",
+				"text": "Language, operation, network, updates and power.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/info": {
+				"title": "Info",
+				"text": "Device, storage and modules. OK on a module switches it on or off.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/appearance/preview": {
+				"title": "Font size preview",
+				"text": "The info bar with the current programme in the chosen size. INFO shows the details and the TMDB step in turn.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the size"
+					},
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "between text and title size"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "next step, off after the last"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "end the preview"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/reception/tuner": {
+				"title": "Set up tuner",
+				"text": "This tuner's dish setup: connection, LNB, DiSEqC or Unicable. Changes apply only on saving.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a field"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "open the choice / carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close without saving"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/reception/scan": {
+				"title": "Channel scan",
+				"text": "Searches for channels on the chosen satellites or frequencies. While it runs, EXIT stops it.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a field"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "start / finish"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/reception/import": {
+				"title": "Import from Neutrino",
+				"text": "Takes over channel lists, favourites and settings from Neutrino. Merge keeps evo's own entries, Overwrite takes only Neutrino's.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "choose a button"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/decryption/cam": {
+				"title": "Softcam",
+				"text": "Controls this softcam.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose an action"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/system/network": {
+				"title": "Network",
+				"text": "The box's address: automatic (DHCP) or fixed with IP address, netmask, gateway and DNS.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a field"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change the field"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the choice"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"dialog": {
+				"title": "Question",
+				"text": "A question or window above the screen. It has to be answered or closed first.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "choose a button"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"keyboard": {
+				"title": "On-screen keyboard",
+				"text": "Enter text: choose a character and type it with OK.",
+				"keys": [
+					{
+						"keys": [
+							"arrows"
+						],
+						"text": "choose a character"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "type it"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "digits directly"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "delete the last character"
+					},
+					{
+						"keys": [
+							"green"
+						],
+						"text": "done, apply"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "upper / lower case"
+					},
+					{
+						"keys": [
+							"blue"
+						],
+						"text": "space"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"picker": {
+				"title": "Choice",
+				"text": "The possible values; the current one is highlighted.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a value"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "apply"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			}
+		}
+	}
+}

@@ -159,7 +159,7 @@ export function Select<T extends string | number>({ id, label, hint, icon, value
 
 export function Picker<T extends string | number>({ title, options, value, onPick, onClose }: { title: ReactNode; options: Option<T>[]; value?: T; onPick: (v: T) => void; onClose: () => void }) {
 	return (
-		<Dialog title={title} onClose={onClose} narrow>
+		<Dialog title={title} onClose={onClose} narrow help="picker">
 			<div className="picker" data-nav-group="picker" data-nav-scroll="">
 				{options.map((o) => (
 					<Nav key={String(o.value)} id={`opt-${o.value}`} className={`picker__item ${o.value === value ? 'picker__item--on' : ''}`} autoFocus={o.value === value} onOk={() => onPick(o.value)}>

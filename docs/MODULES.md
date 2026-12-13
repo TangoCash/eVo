@@ -83,6 +83,7 @@ Rules:
 | `media` | player | – | `media` | – (/proc/mounts) |
 | `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1); lib decoder, demux, psi |
 | `theme` | – | – | `themes` | – (theme.json) |
+| `help` | – | – | `help` | – (texts built in from help.json) |
 | `ait` | – | dvb | `hbbtv` | – (AIT section filter on the live demux); lib demux, psi, eit |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
@@ -130,6 +131,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
 | `theme` | five themes (eVo, Glut, Nordlicht; Cupertino and Borg also with their own layout, Borg with its own fonts), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
+| `help` | HELP explains the place the user is at (40 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | starting an application (no HbbTV browser under evo yet); DSMCC object carousels |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |

@@ -101,7 +101,7 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 	};
 
 	return (
-		<Layer priority={5} className="page recs">
+		<Layer priority={5} className="page recs" help={tab === 'recordings' ? 'recordings' : `recordings/${tab}`}>
 			<PageHeader
 				icon={tab === 'media' ? Clapperboard : Disc3}
 				title={tab === 'media' ? 'Mediathek' : tab === 'timers' ? 'Timer' : 'Aufnahmen'}

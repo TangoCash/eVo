@@ -108,6 +108,7 @@ function CamDialog({ cam, onClose, onChanged }: { cam: Softcam; onClose: () => v
 	return (
 		<Dialog
 			title={cam.name}
+			help="settings/decryption/cam"
 			onClose={onClose}
 			footer={
 				<Button id="cam-close" variant="ghost" onOk={onClose}>

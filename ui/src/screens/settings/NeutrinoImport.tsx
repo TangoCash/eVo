@@ -71,6 +71,7 @@ export function NeutrinoImportDialog({ onClose, onDone }: { onClose: () => void;
 	return (
 		<Dialog
 			title="Von Neutrino übernehmen"
+			help="settings/reception/import"
 			onClose={() => (mode && !done ? undefined : onClose())}
 			footer={
 				!mode ? (

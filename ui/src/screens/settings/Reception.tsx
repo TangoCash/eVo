@@ -140,6 +140,7 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 	return (
 		<Dialog
 			title="Sendersuchlauf"
+			help="settings/reception/scan"
 			wide
 			onClose={() => (running ? stop() : onClose())}
 			footer={

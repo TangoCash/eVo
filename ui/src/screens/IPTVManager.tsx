@@ -78,7 +78,7 @@ export function IPTVManager() {
 	});
 
 	return (
-		<Layer priority={5} className="page iptv">
+		<Layer priority={5} className="page iptv" help="iptv">
 			<PageHeader
 				icon={ListVideo}
 				title="IPTV"
@@ -312,6 +312,7 @@ function PlaylistEditor({ playlist, onClose, onSaved, onDelete }: { playlist: Pl
 	return (
 		<Dialog
 			title={playlist ? 'Playlist bearbeiten' : 'Playlist hinzufügen'}
+			help="iptv/edit"
 			onClose={onClose}
 			footer={
 				<>

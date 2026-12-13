@@ -172,6 +172,7 @@ export function MetaMatchDialog({ query, current, onPick, onClose }: { query: Me
 	return (
 		<Dialog
 			title={`Treffer für „${query.title}“`}
+			help="recordings/match"
 			wide
 			onClose={onClose}
 			footer={

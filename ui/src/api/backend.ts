@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather } from './types';
+import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -54,6 +54,9 @@ export interface Backend {
 	// neutrino's lists and settings into evo's own files
 	neutrinoImportInfo(): Promise<NeutrinoImportInfo>;
 	importFromNeutrino(part: NeutrinoImportPart, mode: 'overwrite' | 'merge'): Promise<Record<string, unknown>>;
+
+	// texts for the HELP key (module help), in the interface's language
+	help(lang: string): Promise<HelpTexts>;
 
 	// colour themes (module theme)
 	themeSettings(): Promise<ThemeSettings>;

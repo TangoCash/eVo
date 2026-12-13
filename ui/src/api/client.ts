@@ -92,6 +92,7 @@ export function createClient(base = ''): Backend {
 		neutrinoImportInfo: () => get(b('/api/channels/import')),
 		importFromNeutrino: (part, mode) => post(b(`/api/${part}/import`), { mode }),
 		ait: () => get(b('/api/ait')),
+		help: (lang) => get(b(`/api/help?lang=${encodeURIComponent(lang)}`)),
 		themeSettings: () => get(b('/api/settings/theme')),
 		setTheme: (change) => put(b('/api/settings/theme'), change),
 		pip: () => get(b('/api/pip')),
