@@ -79,7 +79,7 @@ Rules:
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
 | `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |
-| `media` | player | – | `media` | – |
+| `media` | player | – | `media` | – (/proc/mounts) |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp |
 | `weather` | – | – | `weather` | libcurl |
 | `network` | – | – | `network` | – |

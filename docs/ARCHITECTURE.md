@@ -513,6 +513,17 @@ Playing goes through service `playback` from the resume position; the
 Not yet: recording IPTV channels, timeshift, cutting, following a moved
 programme by its event id.
 
+### Media: the media module
+`GET /api/media?path=` lists a directory (`{path, parent, entries: [{name,
+path, kind, size, mtime}]}`, kind by extension: dir, video, audio, image,
+other); without a path the mounted media — mount points under `/media` and
+`/mnt` from `/proc/mounts`, without the box's own flash (`/dev/mmcblk*`,
+the multiboot partitions). Only paths below one of them (after `realpath`)
+are listed or played. `POST /api/media/play {path}` plays a video or audio
+file through service `playback` (kind `media`) from where it was stopped
+last (`positions.json`, the newest 300 files; played to the end = from the
+start next time). Pictures are not shown yet.
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -531,8 +542,8 @@ channel name after a zap and the volume show on the display.
 backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
-                  ca-softcam, channels, dvb, epg, frontpanel, player, recordings,
-                  system
+                  ca-softcam, channels, dvb, epg, frontpanel, media, player,
+                  recordings, system
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
