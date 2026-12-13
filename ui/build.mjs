@@ -14,6 +14,9 @@ await mkdir(`${out}/fonts`, { recursive: true });
 for (const f of ['inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2'])
 	await copyFile(`node_modules/@fontsource-variable/inter/files/${f}`, `${out}/fonts/${f}`);
 await copyFile('node_modules/@fontsource-variable/inter/LICENSE', `${out}/fonts/LICENSE-Inter.txt`);
+// the fonts of the theme Borg (fonts/README.md)
+for (const f of await readdir('fonts'))
+	if (f !== 'README.md') await copyFile(`fonts/${f}`, `${out}/fonts/${f}`);
 
 const options = {
 	entryPoints: { app: 'src/main.tsx' },

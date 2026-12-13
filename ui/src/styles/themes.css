@@ -68,3 +68,318 @@ html[data-theme='nordlicht'] {
 	--g-page: linear-gradient(180deg, #050a0a 0%, #091312 100%);
 	--c-page-shade: #060c0c;
 }
+
+/* ======================================================================
+ * Borg: after the Borg's computer interfaces in Star Trek — green on
+ * black, hard edges, a grid, condensed capitals, Borg glyphs as ornament.
+ * Not only colours: the rules below move whole parts of the screens, to
+ * show what a theme can do with CSS alone (the screens' structure stays
+ * React's). Fonts: public/theme-fonts.css, ui/fonts/README.md.
+ * ====================================================================== */
+html[data-theme='borg'] {
+	--c-void: #000;
+	--c-base: #010503;
+	--c-surface-1: #03100a;
+	--c-surface-2: #061a0f;
+	--c-surface-3: #0a2516;
+	--c-line: rgba(70, 255, 120, 0.16);
+	--c-line-strong: rgba(70, 255, 120, 0.34);
+
+	--c-glass: rgba(0, 9, 3, 0.82);
+	--c-glass-strong: rgba(0, 6, 2, 0.93);
+	--c-glass-light: rgba(6, 30, 15, 0.7);
+
+	--c-text: #8dffad;
+	--c-text-2: #55d87c;
+	--c-text-3: #2f9150;
+	--c-text-inverse: #001a08;
+
+	--c-accent: #39ff6a;
+	--c-accent-strong: #a6ffbf;
+	--c-accent-soft: rgba(57, 255, 106, 0.14);
+	--c-accent-2: #c2ff3d;
+	--c-accent-line: rgba(57, 255, 106, 0.55);
+	--c-accent-deep: #00661f;
+	--c-tint: #06301a;
+	--c-tint-2: #0a3a20;
+
+	--g-title: linear-gradient(90deg, #dcffe5 0%, #39ff6a 60%, var(--c-accent-2) 100%);
+	/* the grid of the full-screen pages */
+	--g-page:
+		repeating-linear-gradient(0deg, rgba(57, 255, 106, 0.05) 0 1px, transparent 1px 2.5rem),
+		repeating-linear-gradient(90deg, rgba(57, 255, 106, 0.05) 0 1px, transparent 1px 2.5rem),
+		radial-gradient(ellipse 80% 60% at 50% 0%, #04200e 0%, #000 70%);
+	--c-page-shade: #000;
+
+	/* hard edges everywhere */
+	--r-sm: 0;
+	--r-md: 0;
+	--r-lg: 0;
+	--r-xl: 0;
+	--r-full: 0;
+
+	--font: 'evo Slider', 'Ubuntu', 'DejaVu Sans', sans-serif;
+	--font-num: 'evo Slider', 'Ubuntu', sans-serif;
+	/* large titles; condensed capitals, odd at small sizes */
+	--font-display: 'evo Trek Monitors', 'evo Slider', sans-serif;
+	--font-glyphs: 'evo Borg Glyphs', 'evo Slider', sans-serif;
+	--borg-cut: 0.9rem;
+}
+
+html[data-theme='borg'] body {
+	letter-spacing: 0.02em;
+}
+
+/* the titles in the display face */
+html[data-theme='borg'] .home__logo,
+html[data-theme='borg'] .home__now-title,
+html[data-theme='borg'] .home__preview-title,
+html[data-theme='borg'] .phead__title h1,
+html[data-theme='borg'] .settings__title,
+html[data-theme='borg'] .infobar__name,
+html[data-theme='borg'] .infobar__title,
+html[data-theme='borg'] .infobar__meta-title,
+html[data-theme='borg'] .clist__title {
+	font-family: var(--font-display);
+	font-weight: 400;
+	letter-spacing: 0.06em;
+}
+
+/* ------------------------------------------------ shared building blocks */
+
+/* scanlines over the full-screen pages (not over the TV picture) */
+html[data-theme='borg'] .page::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	pointer-events: none;
+	background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+
+/* titles carry a line of Borg glyphs */
+html[data-theme='borg'] .phead__title::after {
+	content: 'evo kollektiv subunit';
+	margin-left: var(--s-4);
+	font-family: var(--font-glyphs);
+	font-size: var(--f-sm);
+	letter-spacing: 0.25em;
+	color: var(--c-text-3);
+}
+
+html[data-theme='borg'] .eyebrow::before {
+	content: '// ';
+	color: var(--c-accent);
+}
+
+html[data-theme='borg'] .logo {
+	box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+
+html[data-theme='borg'] .progress {
+	background: rgba(57, 255, 106, 0.12);
+}
+
+/* ------------------------------------------------------------------ home */
+
+/* the tiles become a command column on the left, the picture and the
+   programme on the right, the favourites below them */
+html[data-theme='borg'] .home {
+	display: grid;
+	grid-template-columns: 24rem minmax(0, 1fr);
+	grid-template-rows: auto auto minmax(0, 1fr);
+	grid-template-areas:
+		'top top'
+		'tiles hero'
+		'tiles favs';
+	gap: var(--s-5) var(--s-6);
+}
+
+html[data-theme='borg'] .home__top {
+	grid-area: top;
+	padding-bottom: var(--s-3);
+	border-bottom: 1px solid var(--c-line-strong);
+}
+
+html[data-theme='borg'] .home__logo {
+	font-size: var(--f-3xl);
+	letter-spacing: 0.12em;
+}
+
+html[data-theme='borg'] .home__brand {
+	display: flex;
+	align-items: baseline;
+	gap: var(--s-4);
+}
+
+html[data-theme='borg'] .home__brand::after {
+	content: 'unimatrix evo zero one';
+	font-family: var(--font-glyphs);
+	font-size: var(--f-md);
+	letter-spacing: 0.3em;
+	color: var(--c-text-3);
+}
+
+html[data-theme='borg'] .home__tiles {
+	grid-area: tiles;
+	flex-direction: column;
+	gap: var(--s-2);
+	align-self: start;
+}
+
+html[data-theme='borg'] .tile {
+	flex: none;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--s-3);
+	padding: var(--s-3) var(--s-4);
+	background: var(--c-surface-1);
+	box-shadow: inset 0.25rem 0 0 var(--c-accent-line), inset 0 0 0 1px var(--c-line);
+	clip-path: polygon(0 0, calc(100% - var(--borg-cut)) 0, 100% var(--borg-cut), 100% 100%, var(--borg-cut) 100%, 0 calc(100% - var(--borg-cut)));
+}
+
+html[data-theme='borg'] .tile__icon {
+	width: 1.75rem;
+	height: 1.75rem;
+	margin-bottom: 0;
+}
+
+html[data-theme='borg'] .tile__hint {
+	margin-left: auto;
+	font-size: var(--f-xs);
+}
+
+/* the focus fill again: the rule above outweighs .tile:focus */
+html[data-theme='borg'] .tile:focus {
+	background: var(--c-text);
+	color: var(--c-text-inverse);
+	transform: translateX(0.75rem);
+	box-shadow: none;
+}
+
+html[data-theme='borg'] .home__hero {
+	grid-area: hero;
+	gap: var(--s-6);
+}
+
+html[data-theme='borg'] .home__preview {
+	width: 50rem;
+}
+
+/* corner brackets around the picture; no clip-path here: the hole's
+   shadow is the page's background */
+html[data-theme='borg'] .home__preview::before {
+	content: '';
+	position: absolute;
+	top: -0.5rem;
+	right: -0.5rem;
+	bottom: -0.5rem;
+	left: -0.5rem;
+	z-index: 1;
+	pointer-events: none;
+	--b: var(--c-accent);
+	background:
+		linear-gradient(var(--b), var(--b)) top left / 2.5rem 0.1875rem no-repeat,
+		linear-gradient(var(--b), var(--b)) top left / 0.1875rem 2.5rem no-repeat,
+		linear-gradient(var(--b), var(--b)) top right / 2.5rem 0.1875rem no-repeat,
+		linear-gradient(var(--b), var(--b)) top right / 0.1875rem 2.5rem no-repeat,
+		linear-gradient(var(--b), var(--b)) bottom left / 2.5rem 0.1875rem no-repeat,
+		linear-gradient(var(--b), var(--b)) bottom left / 0.1875rem 2.5rem no-repeat,
+		linear-gradient(var(--b), var(--b)) bottom right / 2.5rem 0.1875rem no-repeat,
+		linear-gradient(var(--b), var(--b)) bottom right / 0.1875rem 2.5rem no-repeat;
+}
+
+html[data-theme='borg'] .home__preview:focus {
+	transform: none;
+}
+
+html[data-theme='borg'] .home__preview:focus::after {
+	box-shadow: 0 0 0 0.1875rem var(--c-accent), 0 0 2rem rgba(57, 255, 106, 0.35);
+}
+
+html[data-theme='borg'] .home__now-title {
+	font-size: var(--f-2xl);
+	letter-spacing: 0.04em;
+}
+
+html[data-theme='borg'] .home__now {
+	padding-left: var(--s-5);
+	border-left: 1px solid var(--c-line-strong);
+}
+
+html[data-theme='borg'] .home__favs {
+	grid-area: favs;
+}
+
+html[data-theme='borg'] .fcard {
+	clip-path: polygon(0 0, calc(100% - var(--borg-cut)) 0, 100% var(--borg-cut), 100% 100%, 0 100%);
+}
+
+/* --------------------------------------------- live TV: banner at the top */
+
+html[data-theme='borg'] .infobar::before {
+	top: 0;
+	bottom: auto;
+	height: 62%;
+	background: linear-gradient(0deg, rgba(0, 6, 2, 0) 0%, rgba(0, 6, 2, 0.78) 45%, rgba(0, 6, 2, 0.95) 100%);
+}
+
+html[data-theme='borg'] .infobar__panel {
+	top: calc(var(--safe-y) + 0.5rem);
+	bottom: auto !important;
+	padding: var(--s-4) var(--s-5);
+	background: var(--c-glass);
+	box-shadow: inset 0 0 0 1px var(--c-line-strong), inset 0.3rem 0 0 var(--c-accent);
+	animation: fade-in var(--t-slow) var(--ease);
+}
+
+html[data-theme='borg'] .infobar__details,
+html[data-theme='borg'] .infobar__meta-panel {
+	top: calc(var(--safe-y) + 12.5rem);
+	bottom: auto;
+	padding: var(--s-4) var(--s-5);
+	border-top: none;
+	background: var(--c-glass);
+	box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+/* the clock moves down to the colour keys' line */
+html[data-theme='borg'] .infobar__top {
+	top: auto;
+	bottom: var(--safe-y);
+	box-shadow: inset 0 0 0 1px var(--c-line-strong);
+}
+
+html[data-theme='borg'] .infobar__keys {
+	padding: var(--s-2) var(--s-4);
+	background: var(--c-glass);
+}
+
+/* -------------------------------------------- settings: section list right */
+
+html[data-theme='borg'] .settings__body {
+	flex-direction: row-reverse;
+}
+
+html[data-theme='borg'] .settings__rail {
+	padding-left: var(--s-5);
+	border-left: 1px solid var(--c-line-strong);
+}
+
+html[data-theme='borg'] .srail {
+	clip-path: polygon(var(--borg-cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--borg-cut));
+}
+
+/* -------------------------------------------- channel list: docked right */
+
+html[data-theme='borg'] .clist {
+	justify-content: flex-end;
+	background: linear-gradient(270deg, rgba(0, 6, 2, 0.8) 0%, rgba(0, 6, 2, 0.35) 55%, rgba(0, 6, 2, 0) 100%);
+}
+
+html[data-theme='borg'] .clist__panel {
+	box-shadow: inset 0 0 0 1px var(--c-line-strong), inset -0.3rem 0 0 var(--c-accent);
+	animation: fade-in var(--t-slow) var(--ease);
+}

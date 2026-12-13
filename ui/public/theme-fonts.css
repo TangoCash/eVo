@@ -1,0 +1,28 @@
+/* Fonts of the themes (src/styles/themes.css), outside the bundle so the
+ * URLs stay relative to the page. Loaded only when a theme uses them. */
+
+/* theme Borg: "Slider" (text), "Trek TNG Monitors" (titles) and the Borg
+ * script (fonts/README.md) */
+@font-face {
+	font-family: 'evo Slider';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url(fonts/slider.ttf) format('truetype');
+}
+
+@font-face {
+	font-family: 'evo Trek Monitors';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: swap;
+	src: url(fonts/trek-tng-monitors.ttf) format('truetype');
+}
+
+@font-face {
+	font-family: 'evo Borg Glyphs';
+	font-style: normal;
+	font-weight: 100 900;
+	font-display: block;
+	src: url(fonts/borg-glyphs.ttf) format('truetype');
+}

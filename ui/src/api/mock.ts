@@ -281,8 +281,10 @@ const THEMES: ThemeInfo[] = [
 	{ id: 'evo', title: 'eVo', hint: 'Anthrazit und Eisblau', colors: ['#0b0d10', '#191d23', '#7cc4ff', '#b49cff'] },
 	{ id: 'glut', title: 'Glut', hint: 'Warmes Dunkel, Bernstein und Koralle', colors: ['#110c0a', '#221a16', '#ffb45e', '#ff7a6b'] },
 	{ id: 'nordlicht', title: 'Nordlicht', hint: 'Tiefes Petrol, Mint und Himmelblau', colors: ['#081010', '#142121', '#5ee6c0', '#6fb8ff'] },
+	{ id: 'borg', title: 'Borg', hint: 'Grün auf Schwarz, eigenes Layout und Schrift', colors: ['#000000', '#061a0f', '#39ff6a', '#c2ff3d'] },
 ];
-let theme = 'evo';
+// ?theme=<id> starts the mock in that theme
+let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';
 
 /** MOCK: the public broadcasters on satellite signal an HbbTV start application */
 function aitOf(ch: Channel): AitState {

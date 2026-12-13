@@ -772,9 +772,23 @@ themes (id, title, hint, swatch colours) and keeps the chosen one in
 event `theme`. The interface sets `data-theme` on the answer and on the
 event (Settings → Darstellung switches at once) and keeps the id in
 localStorage, so the next start paints in it before evod answers; without
-the module it falls back to eVo. Themes change colours only: tokens for
-radii, spacing and sizes would allow more, the structure of the screens is
-React's.
+the module it falls back to eVo.
+
+"Borg" shows what a theme can do beyond colours, with CSS alone (the
+structure of the screens stays React's): its own fonts, no rounded corners
+(radius tokens 0), a grid and scanlines on the pages, angled corners
+(clip-path; never on the Home preview, whose shadow is the page
+background), and other layouts — on Home the tiles become a column on the
+left (grid areas), the live TV banner and its details move to the top and
+the clock to the bottom, Settings has its section list on the right, the
+channel list docks right. Spatial navigation follows the geometry, so the
+keys follow the new layout without code. Fonts (ui/fonts/README.md) from
+TangoCash/fonts-startrek (GPL-3.0): "Slider" for text, "Trek TNG Monitors"
+for large titles, the Borg script as ornament; declared in
+public/theme-fonts.css (outside the bundle), loaded only while the theme is
+on. Fonts the browser rejects silently (OTS "cmap: Failed to parse table",
+seen with several of that collection) are repaired with fontTools (cmap
+rebuilt), Slider among them.
 
 ### HbbTV applications: the ait module
 modules/ait reads the Application Information Table (ETSI TS 102 809) of
