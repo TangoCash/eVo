@@ -689,6 +689,9 @@ export function createMock(): Backend {
 			await delay(null);
 		},
 
+		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
+		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
+
 		// picture in picture: the state only (no second picture in a browser)
 		pip: () => delay(pip),
 		async startPip(id) {

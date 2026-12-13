@@ -1,10 +1,15 @@
 // The channels module: channel and bouquet lists, kept in evo's own
-// directory like everything of evo (/var/tuxbox/evo/channels/: services.xml,
-// bouquets.xml, ubouquets.xml in zapit's XML format — lists are XML or JSON,
-// never a database). Until evo has its own scan they come from neutrino:
-// copied once from /var/tuxbox/config/zapit when evo has none yet, and
-// again on POST /channels/import (after a scan in neutrino). Favourites in
-// channels.json. Offers service "channels".
+// directory like everything of evo (/var/tuxbox/evo/channels/: services.json
+// — transponders and their channels — and bouquets.json — the lists; JSON,
+// never a database). Until evo has its own scan they come from neutrino's
+// zapit files (/var/tuxbox/config/zapit: services.xml, ubouquets.xml — the
+// user's favourite lists, kind "user" — and bouquets.xml — the providers'
+// lists, kind "provider"): read when evo has no lists of its own, and again
+// on POST /channels/import {mode} — "overwrite" replaces evo's lists with
+// neutrino's, "merge" adds neutrino's channels and lists to evo's (lists of
+// the same name and kind get the channels they lack) and neutrino's
+// favourites to evo's. Evo's favourites are its own (channels.json).
+// Offers service "channels".
 //
 // Other modules contribute channels and lists (setExternal: the iptv
 // module's playlists); they follow the DVB ones in "all", and the lists
@@ -20,7 +25,10 @@
 #include <cstdio>
 #include <map>
 #include <mutex>
+#include <ctime>
+#include <memory>
 #include <set>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace {
@@ -35,6 +43,90 @@ struct Bouquet {
 	bool radio = false;
 	std::vector<std::string> channels;
 };
+
+/** a list as stored: TV and radio together (shown as <id>-tv, <id>-radio) */
+struct StoredList {
+	std::string id, name, kind; // user | provider
+	bool hidden = false;
+	std::vector<std::string> channels;
+};
+
+/** what services.json and bouquets.json hold */
+struct Stored {
+	std::map<std::string, Channel> chans;
+	std::vector<StoredList> lists;
+	Json::Value meta = Json::Value(Json::objectValue); // imported, mode, from
+};
+
+const char *deliveryName(Transponder::Delivery d)
+{
+	switch (d) {
+	case Transponder::Delivery::DvbS: return "dvb-s";
+	case Transponder::Delivery::DvbS2: return "dvb-s2";
+	case Transponder::Delivery::DvbC: return "dvb-c";
+	case Transponder::Delivery::DvbT: return "dvb-t";
+	case Transponder::Delivery::DvbT2: return "dvb-t2";
+	}
+	return "dvb-s";
+}
+
+Transponder::Delivery deliveryOf(const std::string &s)
+{
+	return s == "dvb-s2" ? Transponder::Delivery::DvbS2 : s == "dvb-c" ? Transponder::Delivery::DvbC : s == "dvb-t" ? Transponder::Delivery::DvbT
+		: s == "dvb-t2" ? Transponder::Delivery::DvbT2 : Transponder::Delivery::DvbS;
+}
+
+const char *polName(Transponder::Pol p) { return p == Transponder::Pol::V ? "V" : p == Transponder::Pol::L ? "L" : p == Transponder::Pol::R ? "R" : "H"; }
+Transponder::Pol polOf(const std::string &s)
+{
+	return s == "V" ? Transponder::Pol::V : s == "L" ? Transponder::Pol::L : s == "R" ? Transponder::Pol::R : Transponder::Pol::H;
+}
+
+/** the list a "Favorit…" bouquet of neutrino is (its favourites) */
+bool isNeutrinoFavorites(const StoredList &l) { return l.kind == "user" && l.name.find("Favorit") != std::string::npos; }
+
+bool readJsonFile(const std::string &path, Json::Value &v, std::string &err)
+{
+	FILE *f = fopen(path.c_str(), "rb");
+	if (!f) {
+		err = path + ": nicht lesbar";
+		return false;
+	}
+	std::string data;
+	char b[65536];
+	size_t n;
+	while ((n = fread(b, 1, sizeof b, f)) > 0)
+		data.append(b, n);
+	fclose(f);
+	Json::CharReaderBuilder rb;
+	std::unique_ptr<Json::CharReader> r(rb.newCharReader());
+	std::string e;
+	if (!r->parse(data.data(), data.data() + data.size(), &v, &e)) {
+		err = path + ": " + e;
+		return false;
+	}
+	return true;
+}
+
+/** written through a temporary file and rename: never half a list */
+bool writeJsonFile(const std::string &path, const Json::Value &v, std::string &err)
+{
+	Json::StreamWriterBuilder wb;
+	wb["indentation"] = "";
+	std::string data = Json::writeString(wb, v);
+	data += "\n";
+	std::string tmp = path + ".tmp";
+	FILE *f = fopen(tmp.c_str(), "wb");
+	bool ok = f && fwrite(data.data(), 1, data.size(), f) == data.size();
+	if (f)
+		ok = fclose(f) == 0 && ok;
+	if (!ok || rename(tmp.c_str(), path.c_str()) != 0) {
+		unlink(tmp.c_str());
+		err = "Kann " + path + " nicht schreiben";
+		return false;
+	}
+	return true;
+}
 
 std::string hex(unsigned v)
 {
@@ -87,16 +179,28 @@ public:
 		// evo read them there directly)
 		importDir_ = s.get("importFrom", s.get("zapitDir", "/var/tuxbox/config/zapit")).asString();
 		std::string err;
-		if (access((dir_ + "/services.xml").c_str(), F_OK) != 0) {
-			if (importLists(err))
-				ctx.log().info("Senderlisten aus " + importDir_ + " übernommen");
+		Stored st;
+		if (access((dir_ + "/services.json").c_str(), F_OK) == 0) {
+			// evo's own lists; broken ones are not replaced behind the user's back
+			if (!readStore(st, err)) {
+				ctx.log().warn("Senderliste defekt: " + err);
+				return false;
+			}
+		} else if (readZapit(importDir_, st, err)) {
+			// evo has no lists yet: neutrino's
+			st.meta["imported"] = (Json::Int64)time(nullptr);
+			st.meta["mode"] = "first";
+			st.meta["from"] = importDir_;
+			if (writeStore(st, err))
+				ctx.log().info("Senderlisten aus " + importDir_ + " übernommen: " + std::to_string(st.chans.size()) + " Sender");
 			else
 				ctx.log().warn(err);
-		}
-		if (!load(err)) {
-			ctx.log().warn(err);
-			return false;
-		}
+			// copies of zapit's files from earlier versions of evo
+			for (const char *f : {"services.xml", "bouquets.xml", "ubouquets.xml"})
+				unlink((dir_ + "/" + f).c_str());
+		} else
+			ctx.log().warn(err + " — evo startet ohne Sender");
+		apply(std::move(st));
 		ctx.log().info(std::to_string(channels_.size()) + " Sender, " + std::to_string(bouquets_.size()) + " Listen aus " + dir_);
 		ctx.services().provide<evo::services::ChannelList>("channels", this);
 		routes(ctx);
@@ -177,16 +281,19 @@ public:
 
 private:
 	/* ------------------------------------------------------------ loading */
-	bool load(std::string &err)
+
+	/** neutrino's zapit lists (services.xml, ubouquets.xml, bouquets.xml) */
+	static bool readZapit(const std::string &dir, Stored &out, std::string &err)
 	{
 		pugi::xml_document doc;
-		std::string path = dir_ + "/services.xml";
+		std::string path = dir + "/services.xml";
 		auto r = doc.load_file(path.c_str());
 		if (!r) {
 			err = "Keine Senderliste: " + path + " (" + r.description() + ")";
 			return false;
 		}
-		std::map<std::string, Channel> chans;
+		std::map<std::string, Channel> &chans = out.chans;
+		chans.clear();
 		for (auto src : doc.child("zapit").children()) {
 			std::string kind = src.name();
 			std::string source = kind == "sat" ? "sat" : kind == "cable" ? "cable" : kind == "terrestrial" ? "terrestrial" : "";
@@ -226,56 +333,188 @@ private:
 					c.name = sv.attribute("n").value();
 					c.number = sv.attribute("num").as_int();
 					c.encrypted = sv.attribute("s").as_int() != 0;
-					c.radio = isRadio(c.serviceType);
-					c.hd = c.serviceType == 0x19 || c.serviceType == 0x11;
-					c.uhd = c.serviceType == 0x1f || c.serviceType == 0x20;
 					c.source = source;
 					c.tp = tp;
-					c.id = channelId(pos, tp.onid, tp.tsid, c.sid);
+					finish(c, pos);
 					chans[c.id] = c;
 				}
 			}
 		}
-
-		std::vector<Bouquet> bqs;
+		out.lists.clear();
 		auto readBouquets = [&](const std::string &file, const char *prefix, const char *kind) {
 			pugi::xml_document d;
-			if (!d.load_file((dir_ + "/" + file).c_str()))
+			if (!d.load_file((dir + "/" + file).c_str()))
 				return;
 			int n = 0;
 			for (auto b : d.child("zapit").children("Bouquet")) {
 				n++;
-				if (b.attribute("hidden").as_int())
-					continue;
-				Bouquet tv, radio;
-				tv.name = radio.name = b.attribute("name").value();
-				tv.kind = radio.kind = kind;
-				tv.id = std::string(prefix) + std::to_string(n) + "-tv";
-				radio.id = std::string(prefix) + std::to_string(n) + "-radio";
-				radio.radio = true;
+				StoredList l;
+				l.id = std::string(prefix) + std::to_string(n);
+				l.name = b.attribute("name").value();
+				l.kind = kind;
+				l.hidden = b.attribute("hidden").as_int() != 0;
 				for (auto s : b.children("S")) {
 					if (s.attribute("u")) // web TV: the iptv module's
 						continue;
 					std::string id = channelId(s.attribute("s").as_int(), (unsigned)strtoul(s.attribute("on").value(), nullptr, 16),
 								   (unsigned)strtoul(s.attribute("t").value(), nullptr, 16),
 								   (unsigned)strtoul(s.attribute("i").value(), nullptr, 16));
-					auto c = chans.find(id);
-					if (c == chans.end())
-						continue;
-					(c->second.radio ? radio : tv).channels.push_back(id);
+					if (chans.count(id))
+						l.channels.push_back(id);
 				}
-				if (!tv.channels.empty())
-					bqs.push_back(tv);
-				if (!radio.channels.empty())
-					bqs.push_back(radio);
+				if (!l.channels.empty())
+					out.lists.push_back(l);
 			}
 		};
 		readBouquets("ubouquets.xml", "u", "user");
 		readBouquets("bouquets.xml", "p", "provider");
+		return true;
+	}
 
+	/** id and the flags that follow from the service type */
+	static void finish(Channel &c, int pos)
+	{
+		c.radio = isRadio(c.serviceType);
+		c.hd = c.serviceType == 0x19 || c.serviceType == 0x11;
+		c.uhd = c.serviceType == 0x1f || c.serviceType == 0x20;
+		c.id = channelId(pos, c.tp.onid, c.tp.tsid, c.sid);
+	}
+
+	/** evo's own lists: services.json, bouquets.json */
+	bool readStore(Stored &out, std::string &err)
+	{
+		Json::Value sv, bq;
+		if (!readJsonFile(dir_ + "/services.json", sv, err))
+			return false;
+		if (access((dir_ + "/bouquets.json").c_str(), F_OK) == 0 && !readJsonFile(dir_ + "/bouquets.json", bq, err))
+			return false;
+		out.chans.clear();
+		out.lists.clear();
+		out.meta = sv.get("meta", Json::Value(Json::objectValue));
+		for (const auto &t : sv["transponders"]) {
+			Transponder tp;
+			std::string source = t.get("source", "sat").asString();
+			int pos = t.get("position", 0).asInt();
+			tp.orbitalPosition = pos;
+			tp.delivery = deliveryOf(t.get("delivery", "dvb-s").asString());
+			tp.frequency = t.get("frequency", 0).asUInt();
+			tp.symbolRate = t.get("symbolRate", 0).asUInt();
+			tp.polarization = polOf(t.get("polarization", "H").asString());
+			tp.modulation = t.get("modulation", -1).asInt();
+			tp.fec = t.get("fec", -1).asInt();
+			tp.inversion = t.get("inversion", 2).asInt();
+			tp.onid = (uint16_t)t.get("onid", 0).asUInt();
+			tp.tsid = (uint16_t)t.get("tsid", 0).asUInt();
+			for (const auto &j : t["channels"]) {
+				Channel c;
+				c.source = source;
+				c.tp = tp;
+				c.sid = (uint16_t)j.get("sid", 0).asUInt();
+				c.serviceType = j.get("type", 1).asInt();
+				c.name = j.get("name", "").asString();
+				c.number = j.get("number", 0).asInt();
+				c.encrypted = j.get("encrypted", false).asBool();
+				c.provider = j.get("provider", "").asString();
+				finish(c, pos);
+				out.chans[c.id] = c;
+			}
+		}
+		for (const auto &j : bq["lists"]) {
+			StoredList l;
+			l.id = j.get("id", "").asString();
+			l.name = j.get("name", "").asString();
+			l.kind = j.get("kind", "user").asString();
+			l.hidden = j.get("hidden", false).asBool();
+			for (const auto &c : j["channels"])
+				if (out.chans.count(c.asString()))
+					l.channels.push_back(c.asString());
+			if (!l.id.empty())
+				out.lists.push_back(l);
+		}
+		return true;
+	}
+
+	bool writeStore(const Stored &st, std::string &err)
+	{
+		// channels grouped by transponder, as zapit's services.xml
+		Json::Value sv;
+		sv["version"] = 1;
+		sv["meta"] = st.meta;
+		sv["transponders"] = Json::Value(Json::arrayValue);
+		std::map<std::string, Json::ArrayIndex> at;
+		for (const auto &kv : st.chans) {
+			const Channel &c = kv.second;
+			const Transponder &tp = c.tp;
+			std::string key = c.source + "/" + std::to_string(tp.orbitalPosition) + "/" + std::to_string(tp.onid) + "/" +
+					  std::to_string(tp.tsid) + "/" + std::to_string(tp.frequency) + "/" + polName(tp.polarization);
+			auto it = at.find(key);
+			if (it == at.end()) {
+				Json::Value t;
+				t["source"] = c.source;
+				t["position"] = tp.orbitalPosition;
+				t["delivery"] = deliveryName(tp.delivery);
+				t["frequency"] = tp.frequency;
+				t["symbolRate"] = tp.symbolRate;
+				if (tp.isSat())
+					t["polarization"] = polName(tp.polarization);
+				t["modulation"] = tp.modulation;
+				t["fec"] = tp.fec;
+				t["inversion"] = tp.inversion;
+				t["onid"] = tp.onid;
+				t["tsid"] = tp.tsid;
+				t["channels"] = Json::Value(Json::arrayValue);
+				it = at.emplace(key, sv["transponders"].size()).first;
+				sv["transponders"].append(t);
+			}
+			Json::Value j;
+			j["sid"] = c.sid;
+			j["type"] = c.serviceType;
+			j["name"] = c.name;
+			if (c.number) j["number"] = c.number;
+			if (c.encrypted) j["encrypted"] = true;
+			if (!c.provider.empty()) j["provider"] = c.provider;
+			sv["transponders"][it->second]["channels"].append(j);
+		}
+		Json::Value bq;
+		bq["version"] = 1;
+		bq["lists"] = Json::Value(Json::arrayValue);
+		for (const auto &l : st.lists) {
+			Json::Value j;
+			j["id"] = l.id;
+			j["name"] = l.name;
+			j["kind"] = l.kind;
+			if (l.hidden) j["hidden"] = true;
+			j["channels"] = Json::Value(Json::arrayValue);
+			for (const auto &id : l.channels)
+				j["channels"].append(id);
+			bq["lists"].append(j);
+		}
+		return writeJsonFile(dir_ + "/bouquets.json", bq, err) && writeJsonFile(dir_ + "/services.json", sv, err);
+	}
+
+	/** the stored lists become what the module shows */
+	void apply(Stored st)
+	{
+		std::vector<Bouquet> bqs;
+		for (const auto &l : st.lists) {
+			if (l.hidden)
+				continue;
+			Bouquet tv, radio;
+			tv.name = radio.name = l.name;
+			tv.kind = radio.kind = l.kind;
+			tv.id = l.id + "-tv";
+			radio.id = l.id + "-radio";
+			radio.radio = true;
+			for (const auto &id : l.channels)
+				(st.chans.at(id).radio ? radio : tv).channels.push_back(id);
+			if (!tv.channels.empty())
+				bqs.push_back(tv);
+			if (!radio.channels.empty())
+				bqs.push_back(radio);
+		}
 		// all channels, by neutrino's number, then name
 		std::vector<const Channel *> sorted;
-		for (auto &kv : chans)
+		for (auto &kv : st.chans)
 			sorted.push_back(&kv.second);
 		std::sort(sorted.begin(), sorted.end(), [](const Channel *a, const Channel *b) {
 			if ((a->number > 0) != (b->number > 0))
@@ -287,12 +526,117 @@ private:
 			(c->radio ? radio : tv).push_back(c->id);
 
 		std::lock_guard<std::mutex> l(m_);
-		dvbChannels_ = std::move(chans);
+		dvbChannels_ = st.chans;
 		dvbBouquets_ = std::move(bqs);
 		dvbTv_ = std::move(tv);
 		dvbRadio_ = std::move(radio);
+		stored_ = std::move(st);
 		rebuildLocked();
 		loadFavorites();
+	}
+
+	/** neutrino's channels and lists into evo's: channels added or brought
+	 *  up to date, lists of the same name and kind get what they lack, the
+	 *  others are added (ids after evo's) */
+	static Json::Value merge(Stored &evo, const Stored &n)
+	{
+		int added = 0, updated = 0, listsAdded = 0, listsGrown = 0;
+		for (const auto &kv : n.chans) {
+			auto it = evo.chans.find(kv.first);
+			if (it == evo.chans.end()) {
+				evo.chans[kv.first] = kv.second;
+				added++;
+			} else {
+				const Channel &a = it->second, &b = kv.second;
+				if (a.name != b.name || a.number != b.number || a.encrypted != b.encrypted || a.tp.frequency != b.tp.frequency ||
+				    a.tp.symbolRate != b.tp.symbolRate)
+					updated++;
+				it->second = b;
+			}
+		}
+		auto nextId = [&evo](const std::string &prefix) {
+			int maxN = 0;
+			for (const auto &l : evo.lists)
+				if (l.id.rfind(prefix, 0) == 0)
+					maxN = std::max(maxN, atoi(l.id.c_str() + prefix.size()));
+			return prefix + std::to_string(maxN + 1);
+		};
+		for (const auto &nl : n.lists) {
+			auto it = std::find_if(evo.lists.begin(), evo.lists.end(),
+					       [&nl](const StoredList &l) { return l.kind == nl.kind && l.name == nl.name; });
+			if (it == evo.lists.end()) {
+				StoredList l = nl;
+				l.id = nextId(nl.kind == "user" ? "u" : "p");
+				evo.lists.push_back(l);
+				listsAdded++;
+				continue;
+			}
+			std::set<std::string> have(it->channels.begin(), it->channels.end());
+			bool grown = false;
+			for (const auto &id : nl.channels)
+				if (have.insert(id).second) {
+					it->channels.push_back(id);
+					grown = true;
+				}
+			listsGrown += grown;
+		}
+		Json::Value r;
+		r["channelsAdded"] = added;
+		r["channelsUpdated"] = updated;
+		r["listsAdded"] = listsAdded;
+		r["listsGrown"] = listsGrown;
+		return r;
+	}
+
+	/** POST /channels/import: neutrino's lists again */
+	bool importNeutrino(const std::string &mode, Json::Value &result, std::string &err)
+	{
+		Stored n;
+		if (!readZapit(importDir_, n, err))
+			return false;
+		Stored st;
+		std::vector<std::string> favs;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (mode == "merge")
+				st = stored_;
+			favs = favorites_;
+		}
+		if (mode == "merge") {
+			result = merge(st, n);
+			// neutrino's favourites after evo's
+			int favAdded = 0;
+			for (const auto &l : n.lists)
+				if (isNeutrinoFavorites(l))
+					for (const auto &id : l.channels)
+						if (!st.chans.at(id).radio && std::find(favs.begin(), favs.end(), id) == favs.end()) {
+							favs.push_back(id);
+							favAdded++;
+						}
+			result["favoritesAdded"] = favAdded;
+			if (favAdded) {
+				Json::Value s = ctx_->settings().load();
+				if (!s.isObject())
+					s = Json::Value(Json::objectValue);
+				s["favorites"] = Json::Value(Json::arrayValue);
+				for (const auto &id : favs)
+					s["favorites"].append(id);
+				ctx_->settings().save(s);
+			}
+		} else {
+			st = std::move(n);
+			result = Json::Value(Json::objectValue);
+		}
+		st.meta["imported"] = (Json::Int64)time(nullptr);
+		st.meta["mode"] = mode;
+		st.meta["from"] = importDir_;
+		if (!writeStore(st, err))
+			return false;
+		apply(std::move(st));
+		std::lock_guard<std::mutex> l(m_);
+		result["channels"] = (Json::UInt64)dvbChannels_.size();
+		result["lists"] = (Json::UInt64)stored_.lists.size();
+		result["favorites"] = (Json::UInt64)favorites_.size();
 		return true;
 	}
 
@@ -354,51 +698,6 @@ private:
 			j["bouquets"] = (Json::UInt64)bouquets_.size();
 		}
 		ctx_->events().publish("channels", j);
-	}
-
-	/** copies neutrino's lists into evo's directory (each via a temporary
-	 *  file and rename: a list is never half written) */
-	bool importLists(std::string &err)
-	{
-		if (access((importDir_ + "/services.xml").c_str(), R_OK) != 0) {
-			err = "Keine Senderliste zum Übernehmen: " + importDir_ + "/services.xml";
-			return false;
-		}
-		for (const char *f : {"services.xml", "bouquets.xml", "ubouquets.xml"}) {
-			std::string from = importDir_ + "/" + f, to = dir_ + "/" + f;
-			if (access(from.c_str(), R_OK) != 0) {
-				unlink(to.c_str()); // not in neutrino (any more): not ours either
-				continue;
-			}
-			if (!copyFile(from, to)) {
-				err = "Kann " + from + " nicht nach " + to + " kopieren";
-				return false;
-			}
-		}
-		return true;
-	}
-
-	static bool copyFile(const std::string &from, const std::string &to)
-	{
-		FILE *in = fopen(from.c_str(), "rb");
-		if (!in)
-			return false;
-		std::string tmp = to + ".tmp";
-		FILE *out = fopen(tmp.c_str(), "wb");
-		bool ok = out != nullptr;
-		char b[65536];
-		size_t n;
-		while (ok && (n = fread(b, 1, sizeof b, in)) > 0)
-			ok = fwrite(b, 1, n, out) == n;
-		ok = ok && !ferror(in);
-		fclose(in);
-		if (out)
-			ok = (fclose(out) == 0) && ok;
-		if (!ok || rename(tmp.c_str(), to.c_str()) != 0) {
-			unlink(tmp.c_str());
-			return false;
-		}
-		return true;
 	}
 
 	void loadFavorites()
@@ -549,19 +848,36 @@ private:
 				return Response::error(404, "no-such-channel", "Unbekannter Sender");
 			return Response::json(channelJson(it->second, it->second.number));
 		});
-		// the lists from neutrino once more (after a scan there); evo's copy
-		// is replaced, favourites stay as far as their channels are left
-		ctx.http().add("POST", "/channels/import", [this](const Request &) {
-			std::string err;
-			if (!importLists(err) || !load(err))
-				return Response::error(500, "import-failed", err);
+		// neutrino's lists once more (after a scan in neutrino): "overwrite"
+		// or "merge" (header comment); favourites stay as far as their
+		// channels are left
+		ctx.http().add("GET", "/channels/import", [this](const Request &) {
 			Json::Value j;
-			{
-				std::lock_guard<std::mutex> l(m_);
-				j["channels"] = (Json::UInt64)channels_.size();
-				j["bouquets"] = (Json::UInt64)bouquets_.size();
-			}
-			ctx_->log().info("Senderlisten neu aus " + importDir_ + ": " + j["channels"].asString() + " Sender");
+			struct stat st;
+			std::string f = importDir_ + "/services.xml";
+			j["from"] = importDir_;
+			j["available"] = stat(f.c_str(), &st) == 0;
+			if (j["available"].asBool())
+				j["modified"] = (Json::Int64)st.st_mtime;
+			std::lock_guard<std::mutex> l(m_);
+			j["imported"] = stored_.meta.get("imported", 0);
+			j["mode"] = stored_.meta.get("mode", "");
+			j["channels"] = (Json::UInt64)dvbChannels_.size();
+			j["lists"] = (Json::UInt64)stored_.lists.size();
+			return Response::json(j);
+		});
+		ctx.http().add("POST", "/channels/import", [this](const Request &r) {
+			std::string mode = r.body.get("mode", "").asString();
+			if (mode != "overwrite" && mode != "merge")
+				return Response::error(400, "bad-mode", "mode: overwrite oder merge");
+			std::lock_guard<std::mutex> op(importM_);
+			Json::Value j;
+			std::string err;
+			if (!importNeutrino(mode, j, err))
+				return Response::error(500, "import-failed", err);
+			j["mode"] = mode;
+			ctx_->log().info("Senderlisten aus " + importDir_ + " (" + mode + "): " + j["channels"].asString() + " Sender, " +
+					 j["lists"].asString() + " Listen");
 			ctx_->events().publish("channels", j);
 			return Response::json(j);
 		});
@@ -594,6 +910,8 @@ private:
 	std::map<std::string, Channel> dvbChannels_;
 	std::vector<Bouquet> dvbBouquets_;
 	std::vector<std::string> dvbTv_, dvbRadio_;
+	Stored stored_;           // under m_: what the files hold
+	std::mutex importM_;      // one import at a time
 	std::map<std::string, std::pair<std::vector<Channel>, std::vector<evo::services::ExternalBouquet>>> external_;
 };
 

@@ -376,6 +376,22 @@ export type ServerEvent =
 	/** picture in picture started, ended or failed (error: why, failed: the channel's name) */
 	| ({ type: 'pip'; error?: string; failed?: string } & PipState);
 
+/** what neutrino's lists are, and when evo last took them (GET /channels/import) */
+export interface NeutrinoImportInfo {
+	from: string;
+	available: boolean;
+	/** neutrino's services.xml, Unix time */
+	modified?: number;
+	/** evo's last import, Unix time (0: never); mode first | overwrite | merge */
+	imported: number;
+	mode: string;
+	channels: number;
+	lists: number;
+}
+
+/** the parts of an import from neutrino, each from its module */
+export type NeutrinoImportPart = 'channels' | 'tuners' | 'weather' | 'meta' | 'recordings';
+
 export type PipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type PipSize = 'small' | 'medium' | 'large';
 

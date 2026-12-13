@@ -12,8 +12,10 @@
 // (pins.json, per recording id or file path). Programmes shorter than
 // 15 minutes are not looked up.
 //
-// Keys: the module's secrets (tmdbKey, tvdbKey, tvdbPin), for TMDB else
-// neutrino's tmdb_api_key. Answers are cached as JSON files (no database)
+// Keys: the module's secrets (tmdbKey, tvdbKey, tvdbPin). neutrino's
+// tmdb_api_key (with tmdb_enabled) is taken into tmdbKey once, when the
+// module has none, and again on POST /meta/import {mode}: "overwrite"
+// replaces evo's key, "merge" only sets a missing one. Answers are cached as JSON files (no database)
 // for cacheDays, images beside them; both in the setting cacheDir
 // (default /var/tuxbox/evo/metadata/cache). A limiter keeps TMDB below
 // its 40 requests per 10 s.
@@ -22,6 +24,7 @@
 // GET/PUT /settings/meta, POST /meta/test/{provider}, DELETE /meta/cache.
 #include "module.h"
 #include "fetch.h"
+#include "neutrino.h"
 #include "match.h"
 #include "evo/services/epg.h"
 
@@ -105,19 +108,6 @@ void mkdirs(const std::string &p)
 			mkdir(p.substr(0, i).c_str(), 0755);
 }
 
-std::map<std::string, std::string> neutrinoConf()
-{
-	std::map<std::string, std::string> m;
-	std::ifstream f("/var/tuxbox/config/neutrino.conf");
-	std::string line;
-	while (std::getline(f, line)) {
-		auto eq = line.find('=');
-		if (eq != std::string::npos)
-			m[line.substr(0, eq)] = line.substr(eq + 1);
-	}
-	return m;
-}
-
 int yearOf(const std::string &date) { return date.size() >= 4 ? atoi(date.substr(0, 4).c_str()) : 0; }
 
 struct Query {
@@ -151,6 +141,23 @@ public:
 		pins_ = parse(readFile(pinsPath_));
 		if (!pins_.isObject())
 			pins_ = Json::Value(Json::objectValue);
+		// nothing of its own yet: neutrino's key
+		if (!s.isObject() || !s.isMember("imported")) {
+			if (importNeutrino("merge"))
+				ctx.log().info("TMDB-Schlüssel aus neutrino.conf übernommen");
+			Json::Value w = s.isObject() ? s : Json::Value(Json::objectValue);
+			w["imported"] = (Json::Int64)time(nullptr);
+			ctx.settings().save(w);
+		}
+		ctx.http().add("POST", "/meta/import", [this](const Request &r) {
+			std::string mode = r.body.get("mode", "").asString();
+			if (mode != "overwrite" && mode != "merge")
+				return Response::error(400, "bad-mode", "mode: overwrite oder merge");
+			Json::Value j;
+			j["mode"] = mode;
+			j["key"] = importNeutrino(mode);
+			return Response::json(j);
+		});
 		routes(ctx.http());
 		return true;
 	}
@@ -166,13 +173,18 @@ private:
 		return s.isObject() ? s : Json::Value(Json::objectValue);
 	}
 
-	std::string tmdbKey()
+	std::string tmdbKey() { return ctx_->settings().secret("tmdbKey"); }
+
+	/** neutrino's TMDB key into the module's secrets; true when taken */
+	bool importNeutrino(const std::string &mode)
 	{
-		std::string k = ctx_->settings().secret("tmdbKey");
-		if (!k.empty())
-			return k;
-		auto n = neutrinoConf();
-		return n["tmdb_enabled"] == "1" ? n["tmdb_api_key"] : "";
+		auto n = evo::neutrino::readConf();
+		if (n["tmdb_enabled"] != "1" || n["tmdb_api_key"].empty())
+			return false;
+		if (mode != "overwrite" && !tmdbKey().empty())
+			return false;
+		ctx_->settings().setSecret("tmdbKey", n["tmdb_api_key"]);
+		return true;
 	}
 
 	bool tmdbOn() { return settings().get("tmdbEnabled", true).asBool() && !tmdbKey().empty(); }

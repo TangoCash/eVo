@@ -1,6 +1,6 @@
 /* Empfang: tuners, channel scan, IPTV. */
 import { useEffect, useRef, useState } from 'react';
-import { Cable, ListVideo, Radar, Radio, Satellite as SatIcon, Tv, TowerControl } from 'lucide-react';
+import { Cable, FolderInput, ListVideo, Radar, Radio, Satellite as SatIcon, Tv, TowerControl } from 'lucide-react';
 import type { ScanRequest, ScanStatus, Tuner } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { useAsync } from '../../lib/hooks';
@@ -9,6 +9,8 @@ import { Button, Row, Select, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { Badge, Progress } from '../../components/display';
 import { TunerSettings, describe, satName } from './TunerSettings';
+import { NeutrinoImportDialog } from './NeutrinoImport';
+import { dayLabel, hhmm } from '../../lib/format';
 import { SGroup, SectionLoad } from './common';
 
 const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
@@ -19,6 +21,9 @@ export function ReceptionSettings() {
 	const sats = useAsync(() => app.api.satellites(), [app.api]);
 	const [edit, setEdit] = useState<Tuner | null>(null);
 	const [scan, setScan] = useState(false);
+	const [importing, setImporting] = useState(false);
+	const importInfo = useAsync(() => (app.has('channel-lists') ? app.api.neutrinoImportInfo() : Promise.resolve(null)), [app.api]);
+	const ii = importInfo.data;
 
 	return (
 		<Group id="set-reception" className="sbody">
@@ -52,6 +57,23 @@ export function ReceptionSettings() {
 			<SGroup title="Sender">
 				{app.has('scan') && <Row id="scan" icon={Radar} label="Sendersuchlauf" hint="Satellit, Kabel oder Antenne nach Sendern durchsuchen" chevron onOk={() => setScan(true)} />}
 				{app.has('iptv') && <Row id="go-iptv" icon={ListVideo} label="IPTV-Playlists" hint="M3U/M3U8 hinzufügen und verwalten" chevron autoFocus={!app.has('tuners')} onOk={() => app.go({ name: 'iptv' })} />}
+				{app.has('channel-lists') && (
+					<Row
+						id="neutrino-import"
+						icon={FolderInput}
+						label="Von Neutrino übernehmen"
+						hint={
+							!ii
+								? 'Senderlisten, Favoriten und Einstellungen'
+								: !ii.available
+									? `Keine Senderliste in ${ii.from}`
+									: `Senderlisten, Favoriten und Einstellungen · evo hat ${ii.channels} Sender${ii.imported ? `, übernommen ${dayLabel(ii.imported)} ${hhmm(ii.imported)}` : ''}${ii.modified && ii.modified > ii.imported ? ' · Neutrinos Liste ist neuer' : ''}`
+						}
+						chevron
+						disabled={!!ii && !ii.available}
+						onOk={() => setImporting(true)}
+					/>
+				)}
 			</SGroup>
 
 			{edit && tuners.data && (
@@ -62,6 +84,15 @@ export function ReceptionSettings() {
 					onSaved={(t) => {
 						setEdit(null);
 						tuners.set(tuners.data!.map((x) => (x.index === t.index ? t : x)));
+					}}
+				/>
+			)}
+			{importing && (
+				<NeutrinoImportDialog
+					onClose={() => setImporting(false)}
+					onDone={() => {
+						importInfo.reload();
+						tuners.reload();
 					}}
 				/>
 			)}

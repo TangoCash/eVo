@@ -1,25 +1,30 @@
 // The weather module: the current weather for the home screen.
 //
-// Where: the module's settings ({city, latitude, longitude}) or, until
-// set, neutrino's weather settings (weather_enabled, weather_location
-// "lat,lon", weather_city in neutrino.conf). Nowhere: GET /weather answers
-// null and nothing goes out.
-// From: OpenWeatherMap with an API key (the module's secret "apiKey", else
-// neutrino's weather_api_key and weather_api_version: 3.0 One Call, else
-// 2.5 current weather), without a key Open-Meteo (no key needed).
+// Where: the module's settings ({city, latitude, longitude}). Nowhere:
+// GET /weather answers null and nothing goes out.
+// From: OpenWeatherMap with an API key (the module's secret "apiKey";
+// apiVersion 3.0: One Call, else 2.5 current weather), without a key
+// Open-Meteo (no key needed).
+// neutrino's weather settings (weather_enabled, weather_location "lat,lon",
+// weather_city, weather_api_key, weather_api_version in neutrino.conf) are
+// taken into these once, when the module has none yet, and again on
+// POST /weather/import {mode}: "overwrite" takes neutrino's place and key,
+// "merge" only what evo lacks. After that neutrino.conf is not read.
 // Fetched at most every 20 minutes, on a thread of its own; GET /weather
 // answers from what it has ({location, temperature, condition}).
 //
 // GET/PUT /settings/weather {city, latitude, longitude, apiKey (write
 // only)}; PUT with a city and no coordinates looks them up (Open-Meteo
-// geocoding).
+// geocoding), PUT without city and coordinates takes neutrino's place again.
 #include "module.h"
 #include "fetch.h"
+#include "neutrino.h"
 
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <ctime>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -31,19 +36,6 @@ namespace {
 
 using evo::Request;
 using evo::Response;
-
-std::map<std::string, std::string> readNeutrinoConf()
-{
-	std::map<std::string, std::string> m;
-	std::ifstream f("/var/tuxbox/config/neutrino.conf");
-	std::string line;
-	while (std::getline(f, line)) {
-		auto eq = line.find('=');
-		if (eq != std::string::npos)
-			m[line.substr(0, eq)] = line.substr(eq + 1);
-	}
-	return m;
-}
 
 Json::Value parse(const std::string &s)
 {
@@ -103,6 +95,27 @@ public:
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
+		// nothing of its own yet: neutrino's
+		Json::Value s = ctx.settings().load();
+		if (!s.isObject() || !s.isMember("imported")) {
+			Json::Value r = importNeutrino("merge");
+			ctx.log().info(std::string("Wettereinstellungen aus neutrino.conf: ") + (r["place"].asBool() ? "Ort" : "kein Ort") +
+				       (r["key"].asBool() ? ", API-Schlüssel" : ""));
+		}
+		ctx.http().add("POST", "/weather/import", [this](const Request &r) {
+			std::string mode = r.body.get("mode", "").asString();
+			if (mode != "overwrite" && mode != "merge")
+				return Response::error(400, "bad-mode", "mode: overwrite oder merge");
+			Json::Value j = importNeutrino(mode);
+			j["mode"] = mode;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				have_ = false;
+				due_ = true;
+			}
+			cv_.notify_all();
+			return Response::json(j);
+		});
 		ctx.http().add("GET", "/weather", [this](const Request &) {
 			std::lock_guard<std::mutex> l(m_);
 			if (!have_)
@@ -154,48 +167,70 @@ private:
 	{
 		Place p;
 		Json::Value s = ctx_->settings().load();
-		if (s.isMember("latitude") && s.isMember("longitude")) {
+		if (s.isMember("latitude") && s.isMember("longitude") && !s.get("disabled", false).asBool()) {
 			p.valid = true;
 			p.lat = s["latitude"].asDouble();
 			p.lon = s["longitude"].asDouble();
 			p.city = s.get("city", "").asString();
-			p.from = "evo";
-			return p;
+			p.from = s.get("placeFrom", "evo").asString();
 		}
-		if (s.get("disabled", false).asBool())
-			return p;
-		auto n = readNeutrinoConf();
-		if (n["weather_enabled"] != "1")
-			return p;
-		auto loc = n["weather_location"];
-		auto comma = loc.find(',');
-		if (comma == std::string::npos)
-			return p;
-		p.lat = atof(loc.substr(0, comma).c_str());
-		p.lon = atof(loc.substr(comma + 1).c_str());
-		p.valid = p.lat != 0 || p.lon != 0;
-		p.city = n["weather_city"];
-		p.from = "neutrino";
 		return p;
 	}
 
-	std::string key()
+	std::string key() { return ctx_->settings().secret("apiKey"); }
+
+	std::string apiVersion() { return ctx_->settings().load().get("apiVersion", "").asString(); }
+
+	/** neutrino's place into `s` ({latitude, longitude, city}); false when
+	 *  neutrino has none */
+	static bool neutrinoPlace(const std::map<std::string, std::string> &n, Json::Value &s)
 	{
-		std::string k = ctx_->settings().secret("apiKey");
-		if (!k.empty())
-			return k;
-		if (ctx_->settings().load().isMember("latitude"))
-			return ""; // evo's own place: its own key or none
-		auto n = readNeutrinoConf();
-		return n["weather_enabled"] == "1" ? n["weather_api_key"] : "";
+		auto get = [&n](const char *k) {
+			auto it = n.find(k);
+			return it == n.end() ? std::string() : it->second;
+		};
+		if (get("weather_enabled") != "1")
+			return false;
+		std::string loc = get("weather_location");
+		auto comma = loc.find(',');
+		if (comma == std::string::npos)
+			return false;
+		double lat = atof(loc.substr(0, comma).c_str()), lon = atof(loc.substr(comma + 1).c_str());
+		if (lat == 0 && lon == 0)
+			return false;
+		s["latitude"] = lat;
+		s["longitude"] = lon;
+		s["city"] = get("weather_city");
+		s["placeFrom"] = "neutrino";
+		s.removeMember("disabled");
+		return true;
 	}
 
-	std::string apiVersion()
+	/** neutrino's weather settings into the module's ("merge": only what
+	 *  it lacks) */
+	Json::Value importNeutrino(const std::string &mode)
 	{
+		auto n = evo::neutrino::readConf();
 		Json::Value s = ctx_->settings().load();
-		if (s.isMember("apiVersion"))
-			return s["apiVersion"].asString();
-		return readNeutrinoConf()["weather_api_version"];
+		if (!s.isObject())
+			s = Json::Value(Json::objectValue);
+		bool over = mode == "overwrite";
+		Json::Value r;
+		r["place"] = false;
+		r["key"] = false;
+		// a place switched off stays off unless overwritten
+		if ((over || (!s.isMember("latitude") && !s.get("disabled", false).asBool())) && neutrinoPlace(n, s))
+			r["place"] = true;
+		bool enabled = n["weather_enabled"] == "1";
+		if (enabled && !n["weather_api_key"].empty() && (over || key().empty())) {
+			ctx_->settings().setSecret("apiKey", n["weather_api_key"]);
+			r["key"] = true;
+		}
+		if (enabled && !n["weather_api_version"].empty() && (over || !s.isMember("apiVersion")))
+			s["apiVersion"] = n["weather_api_version"];
+		s["imported"] = (Json::Int64)time(nullptr);
+		ctx_->settings().save(s);
+		return r;
 	}
 
 	Response setPlace(const Json::Value &b)
@@ -214,6 +249,7 @@ private:
 			s["latitude"] = b["latitude"].asDouble();
 			s["longitude"] = b["longitude"].asDouble();
 			s["city"] = city;
+			s["placeFrom"] = "evo";
 			s.removeMember("disabled");
 		} else if (!city.empty()) {
 			// the coordinates of the place (Open-Meteo's geocoding)
@@ -227,13 +263,15 @@ private:
 			s["latitude"] = r["latitude"].asDouble();
 			s["longitude"] = r["longitude"].asDouble();
 			s["city"] = r.get("name", city).asString();
+			s["placeFrom"] = "evo";
 			s.removeMember("disabled");
 		} else {
-			// back to neutrino's place
+			// back to neutrino's place (none: no place)
 			s.removeMember("latitude");
 			s.removeMember("longitude");
 			s.removeMember("city");
 			s.removeMember("disabled");
+			neutrinoPlace(evo::neutrino::readConf(), s);
 		}
 		ctx_->settings().save(s);
 		{

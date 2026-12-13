@@ -1,0 +1,44 @@
+.nimport__list {
+	margin: var(--s-2) 0 var(--s-4);
+	padding-left: 1.25rem;
+	line-height: 1.7;
+}
+
+.nimport__results {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: var(--s-3);
+}
+
+.nimport__results li {
+	display: grid;
+	grid-template-columns: 1.5rem 15rem 1fr;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+.nimport__ok,
+.nimport__err {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+
+.nimport__ok {
+	color: var(--c-ok);
+}
+
+.nimport__err {
+	color: var(--c-error);
+}
+
+.nimport__spin {
+	width: 1.1rem;
+	height: 1.1rem;
+	border-width: 0.15rem;
+}
+
+.nimport__text {
+	font-size: var(--f-sm);
+}

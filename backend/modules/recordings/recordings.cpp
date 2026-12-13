@@ -21,6 +21,7 @@
 // Locking: m_ guards the lists and is never held while calling another
 // module (dvb, player), whose events may come back into this module.
 #include "module.h"
+#include "neutrino.h"
 #include "recorder.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
@@ -244,8 +245,14 @@ public:
 		if (!settings_.isObject())
 			settings_ = Json::Value(Json::objectValue);
 		dir_ = settings_.get("dir", "").asString();
-		if (dir_.empty())
-			dir_ = defaultDir();
+		if (dir_.empty()) {
+			// nothing of its own yet: neutrino's recording directory
+			std::string from;
+			dir_ = defaultDir(&from);
+			settings_["dir"] = dir_;
+			ctx.settings().save(settings_);
+			ctx.log().info("Aufnahmeverzeichnis " + dir_ + (from.empty() ? "" : " (aus " + from + ")"));
+		}
 		timersPath_ = ctx.dataDir() + "/timers.json";
 		loadTimers();
 		scan();
@@ -296,17 +303,26 @@ private:
 		return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 	}
 
-	/** neutrino's recording directory, else the usual places */
-	std::string defaultDir()
+	/** neutrino's network_nfs_recordingdir, when it is a directory */
+	std::string neutrinoDir()
 	{
-		std::ifstream f("/var/tuxbox/config/neutrino.conf");
-		std::string line;
-		while (std::getline(f, line))
-			if (line.rfind("network_nfs_recordingdir=", 0) == 0) {
-				std::string d = line.substr(25);
-				if (isDir(d))
-					return d;
-			}
+		auto n = evo::neutrino::readConf();
+		std::string d = n["network_nfs_recordingdir"];
+		while (d.size() > 1 && d.back() == '/')
+			d.pop_back();
+		return !d.empty() && isDir(d) ? d : std::string();
+	}
+
+	/** neutrino's recording directory (`from` names it), else the usual
+	 *  places */
+	std::string defaultDir(std::string *from = nullptr)
+	{
+		std::string d = neutrinoDir();
+		if (!d.empty()) {
+			if (from)
+				*from = "neutrino.conf";
+			return d;
+		}
 		for (const char *d : {"/media/hdd/movie", "/media/hdd/movies", "/media/sda1/movies", "/media/sda1/movie", "/media/usb/movie"})
 			if (isDir(d))
 				return d;
@@ -931,6 +947,26 @@ private:
 			return Response::noContent();
 		});
 
+		// neutrino's recording directory again ("merge": only when evo's is
+		// gone)
+		h.add("POST", "/recordings/import", [this](const Request &r) {
+			std::string mode = r.body.get("mode", "").asString();
+			if (mode != "overwrite" && mode != "merge")
+				return Response::error(400, "bad-mode", "mode: overwrite oder merge");
+			std::string d = neutrinoDir();
+			Json::Value j;
+			j["mode"] = mode;
+			j["dir"] = false;
+			if (!d.empty() && d != dir_ && (mode == "overwrite" || !isDir(dir_))) {
+				dir_ = d;
+				settings_["dir"] = d;
+				ctx_->settings().save(settings_);
+				scan();
+				ctx_->events().publish("recordings", Json::Value(Json::objectValue));
+				j["dir"] = d;
+			}
+			return Response::json(j);
+		});
 		h.add("GET", "/settings/recordings", [this](const Request &) {
 			Json::Value j;
 			j["dir"] = dir_;

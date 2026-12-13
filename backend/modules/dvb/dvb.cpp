@@ -933,42 +933,12 @@ private:
 		return j;
 	}
 
-	/** via a temporary file and rename: never half written */
-	static bool copyFile(const std::string &from, const std::string &to)
-	{
-		FILE *in = fopen(from.c_str(), "rb");
-		if (!in)
-			return false;
-		std::string tmp = to + ".tmp";
-		FILE *out = fopen(tmp.c_str(), "wb");
-		bool ok = out != nullptr;
-		char b[65536];
-		size_t n;
-		while (ok && (n = fread(b, 1, sizeof b, in)) > 0)
-			ok = fwrite(b, 1, n, out) == n;
-		ok = ok && !ferror(in);
-		fclose(in);
-		if (out)
-			ok = (fclose(out) == 0) && ok;
-		if (!ok || rename(tmp.c_str(), to.c_str()) != 0) {
-			unlink(tmp.c_str());
-			return false;
-		}
-		return true;
-	}
-
 	Json::Value satellitesJson()
 	{
 		Json::Value a(Json::arrayValue);
 		pugi::xml_document doc;
-		// evo's own copy (/var/tuxbox/evo/dvb/satellites.xml), taken from
-		// neutrino's the first time
-		std::string path = ctx_->dataDir() + "/satellites.xml";
-		if (access(path.c_str(), F_OK) != 0) {
-			std::string from = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
-			if (copyFile(from, path))
-				ctx_->log().info("satellites.xml aus " + from + " übernommen");
-		}
+		// neutrino's list as it is (only read)
+		std::string path = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
 		std::set<int> seen;
 		if (doc.load_file(path.c_str())) {
 			for (auto s : doc.child("satellites").children("sat")) {
@@ -1065,6 +1035,53 @@ private:
 			settings_["tuners"][t.key()] = t.config;
 			ctx_->settings().save(settings_);
 			return Response::json(tunerJson(i));
+		});
+		// neutrino's tuner settings again: "overwrite" takes them for every
+		// tuner neutrino has settings for, "merge" only adds the satellites
+		// (LNB entries) evo's settings lack
+		ctx.http().add("POST", "/tuners/import", [this](const Request &r) {
+			std::string mode = r.body.get("mode", "").asString();
+			if (mode != "overwrite" && mode != "merge")
+				return Response::error(400, "bad-mode", "mode: overwrite oder merge");
+			std::string feConf = settings_.get("neutrinoFrontendConf", "/var/tuxbox/config/zapit/frontend.conf").asString();
+			auto neutrino = evo::dvb::readKeyValueFile(feConf);
+			if (neutrino.empty())
+				return Response::error(404, "no-settings", "Keine Tunereinstellungen in " + feConf);
+			std::lock_guard<std::mutex> l(zap_);
+			int changed = 0, lnbsAdded = 0;
+			for (auto &tp : tuners_) {
+				Tuner &t = *tp;
+				Json::Value n = evo::dvb::importNeutrino(neutrino, t.dev.adapter, t.dev.frontend);
+				if (n.isNull())
+					continue;
+				Json::Value c = t.config;
+				if (mode == "overwrite")
+					c = n;
+				else {
+					std::set<int> have;
+					for (const auto &e : c["lnbs"])
+						have.insert(e.get("satellite", -10000).asInt());
+					for (const auto &e : n["lnbs"])
+						if (have.insert(e.get("satellite", -10000).asInt()).second) {
+							c["lnbs"].append(e);
+							lnbsAdded++;
+						}
+				}
+				if (c == t.config)
+					continue;
+				t.config = c;
+				t.fe->secState() = evo::sec::State(); // everything goes out again
+				settings_["tuners"][t.key()] = c;
+				changed++;
+			}
+			if (changed)
+				ctx_->settings().save(settings_);
+			ctx_->log().info("Tunereinstellungen aus " + feConf + " (" + mode + "): " + std::to_string(changed) + " Tuner geändert");
+			Json::Value j;
+			j["mode"] = mode;
+			j["tunersChanged"] = changed;
+			j["lnbsAdded"] = lnbsAdded;
+			return Response::json(j);
 		});
 		ctx.http().add("GET", "/satellites", [this](const Request &) { return Response::json(satellitesJson()); });
 	}

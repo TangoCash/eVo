@@ -305,8 +305,8 @@ answers.
   `pinned`, stored in `pins.json` per recording id or file path.
 - **What is not asked:** programmes under 15 minutes (by the EPG event).
 - **Keys:** the module's secrets (`tmdbKey`, `tvdbKey`, `tvdbPin`; mode 600,
-  never part of the settings); for TMDB neutrino's `tmdb_api_key` while evo
-  has none. The API takes them on `PUT /api/settings/meta` and answers only
+  never part of the settings); neutrino's `tmdb_api_key` is taken into
+  `tmdbKey` once and on the import from neutrino (below). The API takes them on `PUT /api/settings/meta` and answers only
   `hasKey`/`status` (`POST /api/meta/test/{provider}`). Nothing is shipped
   with a key.
 - **Cache:** answers as JSON files (`q-<hash>.json`, no database), images
@@ -343,16 +343,35 @@ neutrino's files. Tested on the hd51: after `reboot -f` evod, its five
 modules and the browser run 30 s after boot.
 
 Everything evo keeps is in `/var/tuxbox/evo/`: the settings
-(`<module>.json`, `modules.json`, `start.conf`), the channel lists
-(`channels/services.xml`, `bouquets.xml`, `ubouquets.xml` — zapit's XML;
-lists are XML or JSON, never a database), the favourites
-(`channels.json`), the tuners (`dvb.json`), the satellite list
-(`dvb/satellites.xml`) and the EPG cache (`epg/`, unless `cacheDir` puts it
-on a disk). From neutrino evo only takes copies: the channel lists and
-satellites.xml the first time (none in evo's directory yet), the lists
-again on `POST /api/channels/import` (after a scan in neutrino; event
-`channels`), the tuner settings from `zapit/frontend.conf` once per tuner.
-Neither reads or writes neutrino's files at run time.
+(`<module>.json`, `modules.json`, `start.conf`; keys in
+`<module>.secret.json`), the channel lists (`channels/services.json` —
+transponders and their channels — and `channels/bouquets.json` — the lists
+with their kind `user` or `provider`; JSON, never a database), the
+favourites (`channels.json`), the tuners (`dvb.json`) and the EPG cache
+(`epg/`, unless `cacheDir` puts it on a disk).
+
+**Taken from neutrino:** each module takes what it needs from neutrino
+into its own files when it has none of its own yet, and again on
+`POST /api/<module>/import {mode}` — Empfang → "Von Neutrino übernehmen"
+calls every installed one and asks first: **merge** (neutrino's channels
+and lists added to evo's, lists of the same name and kind get what they
+lack, neutrino's "Favoriten" list into evo's favourites, missing settings
+filled in) or **overwrite** (neutrino's replace evo's; evo's favourites
+stay as far as their channels are left).
+
+| Module | From neutrino | Into |
+|---|---|---|
+| channels | `zapit/services.xml`, `ubouquets.xml`, `bouquets.xml` (hidden lists kept, not shown) | `channels/services.json`, `channels/bouquets.json`; favourites from a "Favorit…" list once |
+| dvb | `zapit/frontend.conf` per tuner (merge: satellites the tuner lacks) | `dvb.json` |
+| recordings | `network_nfs_recordingdir` | `recordings.json` `dir` |
+| weather | `weather_location`, `weather_city`, `weather_api_key`, `weather_api_version` (when `weather_enabled`) | `weather.json`, `weather.secret.json` |
+| metadata | `tmdb_api_key` (when `tmdb_enabled`) | `metadata.secret.json` |
+
+After that evo neither reads nor writes neutrino's files at run time — with
+one exception: the satellite names come from neutrino's
+`/var/tuxbox/config/satellites.xml` as it is (read only, setting
+`satellitesXml`). `GET /api/channels/import` tells when evo last took the
+lists and whether neutrino's are newer.
 
 The interface shows the lists in two groups, as neutrino keeps them
 (`ui/src/lib/bouquets.ts`): **Favoriten** — evo's favourites, the user's
@@ -504,9 +523,9 @@ Files: `<dir>/<channel>_<title>_<YYYYMMDD_HHMMSS>.ts`, beside it
 `<same>.json` (title, subtitle, description, channel, start, duration,
 resume position) and `<same>.xml` in neutrino's format, so neutrino's movie
 browser shows evo's recordings; neutrino's own recordings (.ts + .xml)
-appear in evo's list (title, length, bookmark). `dir` defaults to
-neutrino's `network_nfs_recordingdir`, else `/media/hdd/movie` and kin
-(`GET/PUT /api/settings/recordings`). The title comes from the EPG
+appear in evo's list (title, length, bookmark). `dir` is taken from
+neutrino's `network_nfs_recordingdir` when the module has none, else
+`/media/hdd/movie` and kin (`GET/PUT /api/settings/recordings`). The title comes from the EPG
 (service `epg`, `Guide::at`); REC in live TV and `POST /recordings/now`
 record to the end of the running programme + 10 min (else two hours).
 
@@ -624,11 +643,11 @@ box (it would take it off the network).
 
 ### Weather: the weather module
 The current weather for the home screen (`GET /api/weather`: `{location,
-temperature, condition}` or null). The place: the module's settings, else
-neutrino's (`weather_enabled`, `weather_location`, `weather_city`); with
-neither nothing is fetched. With an API key (the module's secret, else
-neutrino's `weather_api_key`; `weather_api_version` 3.0 = One Call)
-OpenWeatherMap, without one Open-Meteo (no key). Every 20 minutes on its
+temperature, condition}` or null). The place: the module's settings
+(neutrino's `weather_location`/`weather_city` taken into them, see "Taken
+from neutrino"); without one nothing is fetched. With an API key (the
+module's secret; `apiVersion` 3.0 = One Call) OpenWeatherMap, without one
+Open-Meteo (no key). Every 20 minutes on its
 own thread (5 after a failure). `GET/PUT /api/settings/weather`
 (`{city}` looks the coordinates up with Open-Meteo's geocoding, `{}` goes
 back to neutrino's place, `{disabled: true}` turns it off). HTTP(S) for

@@ -1,0 +1,234 @@
+// Host test of the channels module (build/modules/channels.so) against a
+// small zapit directory: the import when evo has no lists (services.json,
+// bouquets.json written, favourites from neutrino's "Favoriten"), then
+// POST /channels/import with "merge" and "overwrite" after neutrino's lists
+// changed.
+//   build/test/channels_test <dir with channels.so>
+#include "core.h"
+
+#include <cstdio>
+#include <fstream>
+#include <iostream>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int failures = 0;
+#define CHECK(c)                                                              \
+	do {                                                                      \
+		if (!(c)) {                                                           \
+			std::cerr << __FILE__ << ":" << __LINE__ << ": FAILED: " #c "\n"; \
+			failures++;                                                       \
+		}                                                                     \
+	} while (0)
+
+using namespace evo;
+
+static std::string tempDir()
+{
+	char tmpl[] = "/tmp/evo-channels-test-XXXXXX";
+	return mkdtemp(tmpl);
+}
+
+static void write(const std::string &path, const std::string &text)
+{
+	std::ofstream(path) << text;
+}
+
+static bool exists(const std::string &p)
+{
+	struct stat st;
+	return stat(p.c_str(), &st) == 0;
+}
+
+static Request req(const std::string &method, const std::string &path, Json::Value body = Json::Value())
+{
+	Request r;
+	r.method = method;
+	r.path = path.substr(0, path.find('?'));
+	if (path.find('?') != std::string::npos) {
+		std::string q = path.substr(path.find('?') + 1);
+		r.query[q.substr(0, q.find('='))] = q.substr(q.find('=') + 1);
+	}
+	r.body = body;
+	return r;
+}
+
+// Das Erste HD and arte HD on one transponder, ZDF HD on another, a radio
+// channel; ids s192-1-3fb-283d, s192-1-3fb-283e, s192-1-3f3-2b66, s192-1-3fb-2feb
+static const char *services1 = R"(<?xml version="1.0" encoding="UTF-8"?>
+<zapit api="4">
+	<sat name="Astra 19.2E" position="192" diseqc="-1" uncommited="-1">
+		<TS id="03fb" on="0001" frq="11494000" inv="2" sr="22000000" fec="3" pol="0" mod="2" sys="1">
+			<S i="283d" n="Das Erste HD" v="1601" a="1602" p="1601" pmt="1600" tx="1603" t="19" vt="1" s="0" num="1" f="0"/>
+			<S i="283e" n="arte HD" v="1611" a="1612" p="1611" pmt="1610" t="19" vt="1" s="0" num="5" f="0"/>
+			<S i="2feb" n="Bayern 3" a="1702" p="1702" pmt="1700" t="2" s="0" num="1" f="0"/>
+		</TS>
+		<TS id="03f3" on="0001" frq="11362000" inv="2" sr="22000000" fec="2" pol="0" mod="2" sys="1">
+			<S i="2b66" n="ZDF HD" v="6110" a="6120" p="6110" pmt="6100" t="19" vt="1" s="0" num="2" f="0"/>
+		</TS>
+	</sat>
+</zapit>
+)";
+
+static const char *ubouquets1 = R"(<?xml version="1.0" encoding="UTF-8"?>
+<zapit>
+	<Bouquet name="Favoriten" hidden="0" locked="0">
+		<S i="2b66" t="3f3" on="1" s="192" frq="11362" n="ZDF HD"/>
+	</Bouquet>
+	<Bouquet name="Kultur" hidden="0" locked="0">
+		<S i="283e" t="3fb" on="1" s="192" frq="11494" n="arte HD"/>
+	</Bouquet>
+	<Bouquet name="Versteckt" hidden="1" locked="0">
+		<S i="283d" t="3fb" on="1" s="192" frq="11494" n="Das Erste HD"/>
+	</Bouquet>
+</zapit>
+)";
+
+static const char *bouquets1 = R"(<?xml version="1.0" encoding="UTF-8"?>
+<zapit>
+	<Bouquet type="0" bqID="0" name="ARD" hidden="0" locked="0">
+		<S i="283d" t="3fb" on="1" s="192" frq="11494"/>
+		<S i="2feb" t="3fb" on="1" s="192" frq="11494"/>
+	</Bouquet>
+</zapit>
+)";
+
+// after a scan in neutrino: 3sat HD new on ZDF's transponder, ZDF HD renamed,
+// arte HD gone from "Kultur" but 3sat HD there, a new list, 3sat in the favourites
+static const char *services2 = R"(<?xml version="1.0" encoding="UTF-8"?>
+<zapit api="4">
+	<sat name="Astra 19.2E" position="192" diseqc="-1" uncommited="-1">
+		<TS id="03fb" on="0001" frq="11494000" inv="2" sr="22000000" fec="3" pol="0" mod="2" sys="1">
+			<S i="283d" n="Das Erste HD" t="19" s="0" num="1" f="0"/>
+		</TS>
+		<TS id="03f3" on="0001" frq="11362000" inv="2" sr="22000000" fec="2" pol="0" mod="2" sys="1">
+			<S i="2b66" n="ZDF HD neu" t="19" s="0" num="2" f="0"/>
+			<S i="2b8e" n="3sat HD" t="19" s="0" num="3" f="0"/>
+		</TS>
+	</sat>
+</zapit>
+)";
+
+static const char *ubouquets2 = R"(<?xml version="1.0" encoding="UTF-8"?>
+<zapit>
+	<Bouquet name="Favoriten" hidden="0" locked="0">
+		<S i="2b66" t="3f3" on="1" s="192" frq="11362"/>
+		<S i="2b8e" t="3f3" on="1" s="192" frq="11362"/>
+	</Bouquet>
+	<Bouquet name="Kultur" hidden="0" locked="0">
+		<S i="2b8e" t="3f3" on="1" s="192" frq="11362"/>
+	</Bouquet>
+	<Bouquet name="Neu" hidden="0" locked="0">
+		<S i="283d" t="3fb" on="1" s="192" frq="11494"/>
+	</Bouquet>
+</zapit>
+)";
+
+int main(int argc, char **argv)
+{
+	std::string from = argc > 1 ? argv[1] : "build/modules";
+	std::string mods = tempDir(), conf = tempDir(), zapit = tempDir();
+	// only the channels module: the others would look for devices
+	{
+		std::ifstream in(from + "/channels.so", std::ios::binary);
+		std::ofstream out(mods + "/channels.so", std::ios::binary);
+		out << in.rdbuf();
+	}
+	write(zapit + "/services.xml", services1);
+	write(zapit + "/ubouquets.xml", ubouquets1);
+	write(zapit + "/bouquets.xml", bouquets1);
+	Json::Value settings;
+	settings["importFrom"] = zapit;
+	{
+		Json::StreamWriterBuilder wb;
+		std::ofstream(conf + "/channels.json") << Json::writeString(wb, settings);
+	}
+	std::string data = conf + "/channels";
+	mkdir(data.c_str(), 0755);
+	// an earlier evo's copy of zapit's files: removed with the import
+	write(data + "/services.xml", services1);
+
+	RouteTable routes;
+	EventBus events;
+	ServiceRegistry services;
+	ModuleHost::Paths p;
+	p.modules = mods;
+	p.config = p.data = conf;
+	ModuleHost host(p, routes, events, services);
+	CHECK(host.loadDirectory() == 1);
+	host.startAll();
+	CHECK(host.running("channels"));
+
+	/* ---- evo had no lists: neutrino's */
+	CHECK(exists(data + "/services.json"));
+	CHECK(exists(data + "/bouquets.json"));
+	CHECK(!exists(data + "/services.xml"));
+	Response r = routes.dispatch(req("GET", "/api/bouquets"));
+	CHECK(r.status == 200);
+	// fav, all-tv, u1 (Favoriten), u2 (Kultur), p1 (ARD); the hidden list not
+	std::vector<std::string> ids;
+	for (const auto &b : r.body)
+		ids.push_back(b["id"].asString());
+	CHECK((ids == std::vector<std::string>{"fav", "all-tv", "u1-tv", "u2-tv", "p1-tv"}));
+	CHECK(r.body[3]["kind"].asString() == "user" && r.body[4]["kind"].asString() == "provider");
+	r = routes.dispatch(req("GET", "/api/bouquets/fav/channels"));
+	CHECK(r.body.size() == 1 && r.body[0]["name"].asString() == "ZDF HD");
+	r = routes.dispatch(req("GET", "/api/bouquets/all-tv/channels"));
+	CHECK(r.body.size() == 3 && r.body[0]["name"].asString() == "Das Erste HD");
+	r = routes.dispatch(req("GET", "/api/bouquets?radio=true"));
+	CHECK(r.body.size() == 2 && r.body[1]["id"].asString() == "p1-radio");
+	r = routes.dispatch(req("GET", "/api/channels/import"));
+	CHECK(r.body["mode"].asString() == "first" && r.body["channels"].asInt() == 4 && r.body["available"].asBool());
+
+	/* ---- the lists from evo's own files after a restart */
+	host.stopAll();
+	host.startAll();
+	CHECK(host.running("channels"));
+	r = routes.dispatch(req("GET", "/api/bouquets/u2-tv/channels"));
+	CHECK(r.body.size() == 1 && r.body[0]["name"].asString() == "arte HD");
+	r = routes.dispatch(req("GET", "/api/channels/s192-1-3fb-283d"));
+	CHECK(r.status == 200 && r.body["position"].asString() == "19.2°E");
+
+	/* ---- a scan in neutrino, then merge */
+	write(zapit + "/services.xml", services2);
+	write(zapit + "/ubouquets.xml", ubouquets2);
+	unlink((zapit + "/bouquets.xml").c_str());
+	Json::Value b;
+	b["mode"] = "sideways";
+	CHECK(routes.dispatch(req("POST", "/api/channels/import", b)).status == 400);
+	b["mode"] = "merge";
+	r = routes.dispatch(req("POST", "/api/channels/import", b));
+	CHECK(r.status == 200);
+	CHECK(r.body["channelsAdded"].asInt() == 1);   // 3sat HD
+	CHECK(r.body["channelsUpdated"].asInt() == 1); // ZDF HD renamed
+	CHECK(r.body["listsAdded"].asInt() == 1);      // Neu
+	CHECK(r.body["listsGrown"].asInt() == 2);      // Favoriten, Kultur
+	CHECK(r.body["favoritesAdded"].asInt() == 1);  // 3sat HD
+	CHECK(r.body["channels"].asInt() == 5);        // arte HD and Bayern 3 stay
+	r = routes.dispatch(req("GET", "/api/bouquets/u2-tv/channels"));
+	CHECK(r.body.size() == 2 && r.body[0]["name"].asString() == "arte HD" && r.body[1]["name"].asString() == "3sat HD");
+	r = routes.dispatch(req("GET", "/api/bouquets/fav/channels"));
+	CHECK(r.body.size() == 2 && r.body[0]["name"].asString() == "ZDF HD neu");
+	r = routes.dispatch(req("GET", "/api/bouquets"));
+	ids.clear();
+	for (const auto &x : r.body)
+		ids.push_back(x["id"].asString());
+	// the hidden list keeps its id (u3), the new one follows it
+	CHECK((ids == std::vector<std::string>{"fav", "all-tv", "u1-tv", "u2-tv", "p1-tv", "u4-tv"}));
+
+	/* ---- overwrite: neutrino's lists only, evo's favourites as far as left */
+	b["mode"] = "overwrite";
+	r = routes.dispatch(req("POST", "/api/channels/import", b));
+	CHECK(r.status == 200 && r.body["channels"].asInt() == 3 && r.body["lists"].asInt() == 3);
+	r = routes.dispatch(req("GET", "/api/bouquets/u2-tv/channels"));
+	CHECK(r.body.size() == 1 && r.body[0]["name"].asString() == "3sat HD");
+	CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3fb-283e")).status == 404); // arte HD gone
+	r = routes.dispatch(req("GET", "/api/bouquets/fav/channels"));
+	CHECK(r.body.size() == 2);
+	r = routes.dispatch(req("GET", "/api/channels/import"));
+	CHECK(r.body["mode"].asString() == "overwrite");
+
+	host.stopAll();
+	std::cerr << (failures ? std::to_string(failures) + " check(s) failed\n" : "channels: all checks passed\n");
+	return failures ? 1 : 0;
+}

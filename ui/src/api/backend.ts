@@ -3,6 +3,8 @@
 import type {
 	CaInfo,
 	PlaybackInfo,
+	NeutrinoImportInfo,
+	NeutrinoImportPart,
 	PipPosition,
 	PipSize,
 	PipState,
@@ -87,6 +89,10 @@ export interface Backend {
 	addTimer(t: { type: Timer['type']; channelId: string; eventId?: string; start: number; end: number; title: string; repeat: Timer['repeat'] }): Promise<Timer>;
 	deleteTimer(id: string): Promise<void>;
 	recordNow(): Promise<void>;
+
+	// neutrino's lists and settings into evo's own files
+	neutrinoImportInfo(): Promise<NeutrinoImportInfo>;
+	importFromNeutrino(part: NeutrinoImportPart, mode: 'overwrite' | 'merge'): Promise<Record<string, unknown>>;
 
 	// picture in picture (module pip)
 	pip(): Promise<PipState>;
