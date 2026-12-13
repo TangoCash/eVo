@@ -82,6 +82,7 @@ Rules:
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
 | `media` | player | – | `media` | – (/proc/mounts) |
 | `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1); lib decoder, demux, psi |
+| `theme` | – | – | `themes` | – (theme.json) |
 | `ait` | – | dvb | `hbbtv` | – (AIT section filter on the live demux); lib demux, psi, eit |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
@@ -128,6 +129,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
+| `theme` | three colour themes (eVo, Glut, Nordlicht), switched at once, kept for the next start | themes that change the layout |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | starting an application (no HbbTV browser under evo yet); DSMCC object carousels |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
@@ -184,6 +186,7 @@ asks once at start and again on the `modules` event:
 | `network` / `update` | no network / update rows in System |
 | `weather` | no weather on Home |
 | `favorites` | no Favoriten tile, no favourites row on Home |
+| `themes` | no section "Darstellung", the default colours (eVo) |
 | `hbbtv` | no HbbTV badge and application line in the infobar |
 | `channel-logos` | monograms instead of logos (IPTV channels keep their playlist logos) |
 

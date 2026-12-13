@@ -22,7 +22,7 @@
 	font-size: var(--f-2xl);
 	font-weight: 800;
 	letter-spacing: -0.04em;
-	background: linear-gradient(90deg, #e8f4ff 0%, #9cc9ff 50%, #b49cff 100%);
+	background: var(--g-title);
 	-webkit-background-clip: text;
 	color: transparent;
 }
@@ -99,11 +99,11 @@
 	padding-top: 56.25%;
 	border-radius: var(--r-xl);
 	background: transparent;
-	box-shadow: 0 0 0 300vmax #080b0f;
+	box-shadow: 0 0 0 300vmax var(--c-page-shade);
 }
 
 body.evo-desktop .home__video {
-	background: linear-gradient(135deg, #24384f 0%, #1a2230 40%, #2c2240 100%);
+	background: linear-gradient(135deg, var(--c-tint-2) 0%, var(--c-surface-1) 45%, var(--c-tint) 100%);
 }
 
 .home__radio,
@@ -114,7 +114,7 @@ body.evo-desktop .home__video {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: radial-gradient(ellipse at 50% 40%, #1b2433 0%, #0a0c10 70%);
+	background: radial-gradient(ellipse at 50% 40%, var(--c-tint) 0%, var(--c-base) 70%);
 }
 
 .home__preview-info {
@@ -282,7 +282,7 @@ body.evo-desktop .home__video {
 }
 
 .tile:focus .tile__icon {
-	color: #2b6fb0;
+	color: var(--c-accent-deep);
 }
 
 .tile:focus .tile__hint {
@@ -324,7 +324,7 @@ body.evo-desktop .home__video {
 }
 
 .fcard--on {
-	box-shadow: inset 0 0 0 1px rgba(124, 196, 255, 0.5);
+	box-shadow: inset 0 0 0 1px var(--c-accent-line);
 }
 
 .fcard__text {

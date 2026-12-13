@@ -2,6 +2,7 @@
  * toasts. Screens read it with useApp(). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Backend } from '../api/backend';
+import { applyTheme, DEFAULT_THEME } from './theme';
 import type { AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
@@ -93,6 +94,12 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [metaInEpg, setMetaInEpg] = useState(false);
 	const [modules, setModules] = useState<Modules | null>(null);
 	const features = useMemo(() => (modules ? new Set(modules.features) : null), [modules]);
+	// without the theme module the default colours; with it (again) its choice
+	const hasThemes = features ? features.has('themes') : null;
+	useEffect(() => {
+		if (hasThemes === false) applyTheme(DEFAULT_THEME);
+		else if (hasThemes) api.themeSettings().then((t) => applyTheme(t.theme), () => undefined);
+	}, [api, hasThemes]);
 	const [settings, setSettings] = useState({ infobarSeconds: 5, zapDigitsSeconds: 2 });
 	// ?screen=home|guide|recordings|favorites|iptv|settings opens that screen
 	// at start (development, and browsers that keep MENU for themselves)
@@ -158,6 +165,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			else if (e.type === 'theme') applyTheme(e.theme);
 			else if (e.type === 'ait') {
 				const { type: _t, ...state } = e;
 				setAitState(state);

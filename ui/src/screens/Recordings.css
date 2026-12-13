@@ -99,7 +99,7 @@
 	align-items: center;
 	justify-content: center;
 	border-radius: var(--r-sm);
-	background: linear-gradient(135deg, #263548 0%, #1a1f29 100%);
+	background: linear-gradient(135deg, var(--c-tint-2) 0%, var(--c-surface-2) 100%);
 	color: var(--c-text-2);
 	flex: none;
 }
@@ -200,7 +200,7 @@
 }
 
 .mrow__icon--video {
-	color: #b49cff;
+	color: var(--c-accent-2);
 }
 
 .mrow__icon--audio {

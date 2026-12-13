@@ -11,7 +11,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--s-4);
-	background: radial-gradient(ellipse at 50% 40%, #1b2433 0%, #0a0c10 60%, #050608 100%);
+	background: radial-gradient(ellipse at 50% 40%, var(--c-tint) 0%, var(--c-base) 60%, var(--c-void) 100%);
 }
 
 .livetv__radio-name {

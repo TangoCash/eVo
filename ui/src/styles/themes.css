@@ -1,0 +1,70 @@
+/* Colour themes (module theme): html[data-theme] overrides the colours of
+ * tokens.css, which is the theme "eVo". Ids as in
+ * backend/modules/theme/theme.cpp. Remote colour keys and the live/record
+ * reds stay the same everywhere: they mean the buttons and states. */
+
+/* Glut: warm dark, amber and coral */
+html[data-theme='glut'] {
+	--c-void: #0a0706;
+	--c-base: #110c0a;
+	--c-surface-1: #1a1310;
+	--c-surface-2: #231a16;
+	--c-surface-3: #2d221d;
+	--c-line: rgba(255, 236, 220, 0.08);
+	--c-line-strong: rgba(255, 236, 220, 0.16);
+
+	--c-glass: rgba(20, 13, 10, 0.78);
+	--c-glass-strong: rgba(16, 11, 8, 0.9);
+	--c-glass-light: rgba(46, 33, 27, 0.62);
+
+	--c-text: #f8f1ec;
+	--c-text-2: #cbbdb3;
+	--c-text-3: #928178;
+	--c-text-inverse: #110c0a;
+
+	--c-accent: #ffb45e;
+	--c-accent-strong: #ffd29e;
+	--c-accent-soft: rgba(255, 180, 94, 0.16);
+	--c-accent-2: #ff7a6b;
+	--c-accent-line: rgba(255, 180, 94, 0.45);
+	--c-accent-deep: #b35d12;
+	--c-tint: #33221a;
+	--c-tint-2: #3a271d;
+
+	--g-title: linear-gradient(90deg, #fff1e2 0%, #ffc98a 50%, var(--c-accent-2) 100%);
+	--g-page: linear-gradient(180deg, #0b0807 0%, #130d0b 100%);
+	--c-page-shade: #0d0907;
+}
+
+/* Nordlicht: deep petrol, mint and sky blue */
+html[data-theme='nordlicht'] {
+	--c-void: #040808;
+	--c-base: #081010;
+	--c-surface-1: #0e1818;
+	--c-surface-2: #142222;
+	--c-surface-3: #1b2c2c;
+	--c-line: rgba(220, 255, 246, 0.08);
+	--c-line-strong: rgba(220, 255, 246, 0.16);
+
+	--c-glass: rgba(7, 16, 16, 0.78);
+	--c-glass-strong: rgba(6, 13, 13, 0.9);
+	--c-glass-light: rgba(22, 40, 40, 0.62);
+
+	--c-text: #eef8f6;
+	--c-text-2: #adc3bf;
+	--c-text-3: #738b87;
+	--c-text-inverse: #081010;
+
+	--c-accent: #5ee6c0;
+	--c-accent-strong: #a2f3dc;
+	--c-accent-soft: rgba(94, 230, 192, 0.16);
+	--c-accent-2: #6fb8ff;
+	--c-accent-line: rgba(94, 230, 192, 0.45);
+	--c-accent-deep: #0f7f63;
+	--c-tint: #113029;
+	--c-tint-2: #15362f;
+
+	--g-title: linear-gradient(90deg, #e6fff8 0%, #8ff0d4 50%, var(--c-accent-2) 100%);
+	--g-page: linear-gradient(180deg, #050a0a 0%, #091312 100%);
+	--c-page-shade: #060c0c;
+}

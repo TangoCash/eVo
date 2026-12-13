@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, Timer, Tuner, TunerConfig, Weather } from './types';
+import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, ThemeSettings, Timer, Tuner, TunerConfig, Weather } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -54,6 +54,10 @@ export interface Backend {
 	// neutrino's lists and settings into evo's own files
 	neutrinoImportInfo(): Promise<NeutrinoImportInfo>;
 	importFromNeutrino(part: NeutrinoImportPart, mode: 'overwrite' | 'merge'): Promise<Record<string, unknown>>;
+
+	// colour themes (module theme)
+	themeSettings(): Promise<ThemeSettings>;
+	setTheme(id: string): Promise<ThemeSettings>;
 
 	// HbbTV applications of the live channel (module ait)
 	ait(): Promise<AitState>;

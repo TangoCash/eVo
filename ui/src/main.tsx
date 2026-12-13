@@ -3,7 +3,11 @@ import { createClient } from './api/client';
 import { createMock } from './api/mock';
 import { App } from './App';
 import './styles/tokens.css';
+import './styles/themes.css';
 import './styles/base.css';
+import { applyStoredTheme } from './lib/theme';
+
+applyStoredTheme();
 
 // ?lite: debug switch, see styles/base.css
 if (new URLSearchParams(location.search).has('lite')) document.documentElement.classList.add('lite');

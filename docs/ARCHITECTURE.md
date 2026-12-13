@@ -759,6 +759,23 @@ interface shows its monograms, as before. Checked on the hd51: neutrino's
 3356 logos, 640 of the 2896 TV channels have one; the whole TV list in
 0.26 s (0.13 s cached).
 
+### Colour themes: the theme module
+The interface's colours are tokens (ui/src/styles/tokens.css, the theme
+"eVo"); ui/src/styles/themes.css overrides them per theme on
+`html[data-theme=<id>]`: "Glut" (warm dark, amber and coral) and
+"Nordlicht" (deep petrol, mint and sky blue). Component CSS uses the tokens
+only for what a theme changes (accent and its second colour, gradients,
+the tint of backdrops, page backgrounds); the remote's colour keys and the
+live/record reds stay the same in every theme. modules/theme knows the
+themes (id, title, hint, swatch colours) and keeps the chosen one in
+`theme.json`: `GET /api/settings/theme` {theme, themes}, `PUT` {theme},
+event `theme`. The interface sets `data-theme` on the answer and on the
+event (Settings → Darstellung switches at once) and keeps the id in
+localStorage, so the next start paints in it before evod answers; without
+the module it falls back to eVo. Themes change colours only: tokens for
+radii, spacing and sizes would allow more, the structure of the screens is
+React's.
+
 ### HbbTV applications: the ait module
 modules/ait reads the Application Information Table (ETSI TS 102 809) of
 the live channel: on the dvb module's `pmt` event it takes the PID of the

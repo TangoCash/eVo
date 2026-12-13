@@ -10,6 +10,7 @@
 import { ApiError, type Backend } from './backend';
 import type {
 	AitState,
+	ThemeInfo,
 	Bouquet,
 	Channel,
 	Current,
@@ -275,6 +276,14 @@ let volume = { volume: 42, muted: false };
 const listeners = new Set<(e: ServerEvent) => void>();
 const emit = (e: ServerEvent) => listeners.forEach((l) => l(e));
 
+/* MOCK: the themes of backend/modules/theme/theme.cpp */
+const THEMES: ThemeInfo[] = [
+	{ id: 'evo', title: 'eVo', hint: 'Anthrazit und Eisblau', colors: ['#0b0d10', '#191d23', '#7cc4ff', '#b49cff'] },
+	{ id: 'glut', title: 'Glut', hint: 'Warmes Dunkel, Bernstein und Koralle', colors: ['#110c0a', '#221a16', '#ffb45e', '#ff7a6b'] },
+	{ id: 'nordlicht', title: 'Nordlicht', hint: 'Tiefes Petrol, Mint und Himmelblau', colors: ['#081010', '#142121', '#5ee6c0', '#6fb8ff'] },
+];
+let theme = 'evo';
+
 /** MOCK: the public broadcasters on satellite signal an HbbTV start application */
 function aitOf(ch: Channel): AitState {
 	const apps: AitState['apps'] =
@@ -413,6 +422,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['metadata', 'Film- & Serieninfos (TMDB, TheTVDB)', [], ['epg', 'recordings', 'media'], ['tmdb', 'tvdb']],
 	['weather', 'Wetter', [], [], ['weather']],
 	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
+	['theme', 'Farbschemata', [], [], ['themes']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
 ];
@@ -602,6 +612,13 @@ export function createMock(): Backend {
 		},
 
 		current: () => delay(currentState(), 60),
+		themeSettings: () => delay({ theme, themes: THEMES }),
+		async setTheme(id) {
+			if (!THEMES.some((t) => t.id === id)) throw new ApiError(400, 'unknown-theme', id);
+			theme = id;
+			emit({ type: 'theme', theme });
+			return delay({ theme, themes: THEMES });
+		},
 		ait: () => {
 			const ch = channels.find((c) => c.id === currentId);
 			return delay(ch ? aitOf(ch) : { channelId: '', apps: [], autostart: null });

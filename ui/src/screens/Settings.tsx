@@ -1,7 +1,7 @@
 /* Settings: sections on the left (focus shows them), the section's rows on
  * the right. Each section lives in screens/settings/. */
 import { useState } from 'react';
-import { Antenna, CalendarClock, Clapperboard, Info, KeyRound, ListOrdered, MonitorCog, Settings as Cog, SlidersHorizontal } from 'lucide-react';
+import { Antenna, CalendarClock, Clapperboard, Info, KeyRound, ListOrdered, MonitorCog, Palette, Settings as Cog, SlidersHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
@@ -16,6 +16,7 @@ import { DecryptionSettings } from './settings/Decryption';
 import { PictureSoundSettings } from './settings/PictureSound';
 import { SystemSettingsSection } from './settings/System';
 import { InfoSection } from './settings/Info';
+import { AppearanceSettings } from './settings/Appearance';
 import './settings/settings.css';
 
 interface Section {
@@ -35,6 +36,7 @@ const SECTIONS: Section[] = [
 	{ id: 'metadata', label: 'Film- & Serieninfos', hint: 'TMDB, TheTVDB', icon: Clapperboard, view: () => <MetadataSettings />, needs: ['tmdb', 'tvdb'] },
 	{ id: 'decryption', label: 'Entschlüsselung', hint: 'Softcams, CI-Module', icon: KeyRound, view: () => <DecryptionSettings />, needs: ['softcam', 'ci'] },
 	{ id: 'av', label: 'Bild & Ton', hint: 'Auflösung, Format, Audio', icon: MonitorCog, view: () => <PictureSoundSettings />, needs: ['player'] },
+	{ id: 'appearance', label: 'Darstellung', hint: 'Farbschema', icon: Palette, view: () => <AppearanceSettings />, needs: ['themes'] },
 	{ id: 'system', label: 'System', hint: 'Sprache, Netzwerk, Updates', icon: SlidersHorizontal, view: () => <SystemSettingsSection /> },
 	{ id: 'info', label: 'Info', hint: 'Gerät, Speicher, Quellen', icon: Info, view: () => <InfoSection /> },
 ];

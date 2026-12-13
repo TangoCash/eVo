@@ -110,6 +110,19 @@ export interface AitApp {
 	boundaries: string[];
 }
 
+/** a colour theme (module theme); colors: background, surface, accent, second accent */
+export interface ThemeInfo {
+	id: string;
+	title: string;
+	hint: string;
+	colors: string[];
+}
+
+export interface ThemeSettings {
+	theme: string;
+	themes: ThemeInfo[];
+}
+
 /** the AIT of the live channel (GET /ait, event ait); apps empty: none */
 export interface AitState {
 	channelId: string;
@@ -399,6 +412,8 @@ export type ServerEvent =
 	| { type: 'signal'; signal: Signal }
 	/** the live picture's size once the decoder knows it, and when it changes */
 	| { type: 'video'; channelId: string; video: NonNullable<Current['video']> }
+	/** another colour theme was chosen (module theme) */
+	| { type: 'theme'; theme: string }
 	/** the weather module has new data */
 	| ({ type: 'weather' } & Weather)
 	| { type: 'standby'; on: boolean }

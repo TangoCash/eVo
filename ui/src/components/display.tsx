@@ -46,7 +46,7 @@ export function ChannelLogo({ channel, size = 'md' }: { channel: Channel | null 
 	}
 	const m = monogram(channel.name);
 	return (
-		<span className={`logo logo--${size}`} style={{ background: `linear-gradient(135deg, ${colorOf(channel.name)} 0%, #1a1e25 100%)` }}>
+		<span className={`logo logo--${size}`} style={{ background: `linear-gradient(135deg, ${colorOf(channel.name)} 0%, var(--c-surface-2) 100%)` }}>
 			<span className={`logo__mono ${m.length > 4 ? 'logo__mono--long' : ''}`}>{m}</span>
 		</span>
 	);

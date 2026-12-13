@@ -3,6 +3,8 @@
  * Sizes are rem; the root font size follows the viewport width (base.css),
  * so 1rem = 16px at 1920x1080, 10.67px at 1280x720, 32px at 3840x2160.
  * No backdrop-filter anywhere: the box rasterises the page without the GPU.
+ * These are the theme "eVo"; styles/themes.css overrides the colours per
+ * theme (html[data-theme], module theme).
  */
 :root {
 	/* surfaces: anthracite to black */
@@ -29,6 +31,15 @@
 	--c-accent: #7cc4ff;
 	--c-accent-strong: #a9d8ff;
 	--c-accent-soft: rgba(124, 196, 255, 0.16);
+	/* second accent: the far end of the accent gradients */
+	--c-accent-2: #b49cff;
+	/* frames of selected cards */
+	--c-accent-line: rgba(124, 196, 255, 0.45);
+	/* the accent on the white focus fill */
+	--c-accent-deep: #2b6fb0;
+	/* the theme's tint in backdrops (no picture, radio, live EPG cell) */
+	--c-tint: #1b2433;
+	--c-tint-2: #1f2a38;
 	--c-live: #ff5a66;
 	--c-rec: #ff3b4a;
 	--c-ok: #5fd4a0;
@@ -41,8 +52,13 @@
 	--c-key-yellow: #f5c542;
 	--c-key-blue: #4f8ff7;
 
-	/* progress */
-	--g-progress: linear-gradient(90deg, #7cc4ff 0%, #b49cff 100%);
+	/* gradients */
+	--g-accent: linear-gradient(90deg, var(--c-accent) 0%, var(--c-accent-2) 100%);
+	--g-progress: var(--g-accent);
+	--g-title: linear-gradient(90deg, #e8f4ff 0%, #9cc9ff 50%, var(--c-accent-2) 100%);
+	/* full-screen pages, and what lies around Home's preview */
+	--g-page: linear-gradient(180deg, #06080a 0%, #0a0d11 100%);
+	--c-page-shade: #080b0f;
 
 	/* type scale (1920 reference: 13 / 15 / 18 / 22 / 28 / 36 / 48 / 64 px) */
 	--f-xs: 0.8125rem;

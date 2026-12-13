@@ -201,7 +201,7 @@
 }
 
 .gev--live {
-	background: #1f2a38;
+	background: var(--c-tint-2);
 }
 
 .gev--past {

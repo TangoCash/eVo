@@ -35,7 +35,7 @@ body {
 /* development in a desktop browser: show a backdrop instead of the video plane */
 body.evo-desktop {
 	cursor: default;
-	background: radial-gradient(ellipse at 30% 20%, #1c2633 0%, #0a0d12 55%, #050608 100%);
+	background: radial-gradient(ellipse at 30% 20%, var(--c-tint) 0%, var(--c-base) 55%, var(--c-void) 100%);
 }
 
 button {
@@ -109,7 +109,7 @@ img {
 	display: flex;
 	flex-direction: column;
 	/* opaque: nothing of the picture (or another OSD) may show through */
-	background: linear-gradient(180deg, #06080a 0%, #0a0d11 100%);
+	background: var(--g-page);
 	animation: page-in var(--t-slow) var(--ease-out);
 }
 
