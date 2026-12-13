@@ -811,7 +811,11 @@ interface shows its monograms, as before. Checked on the hd51: neutrino's
 The interface's colours are tokens (ui/src/styles/tokens.css, the theme
 "eVo"); ui/src/styles/themes.css overrides them per theme on
 `html[data-theme=<id>]`: "Glut" (warm dark, amber and coral) and
-"Nordlicht" (deep petrol, mint and sky blue). Component CSS uses the tokens
+"Nordlicht" (deep petrol, mint and sky blue), "Cupertino" (in the manner of
+Apple's tvOS: black and system greys, system blue, white titles, Home's
+tiles as app icons with the name under the focused one, the live banner as
+a floating card; the font stays Inter, close to SF, which may not be
+shipped) and "Borg" (below). Component CSS uses the tokens
 only for what a theme changes (accent and its second colour, gradients,
 the tint of backdrops, page backgrounds); the remote's colour keys and the
 live/record reds stay the same in every theme. modules/theme knows the

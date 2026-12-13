@@ -129,7 +129,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
-| `theme` | four themes (eVo, Glut, Nordlicht; Borg also with its own fonts and layout), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
+| `theme` | five themes (eVo, Glut, Nordlicht; Cupertino and Borg also with their own layout, Borg with its own fonts), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | starting an application (no HbbTV browser under evo yet); DSMCC object carousels |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |

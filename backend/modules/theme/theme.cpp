@@ -29,6 +29,8 @@ const Theme kThemes[] = {
 	{"evo", "eVo", "Anthrazit und Eisblau", {"#0b0d10", "#191d23", "#7cc4ff", "#b49cff"}},
 	{"glut", "Glut", "Warmes Dunkel, Bernstein und Koralle", {"#110c0a", "#221a16", "#ffb45e", "#ff7a6b"}},
 	{"nordlicht", "Nordlicht", "Tiefes Petrol, Mint und Himmelblau", {"#081010", "#142121", "#5ee6c0", "#6fb8ff"}},
+	// in the manner of Apple's tvOS: app icons on Home, focus as a lift
+	{"cupertino", "Cupertino", "Schwarz und Systemblau, App-Kacheln wie auf dem Apple TV", {"#000000", "#1c1c1e", "#0a84ff", "#5e5ce6"}},
 	// colours, fonts and layout: what a theme can change with CSS alone
 	{"borg", "Borg", "Grün auf Schwarz, eigenes Layout und Schrift", {"#000000", "#061a0f", "#39ff6a", "#c2ff3d"}},
 };

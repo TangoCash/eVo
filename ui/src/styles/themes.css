@@ -411,3 +411,260 @@ html[data-theme='borg'] .theme-preview__chip {
 	top: auto;
 	bottom: calc(var(--safe-y) + 3.5rem);
 }
+
+/* ======================================================================
+ * Cupertino: in the manner of Apple's TV interface (tvOS) — black and
+ * system greys, system blue, plain white titles, large radii, focus as a
+ * lift with a soft shadow instead of a ring. Home's tiles become app icons:
+ * coloured plates, the name only under the focused one. The font stays
+ * Inter (close to SF, which may not be shipped).
+ * ====================================================================== */
+html[data-theme='cupertino'] {
+	--c-void: #000;
+	--c-base: #000;
+	--c-surface-1: #1c1c1e;
+	--c-surface-2: #2c2c2e;
+	--c-surface-3: #3a3a3c;
+	--c-line: rgba(255, 255, 255, 0.1);
+	--c-line-strong: rgba(255, 255, 255, 0.18);
+
+	--c-glass: rgba(28, 28, 30, 0.84);
+	--c-glass-strong: rgba(22, 22, 24, 0.93);
+	--c-glass-light: rgba(58, 58, 60, 0.62);
+
+	--c-text: #fff;
+	--c-text-2: #aeaeb2;
+	--c-text-3: #6e6e73;
+	--c-text-inverse: #000;
+
+	--c-accent: #0a84ff;
+	--c-accent-strong: #409cff;
+	--c-accent-soft: rgba(10, 132, 255, 0.18);
+	--c-accent-2: #5e5ce6;
+	--c-accent-line: rgba(10, 132, 255, 0.55);
+	--c-accent-deep: #0060df;
+	--c-tint: #141c28;
+	--c-tint-2: #182232;
+	--c-live: #ff453a;
+	--c-rec: #ff3b30;
+	--c-ok: #30d158;
+	--c-warn: #ffd60a;
+	--c-error: #ff453a;
+
+	/* white progress on a grey track, titles plain white */
+	--g-progress: linear-gradient(90deg, #fff 0%, #fff 100%);
+	--g-title: linear-gradient(90deg, #fff 0%, #fff 100%);
+	--g-page: linear-gradient(180deg, #000 0%, #0b0b0d 100%);
+	--c-page-shade: #000;
+
+	--r-sm: 0.625rem;
+	--r-md: 1rem;
+	--r-lg: 1.5rem;
+	--r-xl: 2rem;
+
+	--shadow-1: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.45);
+	--shadow-2: 0 1.5rem 3rem rgba(0, 0, 0, 0.65);
+	--ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+html[data-theme='cupertino'] body {
+	letter-spacing: -0.005em;
+}
+
+/* large titles: bold and tight */
+html[data-theme='cupertino'] .home__now-title,
+html[data-theme='cupertino'] .phead__title h1,
+html[data-theme='cupertino'] .settings__title,
+html[data-theme='cupertino'] .infobar__name,
+html[data-theme='cupertino'] .infobar__meta-title,
+html[data-theme='cupertino'] .clist__title {
+	font-weight: 700;
+	letter-spacing: -0.025em;
+}
+
+/* section headers in sentence case, no tracking */
+html[data-theme='cupertino'] .eyebrow {
+	font-size: var(--f-sm);
+	font-weight: 600;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--c-text-2);
+}
+
+html[data-theme='cupertino'] .progress {
+	background: rgba(255, 255, 255, 0.22);
+}
+
+/* focus: white fill as on tvOS buttons, the lift a little stronger */
+html[data-theme='cupertino'] .btn:focus,
+html[data-theme='cupertino'] .phead__tab:focus,
+html[data-theme='cupertino'] .fcard:focus {
+	box-shadow: var(--shadow-2);
+}
+
+/* ------------------------------------------------------------------ home */
+
+html[data-theme='cupertino'] .home__logo {
+	font-size: var(--f-xl);
+	font-weight: 700;
+	letter-spacing: -0.03em;
+}
+
+/* no ring at rest; focused, a thin white edge and a deep shadow */
+html[data-theme='cupertino'] .home__preview::after {
+	box-shadow: none;
+}
+
+html[data-theme='cupertino'] .home__preview:focus::after {
+	box-shadow:
+		0 0 0 0.125rem rgba(255, 255, 255, 0.9),
+		0 1.5rem 3rem rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme='cupertino'] .home__now-title {
+	font-size: var(--f-3xl);
+}
+
+/* the tiles as app icons */
+html[data-theme='cupertino'] .home__tiles {
+	gap: var(--s-6);
+	padding-top: var(--s-2);
+}
+
+html[data-theme='cupertino'] .tile {
+	position: relative;
+	align-items: center;
+	gap: 0;
+	padding: 8.75rem 0 0;
+	background: transparent;
+	box-shadow: none;
+	--plate: linear-gradient(180deg, #8e8e93 0%, #48484a 100%);
+}
+
+html[data-theme='cupertino'] .tile::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 8rem;
+	border-radius: var(--r-lg);
+	background: linear-gradient(170deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 50%), var(--plate);
+	box-shadow: 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45);
+	transition: box-shadow var(--t-med) var(--ease);
+}
+
+html[data-theme='cupertino'] .tile__icon {
+	position: absolute;
+	top: 2.5rem;
+	left: 50%;
+	width: 3rem;
+	height: 3rem;
+	margin: 0 0 0 -1.5rem;
+	color: #fff;
+}
+
+html[data-theme='cupertino'] .tile__label {
+	font-size: var(--f-sm);
+	font-weight: 600;
+	opacity: 0;
+	transition: opacity var(--t-med) var(--ease);
+}
+
+html[data-theme='cupertino'] .tile__hint {
+	display: none;
+}
+
+/* the rule above outweighs .tile:focus: restated */
+html[data-theme='cupertino'] .tile:focus {
+	background: transparent;
+	color: var(--c-text);
+	transform: scale(1.1);
+	box-shadow: none;
+}
+
+html[data-theme='cupertino'] .tile:focus::before {
+	background: linear-gradient(170deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0) 55%), var(--plate);
+	box-shadow: 0 1.5rem 2.5rem rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='cupertino'] .tile:focus .tile__icon {
+	color: #fff;
+}
+
+html[data-theme='cupertino'] .tile:focus .tile__label {
+	opacity: 1;
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-live'] {
+	--plate: linear-gradient(180deg, #3a3a3c 0%, #111 100%);
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-iptv'] {
+	--plate: linear-gradient(180deg, #64d2ff 0%, #0a84ff 100%);
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-guide'] {
+	--plate: linear-gradient(180deg, #ff9f0a 0%, #ff6a00 100%);
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-recordings'] {
+	--plate: linear-gradient(180deg, #ff6961 0%, #d70015 100%);
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-media'] {
+	--plate: linear-gradient(180deg, #da8fff 0%, #8944ab 100%);
+}
+
+html[data-theme='cupertino'] [data-nav-id='tile-favorites'] {
+	--plate: linear-gradient(180deg, #ff6482 0%, #d30f45 100%);
+}
+
+html[data-theme='cupertino'] .fcard {
+	background: var(--c-surface-1);
+	box-shadow: none;
+}
+
+html[data-theme='cupertino'] .fcard--on {
+	box-shadow: inset 0 0 0 0.125rem var(--c-accent-line);
+}
+
+/* ------------------------------------------- live TV: a floating card */
+
+html[data-theme='cupertino'] .infobar::before {
+	height: 45%;
+	background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+html[data-theme='cupertino'] .infobar__panel,
+html[data-theme='cupertino'] .infobar__details,
+html[data-theme='cupertino'] .infobar__meta-panel {
+	padding: var(--s-5) var(--s-6);
+	border-top: none;
+	border-radius: var(--r-xl);
+	background: var(--c-glass);
+	box-shadow: var(--shadow-2);
+}
+
+html[data-theme='cupertino'] .infobar--expanded .infobar__panel {
+	bottom: calc(var(--safe-y) + 14rem);
+}
+
+html[data-theme='cupertino'] .infobar__epg {
+	border-left-color: var(--c-line);
+}
+
+html[data-theme='cupertino'] .infobar__number {
+	color: var(--c-text-2);
+}
+
+html[data-theme='cupertino'] .infobar__top {
+	border-radius: var(--r-full);
+	box-shadow: var(--shadow-1);
+}
+
+/* ---------------------------------------------- channel list: a sheet */
+
+html[data-theme='cupertino'] .clist__panel {
+	box-shadow: var(--shadow-2);
+}
