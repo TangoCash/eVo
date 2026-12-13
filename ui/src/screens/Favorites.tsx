@@ -94,6 +94,9 @@ export function Favorites() {
 			else app.back();
 			return true;
 		}
+		// holding EXIT goes to TV (the shell): a card being moved is put down
+		// and the order saved first
+		if (e.action === 'exit' && moving) endMove();
 		if (e.action === 'green' && !moving) {
 			setAdding(true);
 			return true;

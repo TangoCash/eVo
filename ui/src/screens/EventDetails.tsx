@@ -40,6 +40,8 @@ export function EventDetails({ event, channel, onClose }: { event: EpgEvent; cha
 			wide
 			help="guide/details"
 			onClose={onClose}
+			// RECORD: this programme (the global key would record the live channel)
+			onAction={(e) => (e.action === 'record' && !past && app.has('timers') ? (timer('record'), true) : false)}
 			footer={
 				<>
 					{running && (

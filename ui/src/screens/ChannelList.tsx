@@ -52,7 +52,7 @@ let lastInGroup: Record<string, string> = {};
 // opens there again (else on the channel that plays)
 let lastChannel: Record<string, string> = {};
 
-export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean; initialBouquet?: string; onClose: () => void }) {
+export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio: boolean; initialBouquet?: string; onClose: () => void; onRadio?: () => void }) {
 	const app = useApp();
 	const { api, current, favorites } = app;
 	const ts = useNow(30000) / 1000;
@@ -219,8 +219,9 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				return true;
 			case 'red':
 				if (editable(bouquet)) {
+					// a channel still carried along is put down (and saved) first
+					if (moving) commitMove();
 					setEditing((v) => !v);
-					setMoving(null);
 				} else app.toast(t('Diese Liste ist automatisch sortiert – bearbeiten lassen sich Favoriten und eigene Listen.'));
 				return true;
 			case 'green':
@@ -235,7 +236,9 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				if (sel) app.togglePip(sel.id);
 				return true;
 			case 'radio':
-				return false;
+				// the list of the other kind (TV ↔ radio), as on live TV
+				if (!editing) onRadio?.();
+				return true;
 		}
 	});
 

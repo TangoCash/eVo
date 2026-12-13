@@ -90,6 +90,13 @@ export function restoreFocus(el: HTMLElement | null): boolean {
 	return focusEl(el);
 }
 
+/** whether the focus in el's layer was moved by the user (keys, focusById),
+ *  not only set by ensureFocus while the layer was filling */
+export function focusedByUser(el: Element | null): boolean {
+	const layer = el && layerOf(el);
+	return !!layer && touched.has(layer);
+}
+
 export function focusById(id: string): boolean {
 	const layer = activeLayer();
 	if (!layer) return false;

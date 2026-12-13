@@ -333,7 +333,7 @@ export function LiveTV({ active }: { active: boolean }) {
 				</div>
 			)}
 
-			{active && list && <ChannelList radio={list.radio} initialBouquet={list.bouquet} onClose={() => setList(null)} />}
+			{active && list && <ChannelList key={list.radio ? 'radio' : 'tv'} radio={list.radio} initialBouquet={list.bouquet} onClose={() => setList(null)} onRadio={() => setList({ radio: !list.radio })} />}
 
 			{audioPicker && current?.audio && (
 				<Picker

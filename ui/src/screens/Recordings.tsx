@@ -54,7 +54,10 @@ export function Recordings({ tab: initial = 'recordings' }: { tab?: Tab }) {
 
 	useActions((e) => {
 		if (deleting || matching) return;
-		if (e.action === 'back') {
+		// the Mediathek's BACK goes up a folder first (MediaBrowser); this
+		// handler mounts with it and would be asked before it, so it leaves
+		// that tab alone — at the top the shell's BACK leaves the screen
+		if (e.action === 'back' && tab !== 'media') {
 			app.back();
 			return true;
 		}

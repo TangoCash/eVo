@@ -414,6 +414,12 @@
 					},
 					{
 						"keys": [
+							"radio"
+						],
+						"text": "zwischen TV- und Radioliste wechseln"
+					},
+					{
+						"keys": [
 							"back"
 						],
 						"text": "Suche aufheben, dann schließen"
@@ -590,6 +596,12 @@
 					},
 					{
 						"keys": [
+							"red"
+						],
+						"text": "absetzen, speichern und Bearbeiten beenden"
+					},
+					{
+						"keys": [
 							"back"
 						],
 						"text": "abbrechen, alte Reihenfolge"
@@ -692,9 +704,10 @@
 					},
 					{
 						"keys": [
-							"red"
+							"red",
+							"record"
 						],
-						"text": "Sendung aufnehmen"
+						"text": "Sendung aufnehmen – läuft sie schon, ab jetzt, sonst als Timer"
 					},
 					{
 						"keys": [
@@ -815,6 +828,12 @@
 							"ok"
 						],
 						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"record"
+						],
+						"text": "diese Sendung aufnehmen"
 					},
 					{
 						"keys": [
@@ -1120,21 +1139,15 @@
 					},
 					{
 						"keys": [
+							"exit"
+						],
+						"text": "absetzen, speichern und zum Fernsehen"
+					},
+					{
+						"keys": [
 							"menu"
 						],
 						"text": "Startseite"
-					},
-					{
-						"keys": [
-							"guide"
-						],
-						"text": "TV-Programm"
-					},
-					{
-						"keys": [
-							"exit"
-						],
-						"text": "zurück zum Fernsehen"
 					},
 					{
 						"keys": [
@@ -2583,6 +2596,12 @@
 					},
 					{
 						"keys": [
+							"radio"
+						],
+						"text": "switch between TV and radio list"
+					},
+					{
+						"keys": [
 							"back"
 						],
 						"text": "clear the search, then close"
@@ -2759,6 +2778,12 @@
 					},
 					{
 						"keys": [
+							"red"
+						],
+						"text": "put down, save and finish editing"
+					},
+					{
+						"keys": [
 							"back"
 						],
 						"text": "cancel, keep the old order"
@@ -2861,9 +2886,10 @@
 					},
 					{
 						"keys": [
-							"red"
+							"red",
+							"record"
 						],
-						"text": "record the programme"
+						"text": "record the programme – from now if it is running, else as a timer"
 					},
 					{
 						"keys": [
@@ -2984,6 +3010,12 @@
 							"ok"
 						],
 						"text": "carry out"
+					},
+					{
+						"keys": [
+							"record"
+						],
+						"text": "record this programme"
 					},
 					{
 						"keys": [
@@ -3289,21 +3321,15 @@
 					},
 					{
 						"keys": [
+							"exit"
+						],
+						"text": "put down, save and back to television"
+					},
+					{
+						"keys": [
 							"menu"
 						],
 						"text": "home screen"
-					},
-					{
-						"keys": [
-							"guide"
-						],
-						"text": "TV guide"
-					},
-					{
-						"keys": [
-							"exit"
-						],
-						"text": "back to television"
 					},
 					{
 						"keys": [

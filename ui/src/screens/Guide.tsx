@@ -358,6 +358,8 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 									if (selected) setDetails(selected);
 									return true;
 								case 'red':
+								case 'record':
+									// RECORD as red: the selected programme, not the live channel
 									if (!app.has('timers')) return false;
 									record('record');
 									return true;

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Group, Nav } from './Nav';
+import { focusedByUser } from '../nav/spatial';
 import { Clock } from './display';
 import './PageHeader.css';
 
@@ -21,7 +22,7 @@ export function PageHeader<T extends string>({ icon: Icon, title, tabs, tab, onT
 			{tabs && (
 				<Group id="tabs" className="phead__tabs">
 					{tabs.map((t) => (
-						<Nav key={t.id} id={`tab-${t.id}`} className={`phead__tab ${t.id === tab ? 'phead__tab--on' : ''}`} onOk={() => onTab?.(t.id)} onFocus={() => onTab?.(t.id)}>
+						<Nav key={t.id} id={`tab-${t.id}`} className={`phead__tab ${t.id === tab ? 'phead__tab--on' : ''}`} onOk={() => onTab?.(t.id)} onFocus={() => focusedByUser(document.activeElement) && onTab?.(t.id)}>
 							{t.label}
 							{t.count !== undefined && <span className="phead__count num">{t.count}</span>}
 						</Nav>
