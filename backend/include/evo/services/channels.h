@@ -57,6 +57,11 @@ struct TransponderInfo {
 	int channels = 0;
 };
 
+/** what applyScan changed */
+struct ScanResult {
+	int added = 0, updated = 0, removed = 0, listsAdded = 0;
+};
+
 class ChannelList {
 public:
 	virtual ~ChannelList() = default;
@@ -75,6 +80,14 @@ public:
 	 *  gave before; empty = none); event "channels" follows */
 	virtual void setExternal(const std::string &owner, const std::vector<Channel> &channels,
 				 const std::vector<ExternalBouquet> &bouquets) = 0;
+	/** what a channel scan found (DVB; source, tp with onid/tsid, sid,
+	 *  serviceType, name, provider, encrypted — the ids are made here):
+	 *  added or brought up to date (numbers stay), into provider lists by
+	 *  provider name. `replace`: id prefixes ("s192") whose channels not
+	 *  found again are removed, from the lists too. Written to evo's files;
+	 *  false with `err` when that fails */
+	virtual bool applyScan(const std::vector<Channel> &found, const std::vector<std::string> &replace, ScanResult &result,
+			       std::string &err) = 0;
 };
 
 } // namespace services

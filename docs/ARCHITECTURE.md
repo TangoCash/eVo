@@ -440,6 +440,42 @@ after 8 s. Before the browser's first frame (Qt starting, ~3–5 s after a
 restart) the screen is still black; an MPEG-2 I-frame for `showiframe`, as
 neutrino's bootlogo.mvi, could fill that — not done.
 
+### Channel scan: the dvb module
+Satellite only so far (`POST /api/scan {tuner, kind: "sat", satellites,
+network, freeOnly, clear}`, `GET /api/scan`, `DELETE /api/scan`, event
+`scan` {status} — the interface's ScanStatus; Empfang → Sendersuchlauf).
+The tuner is taken as a recording takes it: from live TV (which zaps back
+afterwards) or from the epg module, not from a recording or picture in
+picture; its state is `scan` and nothing else picks it meanwhile.
+
+- Transponders: the ones neutrino's `satellites.xml` lists for the chosen
+  satellites (enigma2's format, read where it is), and with `network` the
+  ones the NIT's satellite delivery descriptors name on them — the NIT
+  read once per original network. What is stored is what locked: the NIT
+  only adds transponders (Astra's NIT still said DVB-S/QPSK for an 8PSK
+  transponder the list tunes).
+- Per transponder the SDT actual on a demux of its own (4 + tuner): TV and
+  radio services (types 1, 2, 0x0a, 0x11, 0x16, 0x19, 0x1f, 0x20) with a
+  name; `freeOnly` leaves out the ones with free_CA_mode set. Texts without
+  a table selector are read as ISO 8859-1, as neutrino's convertDVBUTF8
+  does (Spanish services on Astra send Latin-1 there; the standard's ISO
+  6937 made "Español" of them "Espaæol"); the EPG keeps ISO 6937.
+- The results go to the channels module (`ChannelList::applyScan`) through
+  the import's merge: new channels added, known ones brought up to date
+  (name, transponder, encrypted) with their numbers kept, provider lists
+  named as neutrino names them (`[E019.2] ARD`), so neutrino's lists grow;
+  `clear` removes the scanned satellites' channels that were not found
+  again (never when nothing was found). Cancelled: nothing is written.
+- Cable and terrestrial: not yet (501).
+
+Checked on the hd51 (JESS, tuner B while live TV ran on tuner A): Astra
+19.2E in 200 s, 86 of 112 transponders locked, 846 TV and 125 radio
+services; against neutrino's lists 3 channels new, 117 updated — ORF's HD
+transponder moved from 11288 V to 11273 H (locks there, neutrino's entry
+was stale), Spanish services renamed by their broadcasters. ZDF HD, RTL HD
+and Sky Sci-Fi play from the scanned data (Sky through dmxcsa). Cancel from
+the dialog and a scan taking the tuner back from the EPG checked too.
+
 ### Descrambling: the ca-softcam module
 modules/ca-softcam hands the live service to a softcam (OSCam, NCam, DOSCam,
 OSmod) as enigma2's lib/dvb/cahandler.cpp does, on the OSCam setup the box

@@ -5,6 +5,7 @@
 // changed.
 //   build/test/channels_test <dir with channels.so>
 #include "core.h"
+#include "evo/services/channels.h"
 
 #include <cstdio>
 #include <fstream>
@@ -227,6 +228,54 @@ int main(int argc, char **argv)
 	CHECK(r.body.size() == 2);
 	r = routes.dispatch(req("GET", "/api/channels/import"));
 	CHECK(r.body["mode"].asString() == "overwrite");
+
+	/* ---- a channel scan (dvb: ChannelList::applyScan) */
+	auto *list = services.get<evo::services::ChannelList>("channels");
+	CHECK(list);
+	if (list) {
+		r = routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66"));
+		int zdfNumber = r.body["number"].asInt();
+		evo::services::Transponder tp;
+		tp.delivery = evo::services::Transponder::Delivery::DvbS2;
+		tp.orbitalPosition = 192;
+		tp.frequency = 11362000;
+		tp.symbolRate = 22000000;
+		tp.tsid = 0x3f3;
+		tp.onid = 1;
+		auto chan = [&tp](uint16_t sid, const char *name) {
+			evo::services::Channel c;
+			c.tp = tp;
+			c.sid = sid;
+			c.serviceType = 0x19;
+			c.name = name;
+			c.provider = "ZDFvision";
+			return c;
+		};
+		std::vector<evo::services::Channel> found = {chan(0x2b66, "ZDF HD"), chan(0x2b7a, "ZDFinfo HD")};
+		evo::services::ScanResult sr;
+		std::string err;
+		CHECK(list->applyScan(found, {}, sr, err));
+		CHECK(sr.added == 1 && sr.updated == 1 && sr.removed == 0 && sr.listsAdded == 1);
+		r = routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66"));
+		CHECK(r.body["name"].asString() == "ZDF HD" && r.body["number"].asInt() == zdfNumber); // number kept
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a")).status == 200);
+		r = routes.dispatch(req("GET", "/api/bouquets"));
+		bool provider = false;
+		for (const auto &x : r.body)
+			provider |= x["name"].asString() == "[E019.2] ZDFvision" && x["kind"].asString() == "provider";
+		CHECK(provider);
+		// nothing found: nothing removed, whatever `replace` says
+		sr = evo::services::ScanResult();
+		CHECK(list->applyScan({}, {"s192"}, sr, err) && sr.removed == 0);
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66")).status == 200);
+		// replace: 19.2E's channels not found again go
+		sr = evo::services::ScanResult();
+		CHECK(list->applyScan({chan(0x2b7a, "ZDFinfo HD")}, {"s192"}, sr, err));
+		CHECK(sr.removed == 3 && sr.added == 0);
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66")).status == 404);
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a")).status == 200);
+		CHECK(exists(data + "/services.json"));
+	}
 
 	host.stopAll();
 	std::cerr << (failures ? std::to_string(failures) + " check(s) failed\n" : "channels: all checks passed\n");

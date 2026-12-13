@@ -1,6 +1,9 @@
 // Tuner configuration (neutrino import, JSON → sec) and PAT/PMT parsing.
 #include "../modules/dvb/tunercfg.h"
 #include "../lib/psi.h"
+#include "../modules/dvb/scan.h"
+
+#include <linux/dvb/frontend.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -144,11 +147,90 @@ static void testPsi()
 	CHECK(ac3 == 1 && ttx == 1);
 }
 
+/** a section with its length filled in and four bytes of (unchecked) CRC */
+static std::vector<uint8_t> section(std::vector<uint8_t> v)
+{
+	v.insert(v.end(), {0, 0, 0, 0});
+	size_t len = v.size() - 3;
+	v[1] = (uint8_t)(0xb0 | (len >> 8));
+	v[2] = (uint8_t)(len & 0xff);
+	return v;
+}
+
+static void testScan()
+{
+	using namespace evo::dvb::scan;
+	// SDT actual: ZDF HD (tsid 0x3f3, onid 1, sid 0x2b66, HD, free) and a
+	// scrambled radio service
+	std::vector<uint8_t> sdt = {0x42, 0, 0, 0x03, 0xf3, 0xc1, 0x00, 0x00, 0x00, 0x01, 0xff,
+				    0x2b, 0x66, 0xfc, 0x80, 14, 0x48, 12, 0x19, 3, 'Z', 'D', 'F', 6, 'Z', 'D', 'F', ' ', 'H', 'D',
+				    0x00, 0x20, 0xfc, 0x90, 10, 0x48, 8, 0x02, 1, 'X', 4, 'R', 'a', 'd', 'i'};
+	SdtSection sd;
+	CHECK(parseSdt(section(sdt), sd));
+	CHECK(sd.tsid == 0x3f3 && sd.onid == 1 && sd.number == 0 && sd.last == 0);
+	CHECK(sd.services.size() == 2);
+	if (sd.services.size() == 2) {
+		CHECK(sd.services[0].sid == 0x2b66 && sd.services[0].type == 0x19 && !sd.services[0].scrambled);
+		CHECK(sd.services[0].name == "ZDF HD" && sd.services[0].provider == "ZDF");
+		CHECK(sd.services[1].sid == 0x20 && sd.services[1].scrambled && isRadio(sd.services[1].type));
+		CHECK(sd.services[1].name == "Radi");
+	}
+	CHECK(isTvOrRadio(0x19) && !isTvOrRadio(0x0c));
+	// no selector: Latin-1 as neutrino reads it ("Español", "TÉCNICO")
+	std::vector<uint8_t> sdt2 = {0x42, 0, 0, 0x04, 0x22, 0xc1, 0x00, 0x00, 0x00, 0x01, 0xff,
+				     0x75, 0x9b, 0xfc, 0x80, 17, 0x48, 15, 0x01, 0, 12, 'M', '+', 'C', 'i', 'n', 'e', ' ', 'E', 's', 'p', 'a', 0xf1};
+	CHECK(parseSdt(section(sdt2), sd) && sd.services.size() == 1);
+	if (sd.services.size() == 1)
+		CHECK(sd.services[0].name == "M+Cine Espa\xc3\xb1");
+	CHECK(!parseSdt(section({0x4e, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}), sd)); // an EIT
+
+	// NIT actual: a DVB-S2 transponder 11743 V 27500 3/4 8PSK at 19.2E
+	std::vector<uint8_t> nit = {0x40, 0, 0, 0x00, 0x01, 0xc1, 0x00, 0x00, 0xf0, 0x00, 0xf0, 19,
+				    0x04, 0x01, 0x00, 0x01, 0xf0, 13,
+				    0x43, 11, 0x01, 0x17, 0x43, 0x00, 0x01, 0x92, 0xa6, 0x02, 0x75, 0x00, 0x03};
+	NitSection ns;
+	CHECK(parseNit(section(nit), ns));
+	CHECK(ns.networkId == 1 && ns.transponders.size() == 1);
+	if (ns.transponders.size() == 1) {
+		const auto &tp = ns.transponders[0];
+		CHECK(tp.frequency == 11743000 && tp.symbolRate == 27500000);
+		CHECK(tp.orbitalPosition == 192 && tp.polarization == evo::services::Transponder::Pol::V);
+		CHECK(tp.delivery == evo::services::Transponder::Delivery::DvbS2);
+		CHECK(tp.modulation == PSK_8 && tp.fec == FEC_3_4);
+		CHECK(tp.tsid == 0x401 && tp.onid == 1);
+		CHECK(describe(tp) == "19.2E 11743 V 27500");
+	}
+
+	// satellites.xml (enigma2's format)
+	char path[] = "/tmp/evo-sat-test-XXXXXX";
+	int fd = mkstemp(path);
+	const char *xml = "<?xml version=\"1.0\"?>\n<satellites>\n"
+			  "<sat name=\"13.0E Hot Bird\" flags=\"1\" position=\"130\">\n"
+			  "<transponder frequency=\"10719000\" symbol_rate=\"27500000\" polarization=\"1\" fec_inner=\"3\" system=\"0\" modulation=\"1\"/>\n</sat>\n"
+			  "<sat name=\"19.2E Astra\" flags=\"1\" position=\"192\">\n"
+			  "<transponder frequency=\"10714000\" symbol_rate=\"22000000\" polarization=\"0\" fec_inner=\"2\" system=\"1\" modulation=\"2\"/>\n"
+			  "<transponder frequency=\"10744000\" symbol_rate=\"22000000\" polarization=\"0\" fec_inner=\"4\" system=\"0\" modulation=\"1\"/>\n"
+			  "</sat>\n</satellites>\n";
+	CHECK(write(fd, xml, strlen(xml)) == (ssize_t)strlen(xml));
+	close(fd);
+	auto v = satellitesXml(path, 192);
+	CHECK(v.size() == 2);
+	if (v.size() == 2) {
+		CHECK(v[0].frequency == 10714000 && v[0].symbolRate == 22000000 && v[0].polarization == evo::services::Transponder::Pol::H);
+		CHECK(v[0].delivery == evo::services::Transponder::Delivery::DvbS2 && v[0].modulation == PSK_8 && v[0].fec == FEC_2_3);
+		CHECK(v[1].delivery == evo::services::Transponder::Delivery::DvbS && v[1].modulation == QPSK && v[1].fec == FEC_5_6);
+		CHECK(v[0].orbitalPosition == 192);
+	}
+	CHECK(satellitesXml(path, 282).empty());
+	unlink(path);
+}
+
 int main()
 {
 	testImport();
 	testPlan();
 	testPsi();
+	testScan();
 	if (failed) {
 		fprintf(stderr, "dvb: %d checks failed\n", failed);
 		return 1;

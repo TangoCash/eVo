@@ -50,8 +50,10 @@ bool parseEit(const uint8_t *sec, size_t len, EitSection &out, const std::vector
 
 /** a DVB text (EN 300 468 Annex A: character table selector in the first
  *  byte, default ISO 6937) as UTF-8; control codes 0x86/0x87 (emphasis)
- *  dropped, 0x8a (CR/LF) as newline */
-std::string dvbText(const uint8_t *p, size_t len);
+ *  dropped, 0x8a (CR/LF) as newline. `defaultTable` for texts without a
+ *  selector, in selector terms (0 ISO 6937, kLatin1 ISO 8859-1) */
+const int kLatin1 = 0x101;
+std::string dvbText(const uint8_t *p, size_t len, int defaultTable = 0);
 
 /** MJD + BCD time of the EIT as unix time; 0 when undefined (all 1 bits) */
 int64_t dvbTime(const uint8_t *p);

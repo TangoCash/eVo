@@ -72,7 +72,7 @@ Rules:
 | `player` | – | – | `player`, `playback` | libeplayer3 (built from libstb-hal's tree; FFmpeg, libcurl, OpenSSL); lib decoder, demux |
 | `logos` | – | – | `channel-logos` | – (neutrino's logo directories, read where they are); lib neutrino |
 | `channels` | – | logos | `channel-lists`, `favorites` | pugixml (neutrino's zapit XML, for the import; evo's lists are JSON — never sqlite) |
-| `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi |
+| `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi, eit (SDT texts) |
 | `iptv` | player, channels | dvb | `iptv` | libcurl; lib fetch |
 | `epg` | – | channels | `epg` | own cache file; lib demux, eit |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
@@ -116,8 +116,8 @@ Astra 19.2E, OSCam), and what is still missing.
 |---|---|---|
 | `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 | – |
 | `logos` | neutrino's logos by its rules (name, special name, channel id, enigma2 picon names), evo's own directory first; 640 of 2896 TV channels on the test box | a settings page for the directories; neutrino's event logos; downloading logos |
-| `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists | lists from an own scan (see `dvb`) |
-| `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG | **the channel scan:** `scan` is announced and the interface shows "Sendersuchlauf", but there is no `/api/scan` yet; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
+| `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists; a scan's channels merged in (`applyScan`: numbers kept, neutrino's provider lists grown) | – |
+| `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched | cable and terrestrial scan (the dialog offers them, the API answers 501); neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
 | `iptv` | M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title, VLC/Kodi options), logos cached, playback, zap between IPTV and DVB | XMLTV EPG; recording IPTV channels; neutrino's webtv XML lists |
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache | XMLTV |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
@@ -149,13 +149,17 @@ Astra 19.2E, OSCam), and what is still missing.
   satellite/polarisation/band), `loop` (fixed to one root, LNB left to it),
   `twin` (single cable on a root's input with its own user band),
 - demuxes: 0 live TV, 1 + tuner recordings and PIP (shared; the first hold
-  sets the source), 4 + tuner the EPG.
+  sets the source), 4 + tuner the EPG and the channel scan,
+- the channel scan (`scan.cpp`: SDT, NIT satellite delivery descriptors,
+  satellites.xml; run and API in `dvb.cpp`), see ARCHITECTURE "Channel scan".
 
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
 matching), `logos_test` (logo names) and `channels_test` (the channels
-module with a zapit directory: first import, merge, overwrite).
+module with a zapit directory: first import, merge, overwrite, a scan's
+channels). `dvb_test` also covers the scan's SDT, NIT and satellites.xml
+reading.
 
 ## What the interface does with it
 

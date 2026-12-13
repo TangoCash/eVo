@@ -235,9 +235,9 @@ int rank(const std::string &l, const std::vector<std::string> &pref)
 
 } // namespace
 
-std::string dvbText(const uint8_t *p, size_t len)
+std::string dvbText(const uint8_t *p, size_t len, int defaultTable)
 {
-	int table = 0;
+	int table = defaultTable;
 	size_t s = selector(p, len, table);
 	std::string o;
 	decode(o, table, p + s, len - s);

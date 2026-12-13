@@ -2,7 +2,19 @@
 // control (sec.cpp), FBC tuner sets (fbc.cpp) and live TV: a zap tunes a
 // frontend, points demux 0 at it, reads PAT and PMT and hands the PIDs to
 // the player module's decoders (service "av"); the event "tuned" tells
-// the epg module which demux to read EIT from. Scan follows.
+// the epg module which demux to read EIT from.
+//
+// Channel scan (satellite): POST /scan {tuner, kind "sat", satellites,
+// network, freeOnly, clear} takes the tuner (from live TV or the epg module
+// too; not from a recording), tunes every transponder neutrino's
+// satellites.xml lists for those satellites (read where it is) and, with
+// `network`, the ones the NIT names on them; per transponder the SDT (the
+// services: name, provider, type, free_CA_mode) on a demux of its own
+// (4 + tuner). TV and radio services go to the channels module
+// (ChannelList::applyScan: added or brought up to date, provider lists;
+// `clear` removes the scanned satellites' channels not found again). GET
+// /scan, DELETE /scan (stops; nothing is written), event "scan" {status}
+// = the interface's ScanStatus. Cable and terrestrial: not yet.
 //
 // Settings (dvb.json): tuners keyed "a<adapter>f<frontend>" with the
 // interface's TunerConfig, lastChannel. Tuners without a configuration are
@@ -13,6 +25,7 @@
 #include "frontend.h"
 #include "sec.h"
 #include "tunercfg.h"
+#include "scan.h"
 
 #include "demux.h"
 #include "psi.h"
@@ -21,11 +34,14 @@
 #include "evo/services/playback.h"
 #include "evo/services/tuners.h"
 
+#include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cstdlib>
 #include <fcntl.h>
+#include <functional>
 #include <linux/dvb/frontend.h>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <pugixml.hpp>
@@ -178,6 +194,9 @@ public:
 
 	void stop() override
 	{
+		scanStop_ = true;
+		if (scanThread_.joinable())
+			scanThread_.join();
 		{
 			std::lock_guard<std::mutex> l(wm_);
 			quit_ = true;
@@ -200,6 +219,11 @@ public:
 
 private:
 	evo::Context *ctx_ = nullptr;
+	// the scan: one at a time, its thread; status under scanM_
+	std::mutex scanM_;
+	Json::Value scanStatus_;
+	std::thread scanThread_;
+	std::atomic<bool> scanStop_{false};
 	evo::services::AvOutput *av_ = nullptr;
 	evo::services::ChannelList *channels_ = nullptr;
 	evo::services::Playback *playback_ = nullptr; // optional
@@ -412,7 +436,7 @@ private:
 	{
 		const Tuner &t = *tuners_[i];
 		std::string mode = t.config.get("mode", "sat").asString();
-		if (!t.fe->isOpen() || mode == "off" || mode == "loop")
+		if (!t.fe->isOpen() || mode == "off" || mode == "loop" || t.state == "scan")
 			return false;
 		if (tp.isSat())
 			return mode == "sat" && t.fe->canSat() && evo::dvb::lnbFor(t.config, tp.orbitalPosition);
@@ -566,27 +590,7 @@ private:
 			dropPip(pick);
 		Tuner &t = *tuners_[pick];
 		if (retune) {
-			if (pick == liveTuner_) {
-				// nothing else receives it: the recording wins over live TV
-				av_->stopAv();
-				pmtFilter_.close();
-				liveTuner_ = -1;
-				problem_ = "no-tuner";
-				publishTuned(nullptr, current_);
-				finishZap("");
-			} else if (t.state == "epg") {
-				// take it back: "tuned" with its number stops the epg
-				// module's reading there, the live target stays
-				Json::Value e;
-				const Tuner *lt = liveTuner_ >= 0 ? tuners_[liveTuner_].get() : nullptr;
-				e["tuner"] = pick;
-				e["adapter"] = lt && !standby_ ? lt->dev.adapter : -1;
-				e["demux"] = 0;
-				e["onid"] = current_.tp.onid;
-				e["tsid"] = current_.tp.tsid;
-				e["idPrefix"] = current_.id.substr(0, current_.id.find('-'));
-				ctx_->events().publish("tuned", e);
-			}
+			takeTuner(pick);
 			if (!tune(t, tp, err))
 				return false;
 		}
@@ -625,6 +629,35 @@ private:
 			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
 		} else if (t.recordings > 0 && lease.tuner != liveTuner_)
 			t.state = heldState(t);
+	}
+
+	/** tuner `pick` for someone else (a recording, the scan; zap_ held):
+	 *  live TV stops when it is the live one, the epg module's reading
+	 *  stops when it is lent */
+	void takeTuner(int pick)
+	{
+		const Tuner &t = *tuners_[pick];
+		if (pick == liveTuner_) {
+			// nothing else receives it: the recording (the scan) wins over live TV
+			av_->stopAv();
+			pmtFilter_.close();
+			liveTuner_ = -1;
+			problem_ = "no-tuner";
+			publishTuned(nullptr, current_);
+			finishZap("");
+		} else if (t.state == "epg") {
+			// take it back: "tuned" with its number stops the epg
+			// module's reading there, the live target stays
+			Json::Value e;
+			const Tuner *lt = liveTuner_ >= 0 ? tuners_[liveTuner_].get() : nullptr;
+			e["tuner"] = pick;
+			e["adapter"] = lt && !standby_ ? lt->dev.adapter : -1;
+			e["demux"] = 0;
+			e["onid"] = current_.tp.onid;
+			e["tsid"] = current_.tp.tsid;
+			e["idPrefix"] = current_.id.substr(0, current_.id.find('-'));
+			ctx_->events().publish("tuned", e);
+		}
 	}
 
 	bool tune(Tuner &t, const Transponder &tp, std::string &err)
@@ -968,6 +1001,251 @@ private:
 		return a;
 	}
 
+	/* ------------------------------------------------------------ scan */
+
+	/** the interface's ScanStatus */
+	Json::Value scanJson()
+	{
+		std::lock_guard<std::mutex> l(scanM_);
+		return scanStatus_;
+	}
+
+	void scanUpdate(const std::function<void(Json::Value &)> &f)
+	{
+		Json::Value e;
+		{
+			std::lock_guard<std::mutex> l(scanM_);
+			f(scanStatus_);
+			e["status"] = scanStatus_;
+		}
+		ctx_->events().publish("scan", e);
+	}
+
+	/** POST /scan: checks, takes the tuner, starts the thread */
+	Response scanStart(const Json::Value &b)
+	{
+		{
+			std::lock_guard<std::mutex> l(scanM_);
+			if (scanStatus_.get("running", false).asBool())
+				return Response::error(409, "scan-running", "Ein Suchlauf läuft schon");
+		}
+		if (scanThread_.joinable())
+			scanThread_.join();
+		if (b.get("kind", "sat").asString() != "sat")
+			return Response::error(501, "not-supported", "Suchlauf für Kabel und Antenne gibt es noch nicht");
+		int i = b.get("tuner", -1).asInt();
+		std::vector<int> positions;
+		bool tookLive = false;
+		{
+			std::lock_guard<std::mutex> l(zap_);
+			if (i < 0 || i >= (int)tuners_.size())
+				return Response::error(400, "no-such-tuner", "Unbekannter Tuner");
+			Tuner &t = *tuners_[i];
+			if (!t.fe->isOpen() || t.config.get("mode", "sat").asString() != "sat" || !t.fe->canSat())
+				return Response::error(400, "tuner-not-sat", "Der Tuner ist nicht für Satellit eingerichtet");
+			if (t.recordings > 0)
+				return Response::error(409, "tuner-busy",
+						       t.pips == t.recordings ? "Der Tuner zeigt Bild im Bild" : "Der Tuner nimmt gerade auf");
+			for (const auto &p : b["satellites"])
+				if (p.isInt() && evo::dvb::lnbFor(t.config, p.asInt()) &&
+				    std::find(positions.begin(), positions.end(), p.asInt()) == positions.end())
+					positions.push_back(p.asInt());
+			if (positions.empty())
+				return Response::error(400, "no-satellite", "Kein Satellit gewählt, den der Tuner empfängt");
+			tookLive = i == liveTuner_;
+			takeTuner(i);
+			t.state = "scan";
+		}
+		scanStop_ = false;
+		{
+			std::lock_guard<std::mutex> l(scanM_);
+			scanStatus_ = Json::Value(Json::objectValue);
+			scanStatus_["running"] = true;
+			scanStatus_["progress"] = 0.0;
+			scanStatus_["tv"] = 0;
+			scanStatus_["radio"] = 0;
+			scanStatus_["found"] = Json::Value(Json::arrayValue);
+		}
+		bool network = b.get("network", true).asBool(), freeOnly = b.get("freeOnly", false).asBool(), clear = b.get("clear", false).asBool();
+		ctx_->log().info("Suchlauf auf Tuner " + std::to_string(i) + (tookLive ? " (statt Live-TV)" : ""));
+		scanThread_ = std::thread([=] { scanRun(i, positions, network, freeOnly, clear, tookLive); });
+		return Response::json(scanJson());
+	}
+
+	/** the sections of one table on the scan's demux (each number once),
+	 *  until 0..last are there or after `ms`; none when the first does not
+	 *  come within `firstMs` */
+	std::vector<std::vector<uint8_t>> readSections(int adapter, int demux, uint16_t pid, uint8_t table, int firstMs, int ms)
+	{
+		std::vector<std::vector<uint8_t>> out;
+		evo::dvb::DemuxFilter f;
+		if (!f.open(adapter, demux) || !f.section(pid, table, -1, false))
+			return out;
+		auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+		std::set<int> have;
+		int last = -1;
+		bool first = true;
+		while (!scanStop_) {
+			int left = (int)std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now()).count();
+			if (left <= 0)
+				break;
+			auto sec = f.readSection(first ? std::min(left, firstMs) : left);
+			if (sec.empty()) {
+				if (first)
+					break; // nothing at all: no such table here
+				continue;
+			}
+			first = false;
+			if (sec.size() < 8)
+				continue;
+			last = sec[7];
+			if (have.insert(sec[6]).second)
+				out.push_back(std::move(sec));
+			if ((int)have.size() >= last + 1)
+				break;
+		}
+		return out;
+	}
+
+	void scanRun(int i, std::vector<int> positions, bool network, bool freeOnly, bool clear, bool tookLive)
+	{
+		Tuner &t = *tuners_[i];
+		const int demux = 4 + i;
+		std::string err;
+		evo::dvb::setDemuxSource(t.dev.adapter, demux, t.dev.frontend, &err);
+		std::string xml = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
+		std::vector<Transponder> queue;
+		auto queued = [&queue](const Transponder &tp) {
+			for (const auto &q : queue)
+				if (q.orbitalPosition == tp.orbitalPosition && q.polarization == tp.polarization &&
+				    (q.frequency > tp.frequency ? q.frequency - tp.frequency : tp.frequency - q.frequency) < 3000)
+					return true;
+			return false;
+		};
+		for (int pos : positions)
+			for (const auto &tp : evo::dvb::scan::satellitesXml(xml, pos))
+				if (!queued(tp))
+					queue.push_back(tp);
+		std::set<uint32_t> doneTs; // onid << 16 | tsid
+		std::set<uint16_t> nitOnids;
+		std::set<std::string> seen; // onid/tsid/sid
+		std::vector<Channel> found;
+		int tv = 0, radio = 0, locked = 0;
+		for (size_t n = 0; n < queue.size() && !scanStop_; n++) {
+			Transponder tp = queue[n];
+			if (tp.tsid && doneTs.count((uint32_t)tp.onid << 16 | tp.tsid))
+				continue;
+			std::string what = evo::dvb::scan::describe(tp);
+			scanUpdate([&](Json::Value &s) {
+				s["transponder"] = what;
+				s["progress"] = (double)n / queue.size();
+			});
+			bool ok;
+			{
+				std::lock_guard<std::mutex> l(zap_);
+				ok = tune(t, tp, err);
+			}
+			if (!ok)
+				continue;
+			locked++;
+			auto sdts = readSections(t.dev.adapter, demux, 0x11, 0x42, 2500, 6000);
+			std::vector<std::string> names;
+			for (const auto &sec : sdts) {
+				evo::dvb::scan::SdtSection sdt;
+				if (!evo::dvb::scan::parseSdt(sec, sdt))
+					continue;
+				tp.tsid = sdt.tsid;
+				tp.onid = sdt.onid;
+				for (const auto &sv : sdt.services) {
+					if (!evo::dvb::scan::isTvOrRadio(sv.type) || sv.name.empty() || (freeOnly && sv.scrambled))
+						continue;
+					if (!seen.insert(std::to_string(sdt.onid) + "/" + std::to_string(sdt.tsid) + "/" + std::to_string(sv.sid)).second)
+						continue;
+					Channel c;
+					c.tp = tp;
+					c.tp.tsid = sdt.tsid;
+					c.tp.onid = sdt.onid;
+					c.sid = sv.sid;
+					c.serviceType = sv.type;
+					c.name = sv.name;
+					c.provider = sv.provider;
+					c.encrypted = sv.scrambled;
+					c.radio = evo::dvb::scan::isRadio(sv.type);
+					(c.radio ? radio : tv)++;
+					names.push_back(c.name);
+					found.push_back(c);
+				}
+			}
+			if (tp.tsid)
+				doneTs.insert((uint32_t)tp.onid << 16 | tp.tsid);
+			// further transponders of these satellites from the NIT: once
+			// per original network (its transponders carry the same NIT)
+			if (network && !scanStop_ && tp.tsid && nitOnids.insert(tp.onid).second) {
+				for (const auto &sec : readSections(t.dev.adapter, demux, 0x10, 0x40, 4000, 12000)) {
+					evo::dvb::scan::NitSection nit;
+					if (!evo::dvb::scan::parseNit(sec, nit))
+						continue;
+					// stored is what locked: a NIT can be older than the
+					// list (Astra's said DVB-S/QPSK for an 8PSK transponder)
+					for (const auto &x : nit.transponders)
+						if (std::find(positions.begin(), positions.end(), x.orbitalPosition) != positions.end() && !queued(x) &&
+						    !doneTs.count((uint32_t)x.onid << 16 | x.tsid))
+							queue.push_back(x);
+				}
+			}
+			scanUpdate([&](Json::Value &s) {
+				s["tv"] = tv;
+				s["radio"] = radio;
+				for (const auto &nm : names)
+					s["found"].append(nm);
+				while (s["found"].size() > 50) {
+					Json::Value rest(Json::arrayValue);
+					for (Json::ArrayIndex k = s["found"].size() - 50; k < s["found"].size(); k++)
+						rest.append(s["found"][k]);
+					s["found"] = rest;
+				}
+			});
+		}
+		{
+			std::lock_guard<std::mutex> l(zap_);
+			t.state = "idle";
+			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+		}
+		std::string result;
+		if (scanStop_) {
+			result = "Abgebrochen, nichts übernommen";
+		} else if (!locked) {
+			result = "Kein Transponder empfangen";
+		} else {
+			evo::services::ScanResult r;
+			std::vector<std::string> replace;
+			if (clear)
+				for (int pos : positions)
+					replace.push_back("s" + std::to_string(pos));
+			if (!channels_->applyScan(found, replace, r, err))
+				result = err;
+			else
+				ctx_->log().info("Suchlauf fertig: " + std::to_string(locked) + " von " + std::to_string(queue.size()) +
+						 " Transpondern, " + std::to_string(tv) + " TV, " + std::to_string(radio) + " Radio");
+		}
+		if (tookLive) {
+			{
+				std::lock_guard<std::mutex> l(wm_);
+				rezapWanted_ = true;
+			}
+			wcv_.notify_all();
+		}
+		bool stopped = scanStop_;
+		scanUpdate([&](Json::Value &s) {
+			s["running"] = false;
+			if (!stopped)
+				s["progress"] = 1.0;
+			s.removeMember("transponder");
+			if (!result.empty())
+				s["error"] = result;
+		});
+	}
+
 	/* ---------------------------------------------------------- routes */
 
 	void routes(evo::Context &ctx)
@@ -1087,6 +1365,22 @@ private:
 			return Response::json(j);
 		});
 		ctx.http().add("GET", "/satellites", [this](const Request &) { return Response::json(satellitesJson()); });
+		ctx.http().add("POST", "/scan", [this](const Request &r) { return scanStart(r.body); });
+		ctx.http().add("GET", "/scan", [this](const Request &) {
+			Json::Value s = scanJson();
+			if (s.isNull()) {
+				s["running"] = false;
+				s["progress"] = 0.0;
+				s["tv"] = 0;
+				s["radio"] = 0;
+				s["found"] = Json::Value(Json::arrayValue);
+			}
+			return Response::json(s);
+		});
+		ctx.http().add("DELETE", "/scan", [this](const Request &) {
+			scanStop_ = true;
+			return Response::noContent();
+		});
 	}
 };
 

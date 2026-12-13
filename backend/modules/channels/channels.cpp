@@ -645,6 +645,82 @@ private:
 		return true;
 	}
 
+	/** ChannelList::applyScan: a scan's channels merged as an import's are
+	 *  (merge()), the channel numbers kept, provider lists by name */
+	bool applyScan(const std::vector<Channel> &found, const std::vector<std::string> &replace, evo::services::ScanResult &res,
+		       std::string &err) override
+	{
+		std::lock_guard<std::mutex> op(importM_);
+		Stored st;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			st = stored_;
+		}
+		Stored n;
+		std::map<std::string, size_t> byProvider;
+		for (Channel c : found) {
+			c.source = c.tp.isSat() ? "sat" : c.tp.delivery == Transponder::Delivery::DvbC ? "cable" : "terrestrial";
+			finish(c, c.tp.isSat() ? c.tp.orbitalPosition : 0);
+			auto old = st.chans.find(c.id);
+			if (old != st.chans.end())
+				c.number = old->second.number;
+			n.chans[c.id] = c;
+			// named as neutrino names its provider lists ("[E019.2] ARD"):
+			// a scan grows those instead of starting lists of its own
+			std::string prov = c.provider.empty() ? "Unbekannter Anbieter" : c.provider;
+			if (c.tp.isSat()) {
+				int pos = c.tp.orbitalPosition;
+				char b[24];
+				snprintf(b, sizeof b, "[%c%03d.%d] ", pos < 0 ? 'W' : 'E', (pos < 0 ? -pos : pos) / 10, (pos < 0 ? -pos : pos) % 10);
+				prov = b + prov;
+			}
+			auto it = byProvider.find(prov);
+			if (it == byProvider.end()) {
+				StoredList l;
+				l.name = prov;
+				l.kind = "provider";
+				it = byProvider.emplace(prov, n.lists.size()).first;
+				n.lists.push_back(l);
+			}
+			n.lists[it->second].channels.push_back(c.id);
+		}
+		// the scanned sources' channels not found again (never all of
+		// them away when the scan found nothing)
+		if (!replace.empty() && !n.chans.empty()) {
+			for (auto it = st.chans.begin(); it != st.chans.end();) {
+				std::string prefix = it->first.substr(0, it->first.find('-'));
+				if (std::find(replace.begin(), replace.end(), prefix) != replace.end() && !n.chans.count(it->first)) {
+					it = st.chans.erase(it);
+					res.removed++;
+				} else
+					++it;
+			}
+			for (auto &l : st.lists)
+				l.channels.erase(std::remove_if(l.channels.begin(), l.channels.end(), [&st](const std::string &id) { return !st.chans.count(id); }),
+						 l.channels.end());
+			st.lists.erase(std::remove_if(st.lists.begin(), st.lists.end(), [](const StoredList &l) { return l.channels.empty(); }),
+				       st.lists.end());
+		}
+		Json::Value r = merge(st, n);
+		res.added = r["channelsAdded"].asInt();
+		res.updated = r["channelsUpdated"].asInt();
+		res.listsAdded = r["listsAdded"].asInt();
+		st.meta["scanned"] = (Json::Int64)time(nullptr);
+		if (!writeStore(st, err))
+			return false;
+		apply(std::move(st));
+		Json::Value j;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			j["channels"] = (Json::UInt64)dvbChannels_.size();
+			j["lists"] = (Json::UInt64)stored_.lists.size();
+		}
+		ctx_->log().info("Suchlauf: " + std::to_string(res.added) + " Sender neu, " + std::to_string(res.updated) + " geändert, " +
+				 std::to_string(res.removed) + " entfernt");
+		ctx_->events().publish("channels", j);
+		return true;
+	}
+
 	/** the DVB lists and what other modules contribute, as one (m_ held) */
 	void rebuildLocked()
 	{
