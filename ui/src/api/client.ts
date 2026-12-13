@@ -132,6 +132,7 @@ export function createClient(base = ''): Backend {
 
 		systemSettings: () => get(b('/api/settings/system')),
 		setSystemSettings: (s) => put(b('/api/settings/system'), s),
+		resolution: (action) => post(b(`/api/settings/system/resolution/${action}`), {}),
 		epgSettings: () => get(b('/api/settings/epg')),
 		setEpgSettings: (s) => put(b('/api/settings/epg'), s),
 		refreshEpg: () => post(b('/api/epg/refresh')),
@@ -144,7 +145,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

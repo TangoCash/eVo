@@ -115,6 +115,8 @@ export interface Backend {
 	// settings and system
 	systemSettings(): Promise<SystemSettings>;
 	setSystemSettings(s: Partial<SystemSettings>): Promise<SystemSettings>;
+	/** keep the changed resolution, or go back to the one before */
+	resolution(action: 'confirm' | 'revert'): Promise<SystemSettings>;
 	epgSettings(): Promise<EpgSettings>;
 	setEpgSettings(s: Partial<EpgSettings>): Promise<EpgSettings>;
 	refreshEpg(): Promise<void>;

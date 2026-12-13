@@ -3,7 +3,8 @@ import type { Backend } from './api/backend';
 import { NavProvider, useActions } from './nav/NavProvider';
 import { AppProvider, useApp } from './lib/store';
 import { Toasts, VolumeOsd } from './components/display';
-import { Confirm } from './components/Dialog';
+import { Confirm, Dialog } from './components/Dialog';
+import { Button } from './components/controls';
 import { Layer, Nav } from './components/Nav';
 import { hhmm } from './lib/format';
 import { useNow } from './lib/hooks';
@@ -100,7 +101,61 @@ function Shell() {
 					}}
 				/>
 			)}
+			<VideoModeConfirm />
 		</div>
+	);
+}
+
+/* A changed resolution waits for a yes (system module): a mode the TV
+ * cannot show would leave a black screen, evod goes back by itself when the
+ * time is up. Asked here, not in the settings: when the interface's size
+ * changes with the mode the browser starts anew, and this asks again. */
+function VideoModeConfirm() {
+	const app = useApp();
+	const [left, setLeft] = useState(0);
+	const [mode, setMode] = useState('');
+	useEffect(() => {
+		app.api.systemSettings().then((s) => {
+			setLeft(s.resolutionPending ?? 0);
+			setMode(s.videoMode ?? '');
+		}, () => undefined);
+		return app.api.subscribe((e) => {
+			if (e.type !== 'videomode') return;
+			setLeft(e.pending);
+			setMode(e.mode);
+		});
+	}, [app.api]);
+	// counts down here; evod has the deadline and says so with an event
+	useEffect(() => {
+		if (left <= 0) return;
+		const t = setTimeout(() => setLeft((s) => s - 1), 1000);
+		return () => clearTimeout(t);
+	}, [left]);
+	if (left <= 0) return null;
+	const answer = (a: 'confirm' | 'revert') => {
+		setLeft(0);
+		app.api.resolution(a).catch((err) => app.toast(err.message, 'error'));
+	};
+	return (
+		<Dialog
+			title="Bild in Ordnung?"
+			narrow
+			onClose={() => answer('revert')}
+			footer={
+				<>
+					<Button id="mode-revert" onOk={() => answer('revert')}>
+						Zurück
+					</Button>
+					<Button id="mode-keep" variant="primary" onOk={() => answer('confirm')} autoFocus>
+						Behalten
+					</Button>
+				</>
+			}
+		>
+			<p className="dialog__text">
+				Die Box gibt jetzt <span className="num">{mode}</span> aus. Ohne Bestätigung schaltet sie in <span className="num">{left}</span> s zurück.
+			</p>
+		</Dialog>
 	);
 }
 

@@ -30,7 +30,7 @@ export function PictureSoundSettings() {
 								id="av-res"
 								icon={Monitor}
 								label="Auflösung"
-								hint="Automatisch: was der Fernseher über HDMI meldet"
+								hint={`${s.videoMode ? `Jetzt ${s.videoMode} · ` : ''}Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet`}
 								value={s.resolution}
 								options={[
 									{ value: 'auto', label: 'Automatisch' },

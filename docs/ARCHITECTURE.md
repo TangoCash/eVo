@@ -184,6 +184,41 @@ the rail from ~185 to ~26 ms. On the hd51 (`?keylog`, software): opening
 150–210 ms, into the rail ~100 ms, moves in the rail 15–35 ms; with
 `--gpu` opening 37–150 ms after the first (290 ms), into the rail ~85 ms.
 
+### Resolution: 1920x1080 with the video mode
+The box drew the interface on a 1280x720 eglfs surface the nxpl backend
+stretches to the HDMI mode (720p50 then, left by neutrino). evod's system
+module now sets the mode from the setting "resolution" (Bild & Ton:
+auto | 720p50 | 1080i50 | 1080p50 | 2160p50; modules/system/videomode.cpp):
+"auto" takes the best of 1080p50, 1080i50, 720p50 the TV reports
+(`/proc/stb/video/videomode_preferred`), a chosen mode is written if the
+driver has it (`videomode_choices`). evo-browser's `--size auto` (the
+default) picks its surface from the mode: 1920x1080 for 1080i/p and
+2160p (UHD only scaled), else 1280x720. The UI is in rem of the viewport
+width and the video window in page units, so nothing else depends on it.
+
+At 1920x1080 with `--gpu` the Broadcom driver's graphics memory runs out:
+chromium logs `GL_OUT_OF_MEMORY` (glTexImage2D), `MakeCurrent failed`, and
+the compositor stops — a black screen, on the hd51 when Home opens.
+evo-browser then passes `--force-gpu-mem-available-mb=64`, chromium's
+budget for tiles and textures: no OOM, Home, the guide and the channel list
+draw, a move in the list takes 6–26 ms as at 720p (`?keylog`, hd51,
+December 2026). Software rendering at 1080p works as well (5–22 ms, some
+~95 ms).
+
+A changed mode waits 30 s for a yes (`POST
+/api/settings/system/resolution/confirm`, `.../revert`; settings carry
+`videoMode` and `resolutionPending`, event `videomode` {mode, pending});
+without one evod goes back to the mode and setting before — a mode the TV
+cannot show would leave a black screen. When the interface's size class
+changes (720 <-> 1080) evod ends evo-browser 1.5 s later and start_evo
+starts it with the new size (only under start_evo); the dialog
+"Bild in Ordnung?" lives in the app shell, so the new browser asks again.
+At start the mode is set without asking; when that changes the size class
+the browser that start_evo started at the same time is restarted once.
+Not measured: where the windowed video plane really lies at 1080p (the
+hd51 plane map in lib/decoder.cpp was measured at 720p; evo-grab draws
+where dst_* says, only the HDMI grabber shows the truth).
+
 ### EPG: the epg module
 The guide comes from the broadcast (EIT, EN 300 468), collected as
 neutrino's sectionsd and enigma2's epgcache do, from three places:

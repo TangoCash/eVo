@@ -125,7 +125,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
 | `ca-ci` | CI slots detected and shown | the EN 50221 stack (CAM menus, descrambling) |
 | `frontpanel` | hd51 OLED text and LCD brightness | other boxes' displays |
-| `system` | standby, reboot/shutdown, time from the TDT | – |
+| `system` | standby, reboot/shutdown, time from the TDT, the HDMI video mode (auto from the TV, 30 s to confirm a change; evo-browser follows with 1920x1080 at 1080i/p) | other refresh rates than 50 Hz; the plane map at 1080p unmeasured |
 | `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
@@ -160,7 +160,7 @@ Astra 19.2E, OSCam), and what is still missing.
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
-matching), `logos_test` (logo names), `ait_test` (AIT sections) and `channels_test` (the channels
+matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
 channels). `dvb_test` also covers the scan's SDT, NIT and satellites.xml
 reading.

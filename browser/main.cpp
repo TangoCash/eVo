@@ -4,14 +4,21 @@
 //
 // Box specifics as found with openhbbtvbrowser on the hd51
 // (package/openhbbtvbrowser/patches): eglfs, chromium without sandbox (runs
-// as root), a 1280x720 surface the nxpl backend stretches to the display, the window
+// as root), a surface the nxpl backend stretches to the display, the window
 // made transparent before it is shown (the backing store is created then).
 //
-//   evo-browser [--url URL] [--size WxH] [--gpu]
+//   evo-browser [--url URL] [--size WxH|auto] [--gpu]
+//
+// --size auto (the default): from the HDMI video mode, which evod's system
+// module sets — 1920x1080 for 1080i/p and 2160p, else 1280x720. evod ends
+// the browser when the mode changes the size; start_evo starts it anew.
 //
 // --gpu (or EVO_BROWSER_GPU=1): chromium rasterises and composites with
 // GLES, as Kodi draws on these boxes, instead of on the CPU, with
-// chromium's discard-framebuffer workaround for the Broadcom driver.
+// chromium's discard-framebuffer workaround for the Broadcom driver. At
+// 1920x1080 the driver's graphics memory runs out (GL_OUT_OF_MEMORY, the
+// compositor stops: black screen, seen on the hd51 opening Home): chromium
+// gets a 64 MB budget for tiles and textures then.
 //
 // "screenshot" on the FIFO /tmp/evo-browser.cmd writes the page to
 // /tmp/evo-browser.screen (screen.h), for evo-grab.
@@ -22,6 +29,7 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFile>
 #include <QLockFile>
 #include <QWebEngineProfile>
 #include <QWebEngineSettings>
@@ -60,12 +68,22 @@ QString option(int argc, char **argv, const char *name, const QString &def)
 	return def;
 }
 
+// the surface for the HDMI video mode (as videomode::uiHeight in evod)
+QString sizeForVideoMode()
+{
+	QFile f(QStringLiteral("/proc/stb/video/videomode"));
+	QByteArray mode = f.open(QIODevice::ReadOnly) ? f.readLine().trimmed() : QByteArray();
+	return mode.startsWith("1080") || mode.startsWith("2160") ? QStringLiteral("1920x1080") : QStringLiteral("1280x720");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
 	// before QApplication: the platform plugin reads these
-	QString size = option(argc, argv, "--size", QStringLiteral("1280x720"));
+	QString size = option(argc, argv, "--size", QStringLiteral("auto"));
+	if (size == QLatin1String("auto"))
+		size = sizeForVideoMode();
 	bool gpu = qgetenv("EVO_BROWSER_GPU") == "1";
 	for (int i = 1; i < argc; i++)
 		if (!qstrcmp(argv[i], "--gpu"))
@@ -93,8 +111,11 @@ int main(int argc, char **argv)
 		// called for glDiscardFramebufferEXT by the compositor, hd51
 		// 20250217 driver): chromium's workaround disable_discard_framebuffer
 		// leaves the call out
+	{
 		flags += " --ignore-gpu-blocklist --enable-gpu-rasterization --disable_discard_framebuffer";
-	else if (!flags.split(' ').contains("--disable-gpu"))
+		if (wh.size() == 2 && wh[1].toInt() > 720 && !flags.contains("--force-gpu-mem-available-mb"))
+			flags += " --force-gpu-mem-available-mb=64";
+	} else if (!flags.split(' ').contains("--disable-gpu"))
 		flags += " --disable-gpu";
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags.trimmed());
 #endif
@@ -112,7 +133,7 @@ int main(int argc, char **argv)
 	parser.addVersionOption();
 	parser.addOption({QStringLiteral("url"), QStringLiteral("interface to show"), QStringLiteral("url"), QStringLiteral("http://127.0.0.1:8090/")});
 	parser.addOption({QStringLiteral("gpu"), QStringLiteral("render the page with GLES (default: CPU)")});
-	parser.addOption({QStringLiteral("size"), QStringLiteral("window size (box: the eglfs surface)"), QStringLiteral("WxH"), QStringLiteral("1280x720")});
+	parser.addOption({QStringLiteral("size"), QStringLiteral("window size (box: the eglfs surface), auto: from the video mode"), QStringLiteral("WxH|auto"), QStringLiteral("auto")});
 	parser.process(app);
 
 	QLockFile lock(QDir::tempPath() + QStringLiteral("/evo-browser.lock"));
@@ -149,7 +170,7 @@ int main(int argc, char **argv)
 	evo::Screen screen(&view);
 #else
 	// desktop: the keyboard reaches the page as ordinary key events
-	QStringList wh = parser.value(QStringLiteral("size")).split(QLatin1Char('x'));
+	QStringList wh = size.split(QLatin1Char('x'));
 	view.resize(wh.value(0, QStringLiteral("1280")).toInt(), wh.value(1, QStringLiteral("720")).toInt());
 	view.show();
 #endif

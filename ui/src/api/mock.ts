@@ -935,6 +935,7 @@ export function createMock(): Backend {
 		},
 
 		systemSettings: () => delay(system),
+		resolution: () => delay(system),
 		async setSystemSettings(s) {
 			system = { ...system, ...s };
 			return delay(system, 80);

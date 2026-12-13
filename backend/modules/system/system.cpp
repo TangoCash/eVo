@@ -12,16 +12,25 @@
 //   which chrony clears), as neutrino's sectionsd does
 // - GET|PUT /settings/system (interface settings), GET /system (model,
 //   uptime, load, memory, storage, standby)
+// - the HDMI video mode from the setting "resolution" (videomode.cpp), at
+//   start and on a change. A change has to be confirmed within 30 s
+//   (POST /settings/system/resolution/confirm), else the mode before comes
+//   back (a mode the TV cannot show leaves a black screen); .../revert goes
+//   back at once. Event "videomode" {mode, pending: seconds left}. When the
+//   interface's size changes with it (720 <-> 1080, evo-browser picks its
+//   size from the mode), the browser is ended and start_evo starts it anew.
 #include "module.h"
 
 #include "demux.h"
 #include "eit.h"
+#include "videomode.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <mutex>
@@ -38,6 +47,8 @@ using evo::Request;
 using evo::Response;
 
 const char *kActionFile = "/tmp/evo.exit-action";
+const char *kModeFile = "/proc/stb/video/videomode";
+const int kConfirmSeconds = 30;
 
 std::string readLine(const std::string &path)
 {
@@ -94,9 +105,17 @@ public:
 			demux_ = e.get("demux", 0).asInt();
 			cv_.notify_all();
 		});
+		{
+			// the chosen mode at start, without asking (it was confirmed)
+			std::lock_guard<std::mutex> l(m_);
+			std::string before, after;
+			if (applyModeLocked(before, after))
+				ctx.log().info("Videomodus " + before + " -> " + after);
+		}
 		routes(ctx.http());
 		running_ = true;
 		worker_ = std::thread([this] { runTime(); });
+		modeWorker_ = std::thread([this] { runMode(); });
 		return true;
 	}
 
@@ -106,15 +125,142 @@ public:
 			std::lock_guard<std::mutex> l(m_);
 			running_ = false;
 			cv_.notify_all();
+			modeCv_.notify_all();
 		}
 		if (worker_.joinable())
 			worker_.join();
+		if (modeWorker_.joinable())
+			modeWorker_.join();
 		ctx_->events().unsubscribe(tuned_);
 		ctx_->events().unsubscribe(updateToken_);
 		ctx_ = nullptr;
 	}
 
 private:
+	/* ----------------------------------------------------- video mode */
+
+	using Clock = std::chrono::steady_clock;
+
+	static bool writeLine(const char *path, const std::string &s)
+	{
+		FILE *f = fopen(path, "w");
+		if (!f)
+			return false;
+		bool ok = fprintf(f, "%s\n", s.c_str()) >= 0;
+		return fclose(f) == 0 && ok;
+	}
+
+	// writes the mode the setting asks for; true when the mode changed.
+	// m_ held
+	bool applyModeLocked(std::string &before, std::string &after)
+	{
+		before = after = readLine(kModeFile);
+		std::string want = evo::videomode::resolve(settings_.get("resolution", "auto").asString(),
+							   readLine("/proc/stb/video/videomode_preferred"),
+							   readLine("/proc/stb/video/videomode_choices"));
+		if (want.empty() || want == before)
+			return false;
+		if (!writeLine(kModeFile, want)) {
+			ctx_->log().warn(std::string("Videomodus ") + want + ": " + strerror(errno));
+			return false;
+		}
+		after = want;
+		restartIfResized(before, after);
+		return true;
+	}
+
+	// the browser picks its size from the mode: a new size needs a new
+	// browser (start_evo starts it again). A moment later, so the answer
+	// to the request still arrives. m_ held
+	void restartIfResized(const std::string &before, const std::string &after)
+	{
+		if (!supervised_ || evo::videomode::uiHeight(before) == evo::videomode::uiHeight(after))
+			return;
+		restartBrowser_ = true;
+		restartAt_ = Clock::now() + std::chrono::milliseconds(1500);
+		modeCv_.notify_all();
+	}
+
+	// m_ held
+	int pendingSeconds() const
+	{
+		if (!pending_)
+			return 0;
+		auto left = std::chrono::duration_cast<std::chrono::seconds>(pendingUntil_ - Clock::now()).count();
+		return left > 0 ? (int)left : 0;
+	}
+
+	// m_ held
+	Json::Value modeEventLocked()
+	{
+		Json::Value e;
+		e["mode"] = readLine(kModeFile);
+		e["pending"] = pendingSeconds();
+		return e;
+	}
+
+	// a changed setting "resolution": the new mode, to be confirmed. m_ held
+	bool changeModeLocked(const std::string &previousSetting)
+	{
+		std::string before, after;
+		if (!applyModeLocked(before, after))
+			return false;
+		ctx_->log().info("Videomodus " + before + " -> " + after + ", Bestätigung offen");
+		// changed again before confirming: back to the first one
+		if (!pending_) {
+			pendingSetting_ = previousSetting;
+			pendingMode_ = before;
+		}
+		pending_ = true;
+		pendingUntil_ = Clock::now() + std::chrono::seconds(kConfirmSeconds);
+		modeCv_.notify_all();
+		return true;
+	}
+
+	// back to the mode before the unconfirmed change. m_ held
+	void revertLocked()
+	{
+		pending_ = false;
+		settings_["resolution"] = pendingSetting_;
+		ctx_->settings().save(settings_);
+		std::string before = readLine(kModeFile);
+		if (!pendingMode_.empty() && pendingMode_ != before && writeLine(kModeFile, pendingMode_))
+			restartIfResized(before, pendingMode_);
+		ctx_->log().info("Videomodus zurück auf " + pendingMode_);
+	}
+
+	// confirm deadline and the browser restart
+	void runMode()
+	{
+		std::unique_lock<std::mutex> l(m_);
+		while (running_) {
+			auto now = Clock::now();
+			if (restartBrowser_ && now >= restartAt_) {
+				restartBrowser_ = false;
+				l.unlock();
+				ctx_->log().info("Oberfläche startet für die neue Bildgröße neu");
+				if (std::system("killall evo-browser 2>/dev/null") != 0)
+					ctx_->log().warn("evo-browser läuft nicht");
+				l.lock();
+				continue;
+			}
+			if (pending_ && now >= pendingUntil_) {
+				revertLocked();
+				Json::Value e = modeEventLocked();
+				l.unlock();
+				ctx_->events().publish("videomode", e);
+				l.lock();
+				continue;
+			}
+			auto until = now + std::chrono::hours(1);
+			if (restartBrowser_ && restartAt_ < until)
+				until = restartAt_;
+			if (pending_ && pendingUntil_ < until)
+				until = pendingUntil_;
+			modeCv_.wait_until(l, until);
+		}
+	}
+
 	/* ------------------------------------------------------- TDT time */
 
 	// every 30 s (5 min once set) one TDT from the live demux; the clock is
@@ -242,9 +388,31 @@ private:
 		http.add("POST", "/system/{action}", [this](const Request &r) { return power(r.params.at("action")); });
 		http.add("GET", "/system", [this](const Request &) { return Response::json(infoJson()); });
 		http.add("GET", "/settings/system", [this](const Request &) { return Response::json(settingsJson()); });
-		http.add("PUT", "/settings/system", [this](const Request &r) {
+		http.add("POST", "/settings/system/resolution/{action}", [this](const Request &r) {
+			const std::string &a = r.params.at("action");
+			if (a != "confirm" && a != "revert")
+				return Response::error(404, "unknown-action", "confirm oder revert");
+			Json::Value e;
 			{
 				std::lock_guard<std::mutex> l(m_);
+				if (!pending_)
+					return Response::error(409, "nothing-pending", "Kein Videomodus wartet auf Bestätigung");
+				if (a == "confirm") {
+					pending_ = false;
+					ctx_->log().info("Videomodus " + readLine(kModeFile) + " bestätigt");
+				} else
+					revertLocked();
+				modeCv_.notify_all();
+				e = modeEventLocked();
+			}
+			ctx_->events().publish("videomode", e);
+			return Response::json(settingsJson());
+		});
+		http.add("PUT", "/settings/system", [this](const Request &r) {
+			Json::Value modeEvent;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				std::string previousResolution = settings_.get("resolution", "auto").asString();
 				for (const char *k : {"language", "timezone", "resolution", "aspect", "aspectMode", "audioDigital", "audioLanguage", "subtitleLanguage"})
 					if (r.body.isMember(k) && r.body[k].isString())
 						settings_[k] = r.body[k];
@@ -255,7 +423,11 @@ private:
 					if (r.body.isMember(k) && r.body[k].isBool())
 						settings_[k] = r.body[k];
 				ctx_->settings().save(settings_);
+				if (settings_.get("resolution", "auto").asString() != previousResolution && changeModeLocked(previousResolution))
+					modeEvent = modeEventLocked();
 			}
+			if (!modeEvent.isNull())
+				ctx_->events().publish("videomode", modeEvent);
 			return Response::json(settingsJson());
 		});
 	}
@@ -276,6 +448,9 @@ private:
 		j["infobarSeconds"] = settings_.get("infobarSeconds", 5);
 		j["zapDigitsSeconds"] = settings_.get("zapDigitsSeconds", 2);
 		j["timeFromBroadcast"] = settings_.get("timeFromBroadcast", true);
+		// what the box outputs, and seconds left to confirm a change (0: none)
+		j["videoMode"] = readLine(kModeFile);
+		j["resolutionPending"] = pendingSeconds();
 		return j;
 	}
 
@@ -344,6 +519,16 @@ private:
 	int adapter_ = -1, demux_ = 0;
 	bool tdtWarned_ = false;
 	std::thread worker_;
+
+	// video mode, under m_
+	std::condition_variable modeCv_;
+	std::thread modeWorker_;
+	bool pending_ = false;            // a changed mode waits for confirmation
+	Clock::time_point pendingUntil_;
+	std::string pendingSetting_;      // the setting and mode to go back to
+	std::string pendingMode_;
+	bool restartBrowser_ = false;
+	Clock::time_point restartAt_;
 };
 
 } // namespace

@@ -382,6 +382,10 @@ export interface SystemSettings {
 	hdmiCec: boolean;
 	infobarSeconds: number;
 	zapDigitsSeconds: number;
+	/** what the box outputs over HDMI (read only) */
+	videoMode?: string;
+	/** seconds left to confirm a changed resolution, 0: nothing to confirm */
+	resolutionPending?: number;
 }
 
 export interface EpgSettings {
@@ -426,6 +430,8 @@ export type ServerEvent =
 	| { type: 'video'; channelId: string; video: NonNullable<Current['video']> }
 	/** another colour theme was chosen (module theme) */
 	| { type: 'theme'; theme: string; text: number; titles: number }
+	/** the HDMI video mode changed; pending: seconds left to confirm it */
+	| { type: 'videomode'; mode: string; pending: number }
 	/** the weather module has new data */
 	| ({ type: 'weather' } & Weather)
 	| { type: 'standby'; on: boolean }
