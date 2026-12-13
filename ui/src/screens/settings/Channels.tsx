@@ -7,8 +7,9 @@ import { useAsync } from '../../lib/hooks';
 import { Row, TextField } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { SGroup, SectionLoad } from './common';
+import { inGroup } from '../../lib/bouquets';
 
-const KIND: Record<Bouquet['kind'], string> = { favorites: 'Favoriten', user: 'Eigene Liste', provider: 'Empfangsweg', iptv: 'IPTV', all: 'Alle Sender' };
+const KIND: Record<Bouquet['kind'], string> = { favorites: 'Favoriten', user: 'Favoritenliste (ubouquets.xml)', provider: 'Anbieter', iptv: 'IPTV', all: 'Alle Sender' };
 
 export function ChannelSettings() {
 	const app = useApp();
@@ -34,8 +35,11 @@ export function ChannelSettings() {
 			</SGroup>
 			<SectionLoad state={tv}>
 				{(list) => (
-					<SGroup title="TV-Listen" note="Listen der Empfangswege entstehen beim Suchlauf und lassen sich nicht umbenennen.">
-						{list.map((b) =>
+					<SGroup
+						title="TV-Listen"
+						note={`Dazu ${inGroup(list, 'provider').length} Anbieter-Listen aus dem Suchlauf (bouquets.xml) und den IPTV-Playlists – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen.`}
+					>
+						{inGroup(list, 'favorites').map((b) =>
 							b.kind === 'user' ? (
 								<TextField key={b.id} id={`bq-${b.id}`} icon={FolderHeart} label={b.name} hint={`${KIND[b.kind]} · ${b.count} Sender · OK zum Umbenennen`} value={b.name} onChange={(v) => rename(b, v)} />
 							) : (
@@ -48,7 +52,7 @@ export function ChannelSettings() {
 			<SectionLoad state={radio}>
 				{(list) => (
 					<SGroup title="Radio-Listen">
-						{list.map((b) => (
+						{inGroup(list, 'favorites').map((b) => (
 							<Row key={b.id} id={`bq-${b.id}`} icon={Radio} label={b.name} hint={`${KIND[b.kind]} · ${b.count} Sender`} />
 						))}
 					</SGroup>

@@ -1,7 +1,9 @@
 /* Channel list overlay over live TV: lists on the left, channels in the
- * middle, the highlighted channel's programme on the right. */
+ * middle, the highlighted channel's programme on the right. The rail shows
+ * one group of lists (lib/bouquets.ts): the favourites (evo's, neutrino's
+ * ubouquets.xml, all channels) or, on yellow, the provider lists. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Cable, Globe, GripVertical, Heart, LayoutList, ListOrdered, Lock, Radio as RadioIcon, Satellite, Search, Star, TowerControl, Trash2 } from 'lucide-react';
+import { Cable, FolderHeart, Globe, GripVertical, Heart, LayoutList, Lock, Radio as RadioIcon, Satellite, Search, Star, TowerControl, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Bouquet, Channel, EpgEvent, NowNext } from '../api/types';
 import { useApp } from '../lib/store';
@@ -14,6 +16,7 @@ import { Keyboard } from '../components/Keyboard';
 import { Confirm } from '../components/Dialog';
 import { hhmm, minutes, progress } from '../lib/format';
 import { useNow } from '../lib/hooks';
+import { GROUP_LABEL, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
 import './ChannelList.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -23,7 +26,7 @@ const ICONS: Record<string, LucideIcon> = {
 	cable: Cable,
 	terrestrial: TowerControl,
 	iptv: Globe,
-	user: ListOrdered,
+	user: FolderHeart,
 };
 
 function iconOf(b: Bouquet): LucideIcon {
@@ -32,9 +35,18 @@ function iconOf(b: Bouquet): LucideIcon {
 	return ICONS[b.kind] ?? LayoutList;
 }
 
+/** the list a group opens with: favourites with channels, else all channels */
+function firstOf(l: Bouquet[], g: BouquetGroup): string | undefined {
+	const in_ = inGroup(l, g);
+	if (g === 'favorites') return (in_.find((b) => b.kind === 'favorites' && b.count > 0) ?? in_.find((b) => b.kind === 'all') ?? in_[0] ?? l[0])?.id;
+	return (in_[0] ?? l[0])?.id;
+}
+
 const editable = (b?: Bouquet) => !!b && (b.kind === 'favorites' || b.kind === 'user');
 
 let lastBouquet: Record<string, string> = {};
+// per TV/radio and group: the list last shown there
+let lastInGroup: Record<string, string> = {};
 
 export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean; initialBouquet?: string; onClose: () => void }) {
 	const app = useApp();
@@ -52,13 +64,20 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	const [removing, setRemoving] = useState<Channel | null>(null);
 	const [epg, setEpg] = useState<Record<string, NowNext>>({});
 	const [railFocus, setRailFocus] = useState(false);
+	const [group, setGroup] = useState<BouquetGroup>('favorites');
 	const digits = useRef<{ text: string; timer?: number }>({ text: '' });
 
 	useEffect(() => {
 		api.bouquets(radio).then(
 			(l) => {
 				setBouquets(l);
-				setBouquetId((id) => (id && l.some((b) => b.id === id) ? id : (l.find((b) => b.kind === 'favorites' && b.count > 0) ?? l.find((b) => b.kind === 'all') ?? l[0])?.id));
+				setBouquetId((id) => {
+					const keep = id ? l.find((b) => b.id === id) : undefined;
+					// the rail shows the group of the list it opens with
+					if (keep) setGroup(groupOf(keep));
+					else if (id?.startsWith('src-')) setGroup('provider');
+					return keep || id?.startsWith('src-') ? id : firstOf(l, 'favorites');
+				});
 			},
 			setError,
 		);
@@ -81,6 +100,8 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	useEffect(() => {
 		if (!bouquetId) return;
 		lastBouquet[radio ? 'r' : 't'] = bouquetId;
+		const b = bouquets?.find((x) => x.id === bouquetId);
+		if (b) lastInGroup[(radio ? 'r' : 't') + groupOf(b)] = bouquetId;
 		setChannels(undefined);
 		setFilter('');
 		setEditing(false);
@@ -135,12 +156,17 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	const sel = shown?.[index];
 	const selEpg = sel ? epg[sel.id] : undefined;
 
-	const cycleSource = () => {
+	const rail = useMemo(() => inGroup(bouquets, group), [bouquets, group]);
+	const hasProviders = useMemo(() => inGroup(bouquets, 'provider').length > 0, [bouquets]);
+	const other: BouquetGroup = group === 'favorites' ? 'provider' : 'favorites';
+
+	// yellow: the other group, with the list last shown there
+	const switchGroup = () => {
 		if (!bouquets) return;
-		const srcs = bouquets.filter((b) => b.kind === 'provider' || b.kind === 'iptv');
-		if (!srcs.length) return;
-		const i = srcs.findIndex((b) => b.id === bouquetId);
-		setBouquetId(srcs[(i + 1) % srcs.length].id);
+		if (!hasProviders) return app.toast('Keine Anbieter-Listen – sie kommen mit dem Suchlauf (bouquets.xml)');
+		const last = lastInGroup[(radio ? 'r' : 't') + other];
+		setGroup(other);
+		setBouquetId(last && bouquets.some((b) => b.id === last) ? last : firstOf(bouquets, other));
 	};
 
 	const jumpToNumber = (d: number) => {
@@ -181,7 +207,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				return true;
 			case 'yellow':
 				if (editing) return sel && setRemoving(sel), true;
-				cycleSource();
+				switchGroup();
 				return true;
 			case 'blue':
 				if (!editing) setSearching(true);
@@ -211,7 +237,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 	return (
 		<Layer priority={10} className="clist">
 			<div className={`clist__panel ${railFocus ? 'clist__panel--rail' : ''}`}>
-				<BouquetRail radio={radio} bouquets={bouquets} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
+				<BouquetRail key={group} title={`${radio ? 'Radio · ' : ''}${GROUP_LABEL[group]}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
 
 				<div className="clist__main">
 					<div className="clist__head">
@@ -282,7 +308,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 							<>
 								<Trash2 className="clist__key-icon" /> Entfernen
 							</>
-						) : 'Quelle'}
+						) : group === 'provider' || hasProviders ? GROUP_LABEL[other] : undefined}
 						blue={editing ? undefined : 'Suchen'}
 					/>
 				</div>
@@ -331,13 +357,13 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
    channels: only the entries in view are in the DOM. It has its own
    highlight; leaving and coming back starts at the chosen list. */
 const BouquetRail = memo(function BouquetRail({
-	radio,
+	title,
 	bouquets,
 	bouquetId,
 	onPick,
 	onFocusChange,
 }: {
-	radio: boolean;
+	title: string;
 	bouquets?: Bouquet[];
 	bouquetId?: string;
 	onPick: (id: string) => void;
@@ -350,7 +376,7 @@ const BouquetRail = memo(function BouquetRail({
 	const shown = focused ? index : chosen;
 	return (
 		<Group id="clist-rail-box" className="clist__rail">
-			<span className="eyebrow clist__rail-title">{radio ? 'Radio' : 'Listen'}</span>
+			<span className="eyebrow clist__rail-title">{title}</span>
 			{bouquets && (
 				<VirtualList
 					id="clist-rail"

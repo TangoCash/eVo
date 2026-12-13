@@ -354,6 +354,15 @@ again on `POST /api/channels/import` (after a scan in neutrino; event
 `channels`), the tuner settings from `zapit/frontend.conf` once per tuner.
 Neither reads or writes neutrino's files at run time.
 
+The interface shows the lists in two groups, as neutrino keeps them
+(`ui/src/lib/bouquets.ts`): **Favoriten** — evo's favourites, the user's
+lists from `ubouquets.xml` (neutrino's favourites, kind `user`) and all
+channels — and **Anbieter** — the provider lists of the scan from
+`bouquets.xml` (kind `provider`, 170 and more) and the IPTV groups. The
+channel list opens on the favourites; yellow switches its rail to the other
+group (each group remembers the list last shown). The guide's list picker
+has the provider lists behind one entry, Senderverwaltung only counts them.
+
 The power actions come from the interface (Settings → System: restart,
 reboot, power off, "Zu Neutrino wechseln"): the system module writes the
 exit action, only when started by start_evo (`EVO_SUPERVISED`, otherwise

@@ -23,6 +23,7 @@ import { VirtualList } from '../components/VirtualList';
 import { EventDetails } from './EventDetails';
 import { dayLabel, hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
+import { groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
 import './Guide.css';
 
 const ROW = 4.5; // rem
@@ -55,6 +56,8 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 	const [winStart, setWinStart] = useState(() => Math.floor(Date.now() / 1000 / HALF) * HALF - HALF);
 	const [details, setDetails] = useState<EpgEvent | null>(null);
 	const [bqPicker, setBqPicker] = useState(false);
+	// the picker shows the favourite lists; the provider lists behind one entry
+	const [bqGroup, setBqGroup] = useState<BouquetGroup>('favorites');
 	const [searching, setSearching] = useState(!!search);
 	const [results, setResults] = useState<EpgEvent[] | null>(null);
 	const [resultIndex, setResultIndex] = useState(0);
@@ -237,7 +240,10 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 				</div>
 				{!query && (
 					<Group id="guide-days" className="guide__days">
-						<Nav id="bq" className="chip chip--icon" onOk={() => setBqPicker(true)}>
+						<Nav id="bq" className="chip chip--icon" onOk={() => {
+							setBqGroup(bouquet ? groupOf(bouquet) : 'favorites');
+							setBqPicker(true);
+						}}>
 							<ListFilter />
 							{bouquet?.name ?? 'Liste'}
 						</Nav>
@@ -430,10 +436,16 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 			{bqPicker && (
 				<Picker
 					title="Liste"
-					options={bouquets.map((b) => ({ value: b.id, label: `${b.name} (${b.count})` }))}
+					key={bqGroup}
+					options={[
+						...(bqGroup === 'provider' ? [{ value: '=favorites', label: '‹ Favoriten' }] : []),
+						...inGroup(bouquets, bqGroup).map((b) => ({ value: b.id, label: `${b.name} (${b.count})` })),
+						...(bqGroup === 'favorites' && inGroup(bouquets, 'provider').length ? [{ value: '=provider', label: 'Anbieter-Listen ›' }] : []),
+					]}
 					value={bouquetId}
 					onClose={() => setBqPicker(false)}
 					onPick={(id) => {
+						if (id === '=favorites' || id === '=provider') return setBqGroup(id.slice(1) as BouquetGroup);
 						setBqPicker(false);
 						setBouquetId(id);
 					}}
