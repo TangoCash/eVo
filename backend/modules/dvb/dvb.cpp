@@ -235,6 +235,8 @@ private:
 	std::mutex zap_;
 	Channel current_;
 	bool haveCurrent_ = false;
+	// what event video said last (videoChange)
+	std::string lastVideo_;
 	int liveTuner_ = -1;
 	std::string problem_;
 	evo::dvb::Pmt pmt_;
@@ -311,12 +313,15 @@ private:
 					zapTo(zc, err);
 			} else if (rezap)
 				zapAgain();
-			Json::Value s;
+			Json::Value s, video;
 			{
 				std::lock_guard<std::mutex> z(zap_);
 				if (liveTuner_ >= 0)
 					s = signalJson(tuners_[liveTuner_]->fe->signal());
+				video = videoChange();
 			}
+			if (!video.isNull())
+				ctx_->events().publish("video", video);
 			if (!s.isNull()) {
 				Json::Value e;
 				e["signal"] = s;
@@ -882,6 +887,36 @@ private:
 		return j;
 	}
 
+	/* The decoder knows the picture size only a moment after the zap (the
+	 * zap event has none yet) and it changes within a channel (SD
+	 * adverts): event "video" {channelId, video} once it differs from the
+	 * last one sent. zap_ held. */
+	Json::Value videoChange()
+	{
+		if (!haveCurrent_ || standby_ || playbackActive()) {
+			lastVideo_.clear();
+			return Json::Value();
+		}
+		int w = 0, h = 0, fps = 0;
+		av_->videoInfo(w, h, fps);
+		if (w <= 0)
+			return Json::Value();
+		const auto *v = pmt_.video();
+		std::string key = current_.id + "|" + std::to_string(w) + "x" + std::to_string(h) + "@" + std::to_string(fps) + (v ? v->codec : "");
+		if (key == lastVideo_)
+			return Json::Value();
+		lastVideo_ = key;
+		Json::Value e;
+		e["channelId"] = current_.id;
+		e["video"]["width"] = w;
+		e["video"]["height"] = h;
+		if (fps > 0)
+			e["video"]["fps"] = fps;
+		if (v)
+			e["video"]["codec"] = v->codec;
+		return e;
+	}
+
 	// zap_ held
 	Json::Value currentJson()
 	{
@@ -899,8 +934,11 @@ private:
 		const auto *v = pmt_.video();
 		if (w > 0 || v) {
 			Json::Value vj;
-			vj["width"] = w;
-			vj["height"] = h;
+			// no size before the decoder has a picture (event video follows)
+			if (w > 0) {
+				vj["width"] = w;
+				vj["height"] = h;
+			}
 			if (fps > 0) vj["fps"] = fps;
 			if (v) vj["codec"] = v->codec;
 			j["video"] = vj;

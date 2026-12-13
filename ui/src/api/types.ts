@@ -81,7 +81,8 @@ export interface Current {
 	/** a problem with the picture: no signal, scrambled, stream error */
 	problem?: 'no-signal' | 'scrambled' | 'stream-error' | 'no-tuner';
 	tuner?: number;
-	video?: { width: number; height: number; fps?: number; codec?: string };
+	/** no size before the decoder has a picture (event video follows) */
+	video?: { width?: number; height?: number; fps?: number; codec?: string };
 	audio?: { tracks: AudioTrack[]; selected: number };
 	subtitles?: { tracks: { id: number; language: string }[]; selected: number };
 	/** scrambled channels: what the softcam / CI module reported */
@@ -396,6 +397,10 @@ export type ServerEvent =
 	| { type: 'playlist'; playlist: Playlist }
 	| { type: 'scan'; status: ScanStatus }
 	| { type: 'signal'; signal: Signal }
+	/** the live picture's size once the decoder knows it, and when it changes */
+	| { type: 'video'; channelId: string; video: NonNullable<Current['video']> }
+	/** the weather module has new data */
+	| ({ type: 'weather' } & Weather)
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }

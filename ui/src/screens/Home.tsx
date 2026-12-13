@@ -55,6 +55,15 @@ export function Home() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [api, app.modules]);
 
+	// at boot the weather module answers only after its first fetch
+	useEffect(
+		() =>
+			api.subscribe((e) => {
+				if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
+			}),
+		[api],
+	);
+
 	// scale the picture into the preview while home is open
 	useLayoutEffect(() => {
 		const el = hole.current;

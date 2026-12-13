@@ -156,6 +156,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 				loadNowNext(e.current.channel?.id);
 			} else if (e.type === 'modules') setModules({ modules: e.modules, features: e.features });
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
+			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
 			else if (e.type === 'ait') {
 				const { type: _t, ...state } = e;

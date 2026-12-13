@@ -142,7 +142,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'weather', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

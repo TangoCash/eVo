@@ -92,10 +92,9 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 						<p className="clip-3">{now.description || 'Keine Beschreibung vorhanden.'}</p>
 					</div>
 					<div className="infobar__tech">
-						{video && (
+						{video && (video.width || video.codec) && (
 							<span>
-								<span className="dim">Bild</span> {video.width}×{video.height}
-								{video.codec ? ` · ${video.codec}` : ''}
+								<span className="dim">Bild</span> {[video.width ? `${video.width}×${video.height}` : '', video.codec].filter(Boolean).join(' · ')}
 							</span>
 						)}
 						{current?.audio && current.audio.tracks[current.audio.selected] && (

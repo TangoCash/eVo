@@ -118,13 +118,7 @@ public:
 		});
 		ctx.http().add("GET", "/weather", [this](const Request &) {
 			std::lock_guard<std::mutex> l(m_);
-			if (!have_)
-				return Response::json(Json::Value());
-			Json::Value j;
-			j["location"] = city_;
-			j["temperature"] = std::round(temp_ * 10) / 10;
-			j["condition"] = condition_;
-			return Response::json(j);
+			return Response::json(weatherJson());
 		});
 		ctx.http().add("GET", "/settings/weather", [this](const Request &) {
 			Place p = place();
@@ -337,6 +331,18 @@ private:
 		return true;
 	}
 
+	// null before the first answer; m_ held
+	Json::Value weatherJson()
+	{
+		if (!have_)
+			return Json::Value();
+		Json::Value j;
+		j["location"] = city_;
+		j["temperature"] = std::round(temp_ * 10) / 10;
+		j["condition"] = condition_;
+		return j;
+	}
+
 	void run()
 	{
 		std::unique_lock<std::mutex> l(m_);
@@ -347,9 +353,18 @@ private:
 			if (!ok)
 				ctx_->log().warn("Wetter: " + err);
 			l.lock();
+			// the interface asks once when Home opens: tell it about new data
+			if (ok) {
+				Json::Value e = weatherJson();
+				l.unlock();
+				ctx_->events().publish("weather", e);
+				l.lock();
+			}
 			due_ = false;
-			// every 20 minutes, after a failure in 5
-			cv_.wait_for(l, std::chrono::minutes(ok ? 20 : 5), [this] { return !running_ || due_; });
+			// every 20 minutes; after a failure in 5, in 1 while there is no
+			// answer yet (at boot the network may come up late)
+			auto wait = ok ? std::chrono::minutes(20) : std::chrono::minutes(have_ ? 5 : 1);
+			cv_.wait_for(l, wait, [this] { return !running_ || due_; });
 		}
 	}
 
