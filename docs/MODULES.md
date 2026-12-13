@@ -75,7 +75,7 @@ Rules:
 | `iptv` | player, channels | dvb | `iptv` | libcurl |
 | `epg` | – | channels (dvb: tuners) | `epg`, `xmltv` | own cache file; XMLTV later: libcurl, zlib |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info) |
-| `ca-ci` | dvb | – | `ci` | libstb-hal (libdvbci) |
+| `ca-ci` | dvb | – | `ci` | – (slot detection only; EN 50221 stack not yet) |
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
 | `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |

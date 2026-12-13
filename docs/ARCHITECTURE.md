@@ -593,6 +593,17 @@ back to neutrino's place, `{disabled: true}` turns it off). HTTP(S) for
 iptv, weather and metadata goes through `lib/fetch` (libcurl, gzip,
 size limit, the image's CA bundle).
 
+### CI slots: the ca-ci module (slot detection only)
+Finds the common interface slots (`/dev/ci0`…) and whether a CAM is in
+them, as libstb-hal's `common/ca_ci.cpp` does: reset (`ioctl 0`), a CAM
+answers with its first TPDU (POLLIN); POLLPRI means a module came or
+went. `GET /api/ca/ci` → `[{slot, present, ready, name?}]`, event `ci`.
+The EN 50221 stack (sessions, application info, CA manager, MMI, CI+ —
+libstb-hal's `libdvbci`, ~5000 lines tied to neutrino) is not ported:
+`ready` stays false and nothing is descrambled through a CAM. The hd51
+test box has no CAM (checked with a probe: no answer after a reset), so
+neither presence nor the stack could be tried with a module.
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -611,8 +622,8 @@ channel name after a zap and the volume show on the display.
 backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
-                  ca-softcam, channels, dvb, epg, frontpanel, iptv, media,
-                  metadata, network, player, recordings, system, weather
+                  ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
+                  media, metadata, network, player, recordings, system, weather
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT,
                   HTTP(S) GET (fetch)
   test/           host tests (make test)
