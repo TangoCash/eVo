@@ -19,6 +19,10 @@
 // Settings (/var/tuxbox/evo/pip.json): position top-left | top-right |
 // bottom-left | bottom-right, size small | medium | large.
 //
+// A windowed video plane is not where dst_* says on the hd51 (an inset of
+// ~3.5 % around the screen): VideoDecoder::window (lib/decoder.cpp) asks
+// for the rectangle that puts the picture where the interface frames it.
+//
 // API: GET /pip, POST /pip {channel} (start or change), DELETE /pip,
 // POST /pip/swap, PUT /pip {position, size}. Event "pip" = GET /pip.
 #include "module.h"

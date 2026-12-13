@@ -86,6 +86,16 @@ live preview on the home screen is a transparent hole plus
 `POST /api/video/window` (`/proc/stb/vmpeg/0/dst_*`) to scale the picture
 into it.
 
+A scaled picture is not where `dst_*` says: on the hd51 the windowed video
+planes sit inside (56,38)–(1857,1040) of the 1920x1080 output (measured
+over HDMI with a black background; full screen `0 0 720 576` is exact, the
+browser's EGL plane too, the video policy plays no part). Per edge it is
+linear: left = 56 + 2.528·x₀ px, right = 45 + 2.517·x₁ px, top/bottom =
+38 + 1.74·y px (x, y in 720x576 units). `VideoDecoder::window` (lib/decoder)
+inverts that per box model (`/proc/stb/info/model`), so the home preview
+and the PIP window fill the frame the page draws (within 2 px). Other
+boxes: identity until measured.
+
 ### Remote control
 `evo-browser` grabs every input device (`EVIOCGRAB`, as the HbbTV browser
 does, so no other process acts on the keys; devices plugged in later are

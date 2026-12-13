@@ -122,8 +122,53 @@ void VideoDecoder::info(int &width, int &height, int &fps) const
 	if (height < 0) height = 0;
 }
 
+namespace {
+
+/* Where a windowed video plane really appears, in the 720x576 units of
+ * dst_*: screen edge = a * dst edge + b. Measured on the hd51's HDMI output
+ * (720p, grabbed at 1920x1080) with eight windows on both decoders: the
+ * plane fills (56,38)-(1857,1040) of 1920x1080 instead of the whole screen,
+ * the scaler leaves ~10 px off the right edge; full screen (0,0,720,576)
+ * does fill it. Other boxes: not measured, taken as exact. */
+struct PlaneMap {
+	double ax0 = 1, bx0 = 0, ax1 = 1, bx1 = 0, ay = 1, by = 0;
+};
+
+const PlaneMap &planeMap()
+{
+	static PlaneMap m = [] {
+		PlaneMap p;
+		char model[64] = "";
+		FILE *f = fopen("/proc/stb/info/model", "r");
+		if (f) {
+			if (!fgets(model, sizeof model, f))
+				model[0] = 0;
+			fclose(f);
+		}
+		if (!strncmp(model, "hd51", 4)) {
+			// 1920 px = 720 units, 1080 px = 576 units
+			p.ax0 = 2.528 * 720 / 1920, p.bx0 = 56.0 * 720 / 1920;
+			p.ax1 = 2.517 * 720 / 1920, p.bx1 = 45.0 * 720 / 1920;
+			p.ay = 1.740 * 576 / 1080, p.by = 38.0 * 576 / 1080;
+		}
+		return p;
+	}();
+	return m;
+}
+
+} // namespace
+
 void VideoDecoder::window(int x, int y, int w, int h)
 {
+	// the dst_* rectangle that puts the picture at (x, y, w, h)
+	const PlaneMap &m = planeMap();
+	int x0 = (int)((x - m.bx0) / m.ax0 + 0.5), x1 = (int)((x + w - m.bx1) / m.ax1 + 0.5);
+	int y0 = (int)((y - m.by) / m.ay + 0.5), y1 = (int)((y + h - m.by) / m.ay + 0.5);
+	x0 = x0 < 0 ? 0 : x0, y0 = y0 < 0 ? 0 : y0;
+	x1 = x1 > 720 ? 720 : x1, y1 = y1 > 576 ? 576 : y1;
+	if (x >= 0 && y >= 0 && w >= 720 && h >= 576)
+		x0 = y0 = 0, x1 = 720, y1 = 576; // full screen is exact
+	x = x0, y = y0, w = x1 - x0, h = y1 - y0;
 	std::string base = "/proc/stb/vmpeg/" + std::to_string(dev_) + "/";
 	procWrite(base + "dst_left", hex(x));
 	procWrite(base + "dst_top", hex(y));
