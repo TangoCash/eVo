@@ -39,7 +39,8 @@ export function LiveTV({ active }: { active: boolean }) {
 	// the playback bar: shown after each key, kept while paused
 	const [pbar, setPbar] = useState<{ note?: string } | null>(null);
 	const pbarTimer = useRef<number>();
-	const playback = current?.playback?.active ? current.playback : undefined;
+	// files and recordings; an IPTV channel is live TV (zap keys, infobar)
+	const playback = current?.playback?.active && current.state !== 'iptv' ? current.playback : undefined;
 	const digitTimer = useRef<number>();
 
 	// remember the channel before the current one, for BACK

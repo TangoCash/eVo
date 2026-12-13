@@ -5,6 +5,12 @@
 // copied once from /var/tuxbox/config/zapit when evo has none yet, and
 // again on POST /channels/import (after a scan in neutrino). Favourites in
 // channels.json. Offers service "channels".
+//
+// Other modules contribute channels and lists (setExternal: the iptv
+// module's playlists); they follow the DVB ones in "all", and the lists
+// "src-sat", "src-cable", "src-terrestrial", "src-iptv" hold each source's
+// TV channels. GET /channels/{id}/logo sends a channel's logo file (IPTV:
+// cached by the iptv module).
 #include "module.h"
 #include "evo/services/channels.h"
 
@@ -281,12 +287,73 @@ private:
 			(c->radio ? radio : tv).push_back(c->id);
 
 		std::lock_guard<std::mutex> l(m_);
-		channels_ = std::move(chans);
-		bouquets_ = std::move(bqs);
-		allTv_ = std::move(tv);
-		allRadio_ = std::move(radio);
+		dvbChannels_ = std::move(chans);
+		dvbBouquets_ = std::move(bqs);
+		dvbTv_ = std::move(tv);
+		dvbRadio_ = std::move(radio);
+		rebuildLocked();
 		loadFavorites();
 		return true;
+	}
+
+	/** the DVB lists and what other modules contribute, as one (m_ held) */
+	void rebuildLocked()
+	{
+		channels_ = dvbChannels_;
+		bouquets_ = dvbBouquets_;
+		allTv_ = dvbTv_;
+		allRadio_ = dvbRadio_;
+		for (const auto &o : external_) {
+			for (const auto &c : o.second.first) {
+				if (channels_.count(c.id))
+					continue;
+				channels_[c.id] = c;
+				(c.radio ? allRadio_ : allTv_).push_back(c.id);
+			}
+			for (const auto &eb : o.second.second) {
+				Bouquet b;
+				b.id = eb.id;
+				b.name = eb.name;
+				b.kind = "iptv";
+				b.source = "iptv";
+				b.radio = eb.radio;
+				for (const auto &id : eb.channels)
+					if (channels_.count(id))
+						b.channels.push_back(id);
+				if (!b.channels.empty())
+					bouquets_.push_back(b);
+			}
+		}
+		// one list per source (the source picker in live TV)
+		srcBouquets_.clear();
+		for (const char *s : {"sat", "cable", "terrestrial", "iptv"}) {
+			Bouquet b;
+			b.id = std::string("src-") + s;
+			b.name = s == std::string("sat") ? "Satellit" : s == std::string("cable") ? "Kabel" : s == std::string("terrestrial") ? "DVB-T2" : "IPTV";
+			b.kind = "all";
+			b.source = s;
+			for (const auto &id : allTv_)
+				if (channels_[id].source == s)
+					b.channels.push_back(id);
+			srcBouquets_.push_back(b);
+		}
+	}
+
+	void setExternal(const std::string &owner, const std::vector<Channel> &channels,
+			 const std::vector<evo::services::ExternalBouquet> &bouquets) override
+	{
+		Json::Value j;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (channels.empty() && bouquets.empty())
+				external_.erase(owner);
+			else
+				external_[owner] = {channels, bouquets};
+			rebuildLocked();
+			j["channels"] = (Json::UInt64)channels_.size();
+			j["bouquets"] = (Json::UInt64)bouquets_.size();
+		}
+		ctx_->events().publish("channels", j);
 	}
 
 	/** copies neutrino's lists into evo's directory (each via a temporary
@@ -365,6 +432,9 @@ private:
 		for (const auto &b : bouquets_)
 			if (b.id == id)
 				return &b;
+		for (const auto &b : srcBouquets_)
+			if (b.id == id)
+				return &b;
 		return nullptr;
 	}
 
@@ -380,8 +450,15 @@ private:
 		if (c.hd) j["hd"] = true;
 		if (c.uhd) j["uhd"] = true;
 		if (c.encrypted) j["encrypted"] = true;
-		if (c.tp.isSat())
+		if (c.source == "sat")
 			j["position"] = positionText(c.tp.orbitalPosition);
+		if (!c.logo.empty()) j["logo"] = c.logo;
+		if (c.source == "iptv") {
+			j["url"] = c.url;
+			if (!c.playlistId.empty()) j["playlistId"] = c.playlistId;
+			if (!c.group.empty()) j["group"] = c.group;
+			if (!c.tvgId.empty()) j["tvgId"] = c.tvgId;
+		}
 		return j;
 	}
 
@@ -419,7 +496,7 @@ private:
 				if (!kv.second.radio)
 					n[kv.second.source]++;
 			Json::Value a(Json::arrayValue);
-			for (const char *s : {"sat", "cable", "terrestrial"}) {
+			for (const char *s : {"sat", "cable", "terrestrial", "iptv"}) {
 				Json::Value j;
 				j["source"] = s;
 				j["channels"] = n[s];
@@ -438,7 +515,7 @@ private:
 			a.append(bouquetJson(radio ? "all-radio" : "all-tv", radio ? "Alle Radiosender" : "Alle Sender", "all", radio, radio ? allRadio_.size() : allTv_.size()));
 			for (const auto &b : bouquets_)
 				if (b.radio == radio)
-					a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size()));
+					a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size(), b.source));
 			return Response::json(a);
 		});
 		ctx.http().add("GET", "/bouquets/{id}/channels", [this](const Request &r) {
@@ -452,6 +529,18 @@ private:
 			if (!b)
 				return Response::error(404, "no-such-bouquet", "Unbekannte Liste: " + id);
 			return Response::json(listJson(b->channels));
+		});
+		ctx.http().add("GET", "/channels/{id}/logo", [this](const Request &r) {
+			std::lock_guard<std::mutex> l(m_);
+			auto it = channels_.find(r.params.at("id"));
+			if (it == channels_.end() || it->second.logo.empty() || access(it->second.logo.c_str(), R_OK) != 0)
+				return Response::error(404, "no-logo", "Kein Logo");
+			Response res;
+			res.file = it->second.logo;
+			const std::string &f = it->second.logo;
+			std::string ext = f.substr(f.rfind('.') + 1);
+			res.contentType = ext == "svg" ? "image/svg+xml" : ext == "jpg" || ext == "jpeg" ? "image/jpeg" : ext == "webp" ? "image/webp" : "image/png";
+			return res;
 		});
 		ctx.http().add("GET", "/channels/{id}", [this](const Request &r) {
 			std::lock_guard<std::mutex> l(m_);
@@ -498,9 +587,14 @@ private:
 	evo::Context *ctx_ = nullptr;
 	std::string dir_, importDir_;
 	mutable std::mutex m_;
+	// what the lists show: the DVB ones (from the files) and external_
 	std::map<std::string, Channel> channels_;
-	std::vector<Bouquet> bouquets_;
+	std::vector<Bouquet> bouquets_, srcBouquets_;
 	std::vector<std::string> allTv_, allRadio_, favorites_;
+	std::map<std::string, Channel> dvbChannels_;
+	std::vector<Bouquet> dvbBouquets_;
+	std::vector<std::string> dvbTv_, dvbRadio_;
+	std::map<std::string, std::pair<std::vector<Channel>, std::vector<evo::services::ExternalBouquet>>> external_;
 };
 
 } // namespace

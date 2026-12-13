@@ -37,6 +37,16 @@ struct Channel {
 	/** DVB service_type (1 TV, 2 radio, 0x19 HD, 0x1f UHD, …) */
 	int serviceType = 0;
 	Transponder tp;
+	/** IPTV: address, http headers ("Name: value\r\n…"), playlist,
+	 *  group-title, tvg-id; logo: a local file (cached) */
+	std::string url, headers, playlistId, group, tvgId, logo;
+};
+
+/** a list another module contributes (iptv: one per group of a playlist) */
+struct ExternalBouquet {
+	std::string id, name;
+	bool radio = false;
+	std::vector<std::string> channels;
 };
 
 /** a transponder of the list, with how its channels' ids start (the part
@@ -61,6 +71,10 @@ public:
 	virtual bool has(const std::string &id) const = 0;
 	/** the transponders of the DVB channels, the ones carrying most first */
 	virtual std::vector<TransponderInfo> transponders() const = 0;
+	/** the channels and lists module `owner` contributes (replaces what it
+	 *  gave before; empty = none); event "channels" follows */
+	virtual void setExternal(const std::string &owner, const std::vector<Channel> &channels,
+				 const std::vector<ExternalBouquet> &bouquets) = 0;
 };
 
 } // namespace services

@@ -72,7 +72,7 @@ Rules:
 | `player` | – | – | `player`, `playback` | libeplayer3 (from libstb-hal's tree; FFmpeg, libcurl, OpenSSL) |
 | `channels` | – | – | `channel-lists`, `favorites` | pugixml (lists as XML or JSON — never sqlite) |
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `cable`, `terrestrial`, `unicable`, `positioner`, `fbc` | libdvbsi++ |
-| `iptv` | player, channels | epg | `iptv` | libcurl |
+| `iptv` | player, channels | dvb | `iptv` | libcurl |
 | `epg` | – | channels (dvb: tuners) | `epg`, `xmltv` | own cache file; XMLTV later: libcurl, zlib |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info) |
 | `ca-ci` | dvb | – | `ci` | libstb-hal (libdvbci) |

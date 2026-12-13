@@ -226,6 +226,7 @@ private:
 	std::string zapWanted_; // under wm_: channel id (event zap-request)
 	evo::Events::Token zapRequestToken_ = 0;
 	bool standby_ = false;   // under zap_
+	std::chrono::steady_clock::time_point iptvStarted_; // under zap_
 
 	/* ------------------------------------------------------------- FBC */
 
@@ -340,7 +341,47 @@ private:
 		zapTo(c, err);
 	}
 
-	/** the current channel again (after a file playback) */
+	/** an IPTV channel: no tuner, the player module plays its address
+	 *  (libeplayer3); live TV's tuner is left (zap_ held) */
+	bool zapIptv(const Channel &c, std::string &err)
+	{
+		if (liveTuner_ >= 0) {
+			Tuner &t = *tuners_[liveTuner_];
+			if (t.recordings == 0)
+				t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+			leaveTuner(liveTuner_);
+			liveTuner_ = -1;
+		}
+		pmtFilter_.close();
+		publishTuned(nullptr, c); // no live transponder: epg and ca-softcam let go
+		if (!playback_) {
+			problem_ = "stream-error";
+			err = "IPTV braucht die Wiedergabe des Moduls player";
+			finishZap(err);
+			return false;
+		}
+		evo::services::PlayRequest p;
+		p.url = c.url;
+		p.headers = c.headers;
+		p.kind = "iptv";
+		p.title = c.name;
+		p.channel = channelJson(c);
+		p.ref = c.id;
+		iptvStarted_ = std::chrono::steady_clock::now();
+		if (c.url.empty() || !playback_->play(p, err)) {
+			problem_ = "stream-error";
+			if (err.empty())
+				err = "Keine Adresse";
+			finishZap(err);
+			return false;
+		}
+		ctx_->log().info("zap " + c.name + " (IPTV)");
+		finishZap("");
+		return true;
+	}
+
+	/** the current channel again (after a file playback; an IPTV stream
+	 *  that ended — not when it ended right after its start) */
 	void zapAgain()
 	{
 		Channel c;
@@ -349,6 +390,11 @@ private:
 			if (standby_ || !haveCurrent_)
 				return;
 			c = current_;
+			if (c.source == "iptv" && std::chrono::steady_clock::now() - iptvStarted_ < std::chrono::seconds(10)) {
+				problem_ = "stream-error";
+				finishZap("Stream nach dem Start beendet");
+				return;
+			}
 		}
 		std::string err;
 		zapTo(c, err);
@@ -551,6 +597,8 @@ private:
 		problem_.clear();
 		pmt_ = evo::dvb::Pmt();
 		audioIndex_ = 0;
+		if (c.source == "iptv")
+			return zapIptv(c, err);
 
 		int ti = pickTuner(c.tp);
 		if (ti < 0) {
@@ -728,14 +776,18 @@ private:
 		if (c.hd) j["hd"] = true;
 		if (c.uhd) j["uhd"] = true;
 		if (c.encrypted) j["encrypted"] = true;
-		if (c.tp.isSat())
+		if (c.source == "sat")
 			j["position"] = positionText(c.tp.orbitalPosition);
+		if (!c.logo.empty()) j["logo"] = c.logo;
+		if (!c.group.empty()) j["group"] = c.group;
 		return j;
 	}
 
 	// zap_ held
 	Json::Value currentJson()
 	{
+		if (playbackActive())
+			return playback_->currentJson();
 		Json::Value j;
 		j["channel"] = haveCurrent_ ? channelJson(current_) : Json::Value();
 		j["state"] = haveCurrent_ ? "live" : "none";

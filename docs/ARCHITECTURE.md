@@ -524,6 +524,41 @@ file through service `playback` (kind `media`) from where it was stopped
 last (`positions.json`, the newest 300 files; played to the end = from the
 start next time). Pictures are not shown yet.
 
+### IPTV: the iptv module
+M3U/M3U8 playlists, an address (http/https, gzip accepted) or a file on the
+box; `#EXTM3U url-tvg`, `#EXTINF` with tvg-id, tvg-name, tvg-logo,
+group-title, radio; `#EXTGRP`; `#EXTVLCOPT` http-user-agent / referrer /
+origin and Kodi's `address|User-Agent=…` and `#KODIPROP` stream headers
+become the stream's http headers (`modules/iptv/m3u.cpp`, host test
+`test/iptv_test.cpp`). An error page (no `#EXTM3U`/`#EXTINF`) is no
+playlist. Each playlist's groups become lists in the channels module
+(`ChannelList::setExternal`, kind `iptv`), its channels source `iptv`
+with ids from the playlist and tvg-id (or name), so favourites survive an
+update; the lists `src-sat`/`src-cable`/`src-terrestrial`/`src-iptv`
+(the source picker in live TV) hold each source's TV channels.
+
+Zapping an IPTV channel: dvb leaves its tuner (standby, "tuned" without
+a transponder for epg and ca-softcam) and hands address and headers to
+service `playback` (kind `iptv`); `/current` then has state `iptv` and the
+channel. Live TV keeps its zap keys and infobar for it (no playback bar).
+When the stream ends, dvb starts it again — not when it ended within 10 s
+of its start (`stream-error`).
+
+Storage in `/var/tuxbox/evo/iptv/`: `playlists.json`, `<id>.m3u` (the last
+copy, read at start without the network), `logos/` (tvg-logo images,
+fetched after an update, served by `GET /api/channels/{id}/logo`; a failed
+one is tried again after a week). Updates on a worker thread: on request,
+at start (`start`, or when no copy exists) or daily. Event `playlist`
+`{playlist}` when one starts and ends. HTTPS: libcurl gets the bundle
+`/etc/ssl/certs/ca-certificates.crt` explicitly — the buildsystem's libcurl
+looks for hashed certificates in `/etc/ssl/certs`, which the image does not
+have (the box's own `curl` fails on HTTPS for that reason). Checked on the
+hd51: a file playlist with ARD's HLS streams and Apple's bipbop test
+stream, zap between them and back to DVB, logos.
+
+Not yet: XMLTV for the EPG (`epgUrl` is kept), recording IPTV channels,
+neutrino's webtv XML lists.
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -542,8 +577,8 @@ channel name after a zap and the volume show on the display.
 backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
-                  ca-softcam, channels, dvb, epg, frontpanel, media, player,
-                  recordings, system
+                  ca-softcam, channels, dvb, epg, frontpanel, iptv, media,
+                  player, recordings, system
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
