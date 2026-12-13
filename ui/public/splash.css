@@ -2,6 +2,8 @@
  * answer (it reads this file and the font from /usr/share/evo/ui/ and puts
  * them into its waiting page), the interface's index.html while app.js
  * loads; the app fades it out once it knows what plays, not before 2.5 s.
+ * The screen stays transparent (boot picture, live TV or black show
+ * through); only around the logo a dark patch with fading borders.
  * Sizes in vh: the same at the browser's 1280x720 and on a PC. */
 
 /* Inter (SIL OFL 1.1), as in index.html: the waiting page has no other */
@@ -18,11 +20,32 @@
 	align-items: center;
 	justify-content: center;
 	gap: 4.5vh;
-	background:
-		radial-gradient(ellipse 55% 45% at 50% 48%, rgba(124, 196, 255, 0.10), rgba(180, 156, 255, 0.04) 45%, transparent 75%),
-		#050608;
+	background: transparent;
 	font-family: 'Inter Variable', 'Ubuntu', 'DejaVu Sans', sans-serif;
 	transition: opacity 0.45s ease;
+}
+
+/* the patch behind the logo: dark in the middle, fading out to the edges */
+.splash::before {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 90vh;
+	height: 60vh;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+	background: radial-gradient(closest-side,
+		rgba(5, 6, 8, 0.88) 0%,
+		rgba(5, 6, 8, 0.80) 40%,
+		rgba(5, 6, 8, 0.45) 70%,
+		rgba(5, 6, 8, 0) 100%);
+	pointer-events: none;
+}
+
+.splash__mark,
+.splash__bar {
+	position: relative;
 }
 
 .splash--out {
@@ -53,7 +76,7 @@
 	width: 18vh;
 	height: 0.45vh;
 	border-radius: 1vh;
-	background: rgba(255, 255, 255, 0.08);
+	background: rgba(255, 255, 255, 0.10);
 	overflow: hidden;
 }
 
@@ -77,5 +100,15 @@ html.splash-page,
 html.splash-page body {
 	margin: 0;
 	height: 100%;
-	background: #050608;
+	background: transparent;
+}
+
+/* index.html: the interface stays hidden while the splash stands (it has
+ * no background to cover it) and fades in with the splash's fade out */
+.splash ~ #root {
+	transition: opacity 0.45s ease;
+}
+
+.splash:not(.splash--out) ~ #root {
+	opacity: 0;
 }

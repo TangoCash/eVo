@@ -428,8 +428,11 @@ as "beyond `days`"; with the guard the same test kept all 19,585 events.
 
 ### Start: the eVo splash
 One look from the browser's start to live TV (ui/public/splash.css): the
-wordmark "eVo" (Inter 800, the V in the accent gradient) with a running bar
-on `--c-void`. evo-browser shows it at once as its waiting page (and again
+wordmark "eVo" (Inter 800, the V in the accent gradient) with a running bar,
+on a transparent screen (the video plane shows through: boot picture, live
+TV or black) with a dark patch fading out at its edges only around the
+logo; the interface (`#root`) stays hidden until
+the splash fades. evo-browser shows it at once as its waiting page (and again
 whenever evod does not answer), with splash.css and the Inter font read
 from `/usr/share/evo/ui/` and put into the page — a font from a `file://`
 URL is blocked as cross-origin and the text stayed invisible. The
