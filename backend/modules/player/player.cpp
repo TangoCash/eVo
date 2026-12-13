@@ -49,9 +49,18 @@ public:
 	{
 		ctx_ = &ctx;
 		std::string err;
-		if (!video_.open(err) || !audio_.open(err)) {
-			ctx.log().warn("Kein Decoder: " + err);
-			return false;
+		// a previous evod (restart) may still hold them for a moment
+		for (int i = 0;; i++) {
+			err.clear();
+			if (video_.open(err) && audio_.open(err))
+				break;
+			if (i >= 50 || err.find("busy") == std::string::npos) {
+				ctx.log().warn("Kein Decoder: " + err);
+				return false;
+			}
+			if (i == 0)
+				ctx.log().info("Decoder belegt, warte: " + err);
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		}
 		evo::player::EPlayer::setLog([this](const std::string &l) { ctx_->log().info("eplayer3: " + l); });
 		Json::Value s = ctx.settings().load();

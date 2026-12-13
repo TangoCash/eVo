@@ -4,6 +4,7 @@
 #include "core.h"
 #include "http.h"
 
+#include <chrono>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -66,7 +67,11 @@ int main(int argc, char **argv)
 	signal(SIGPIPE, SIG_IGN);
 	while (!quit)
 		pause();
+	auto t0 = std::chrono::steady_clock::now();
 	server.stop();
+	auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+	if (ms >= 500)
+		httpLog.warn("HTTP-Server brauchte " + std::to_string(ms) + " ms zum Beenden");
 	host.stopAll();
 	return 0;
 }

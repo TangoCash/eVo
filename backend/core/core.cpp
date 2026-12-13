@@ -1,5 +1,6 @@
 #include "core.h"
 
+#include <chrono>
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
@@ -540,12 +541,18 @@ void ModuleHost::startAll()
 
 void ModuleHost::stopAll()
 {
+	StderrLog log("core");
 	for (auto it = started_.rbegin(); it != started_.rend(); ++it) {
 		Entry *e = *it;
+		auto t0 = std::chrono::steady_clock::now();
 		try {
 			e->module->stop();
 		} catch (...) {
 		}
+		// a slow stop delays the next start (start_evo waits 15 s, then kills)
+		auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+		if (ms >= 500)
+			log.warn("Modul " + e->status.info.name + " brauchte " + std::to_string(ms) + " ms zum Beenden");
 		e->ctx->dropAll();
 		e->status.state = ModuleStatus::State::Stopped;
 	}
