@@ -67,28 +67,74 @@ Rules:
 
 ## Modules and features
 
-| Module | depends | uses | Features | Libraries |
+| Module | depends | uses | Features | Libraries, shared code |
 |---|---|---|---|---|
-| `player` | – | – | `player`, `playback` | libeplayer3 (from libstb-hal's tree; FFmpeg, libcurl, OpenSSL) |
-| `logos` | – | – | `channel-logos` | – (neutrino's logo directories, read where they are) |
-| `channels` | – | logos | `channel-lists`, `favorites` | pugixml (reads neutrino's zapit XML; evo's lists are JSON — never sqlite) |
-| `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `cable`, `terrestrial`, `unicable`, `positioner`, `fbc` | libdvbsi++ |
-| `iptv` | player, channels | dvb | `iptv` | libcurl |
-| `epg` | – | channels (dvb: tuners) | `epg`, `xmltv` | own cache file; XMLTV later: libcurl, zlib |
-| `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info) |
-| `ca-ci` | dvb | – | `ci` | – (slot detection only; EN 50221 stack not yet) |
+| `player` | – | – | `player`, `playback` | libeplayer3 (built from libstb-hal's tree; FFmpeg, libcurl, OpenSSL); lib decoder, demux |
+| `logos` | – | – | `channel-logos` | – (neutrino's logo directories, read where they are); lib neutrino |
+| `channels` | – | logos | `channel-lists`, `favorites` | pugixml (neutrino's zapit XML, for the import; evo's lists are JSON — never sqlite) |
+| `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi |
+| `iptv` | player, channels | dvb | `iptv` | libcurl; lib fetch |
+| `epg` | – | channels | `epg` | own cache file; lib demux, eit |
+| `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
+| `ca-ci` | dvb | – | `ci` | – (slot detection only) |
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
-| `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
-| `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |
+| `system` | – | – | `standby`, `power` | – (standby, power actions, time from the TDT); lib demux, eit |
+| `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
 | `media` | player | – | `media` | – (/proc/mounts) |
-| `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1) |
-| `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files) |
-| `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo) |
+| `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1); lib decoder, demux, psi |
+| `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino |
+| `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
 | `network` | – | – | `network` | – (ifupdown files) |
-| `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin) |
+| `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin); lib fetch |
 
-`dvb` exists today with
-- the satellite equipment control (`sec.cpp`: DiSEqC 1.0/1.1/1.2, USALS,
+`modules/example/` is the template and is not installed.
+
+### Shared code: backend/lib
+
+Code more than one module needs is not a module: `<module>_SHARED` in a
+`module.mk` names the `lib/` objects linked into that module's `.so` (each
+module carries its own copy, so modules still do not link against each
+other).
+
+| lib | What |
+|---|---|
+| `demux` | demux filters on the Linux DVB API: PES to a decoder, sections, TS tap; `DMX_SET_SOURCE` |
+| `dvbapi` | the parts of the DVB API newer kernel headers dropped (av7110 video/audio, `DMX_SET_SOURCE`) |
+| `psi` | PAT and PMT, stream types to decoder types |
+| `eit` | EIT present/following and schedule (the system module reads the TDT itself) |
+| `decoder` | video and audio decoders; the video window, corrected per box (hd51: where a scaled plane really appears) |
+| `capmt` | CA PMT and the DVBAPI v3 messages (`ca-softcam`) |
+| `fetch` | HTTP(S) GET with libcurl: redirects, gzip, size limit, the image's CA bundle |
+| `neutrino` | `neutrino.conf`, for the modules that take settings from it |
+
+## State
+
+What each module does today, checked on the hd51 (two unicable tuners,
+Astra 19.2E, OSCam), and what is still missing.
+
+| Module | Works | Not yet |
+|---|---|---|
+| `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 | – |
+| `logos` | neutrino's logos by its rules (name, special name, channel id, enigma2 picon names), evo's own directory first; 640 of 2896 TV channels on the test box | a settings page for the directories; neutrino's event logos; downloading logos |
+| `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists | lists from an own scan (see `dvb`) |
+| `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG | **the channel scan:** `scan` is announced and the interface shows "Sendersuchlauf", but there is no `/api/scan` yet; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
+| `iptv` | M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title, VLC/Kodi options), logos cached, playback, zap between IPTV and DVB | XMLTV EPG; recording IPTV channels; neutrino's webtv XML lists |
+| `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache | XMLTV |
+| `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
+| `ca-ci` | CI slots detected and shown | the EN 50221 stack (CAM menus, descrambling) |
+| `frontpanel` | hd51 OLED text and LCD brightness | other boxes' displays |
+| `system` | standby, reboot/shutdown, time from the TDT | – |
+| `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |
+| `media` | files on the mounted drives, playback | – |
+| `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
+| `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
+| `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
+| `network` | DHCP or static (ifupdown) | WLAN |
+| `update` | neutrino's update lists, the evo addon (`make evo-update`; adds the evo check to `start_neutrino` when missing), installs and restarts | – |
+
+### dvb in detail
+
+- satellite equipment control (`sec.cpp`: DiSEqC 1.0/1.1/1.2, USALS,
   tone burst, Unicable EN 50494, JESS EN 50607),
 - the frontends of every adapter (`devices.cpp`): `/dev/dvb/adapterN/frontendM`
   in (adapter, frontend) order, gaps allowed; built-in tuners are on
@@ -101,10 +147,15 @@ Rules:
   Roots own an input; links have none and run in one of three modes —
   `auto` (tied at zap time to a root already carrying the same
   satellite/polarisation/band), `loop` (fixed to one root, LNB left to it),
-  `twin` (single cable on a root's input with its own user band).
+  `twin` (single cable on a root's input with its own user band),
+- demuxes: 0 live TV, 1 + tuner recordings and PIP (shared; the first hold
+  sets the source), 4 + tuner the EPG.
 
-The others follow with their milestones. `make test` runs `core_test`,
-`sec_test`, `fbc_test` and `devices_test` on the host.
+`make test` (backend/) runs on the host: `core_test` (module host),
+`sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
+`epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
+matching), `logos_test` (logo names) and `channels_test` (the channels
+module with a zapit directory: first import, merge, overwrite).
 
 ## What the interface does with it
 
@@ -126,6 +177,8 @@ asks once at start and again on the `modules` event:
 | `player` | section "Bild & Ton" hidden |
 | `network` / `update` | no network / update rows in System |
 | `weather` | no weather on Home |
+| `favorites` | no Favoriten tile, no favourites row on Home |
+| `channel-logos` | monograms instead of logos (IPTV channels keep their playlist logos) |
 
 Settings → Info → Module lists every module with its state and reason and
 switches them on and off.
