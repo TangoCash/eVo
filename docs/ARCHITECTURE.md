@@ -559,6 +559,19 @@ stream, zap between them and back to DVB, logos.
 Not yet: XMLTV for the EPG (`epgUrl` is kept), recording IPTV channels,
 neutrino's webtv XML lists.
 
+### Network: the network module
+The interface of the default route (else eth0) as neutrino sets it up:
+`/etc/network/interfaces` (busybox ifupdown, `inet dhcp` or `static` with
+address, netmask, gateway), `/etc/resolv.conf` (static DNS),
+`/etc/hostname`. `GET /api/network` shows the setting and what runs
+(address from the interface, gateway from `/proc/net/route`, link from
+`carrier`, MAC); `PUT /api/network` checks the values, replaces only that
+interface's stanza (lo, wlan0 … stay) and, when something changed,
+restarts the interface in the background (`ifdown; ifup` a second after
+the answer). Checked on the hd51: reading, refusing a bad address, saving
+unchanged settings (no restart); a real change was not tried on the test
+box (it would take it off the network).
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -578,7 +591,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-softcam, channels, dvb, epg, frontpanel, iptv, media,
-                  player, recordings, system
+                  network, player, recordings, system
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)

@@ -82,7 +82,7 @@ Rules:
 | `media` | player | – | `media` | – (/proc/mounts) |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp |
 | `weather` | – | – | `weather` | libcurl |
-| `network` | – | – | `network` | – |
+| `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | – | `update` | libcurl |
 
 `dvb` exists today with
