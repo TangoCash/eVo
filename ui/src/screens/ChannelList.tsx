@@ -47,6 +47,9 @@ const editable = (b?: Bouquet) => !!b && (b.kind === 'favorites' || b.kind === '
 let lastBouquet: Record<string, string> = {};
 // per TV/radio and group: the list last shown there
 let lastInGroup: Record<string, string> = {};
+// per list: the channel the highlight was on when the list was left — it
+// opens there again (else on the channel that plays)
+let lastChannel: Record<string, string> = {};
 
 export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean; initialBouquet?: string; onClose: () => void }) {
 	const app = useApp();
@@ -89,8 +92,9 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 				setChannels(l);
 				setError(undefined);
 				if (!keepIndex) {
+					const was = lastChannel[id] ? l.findIndex((c) => c.id === lastChannel[id]) : -1;
 					const cur = current?.channel ? l.findIndex((c) => c.id === current.channel!.id) : -1;
-					setIndex(cur >= 0 ? cur : 0);
+					setIndex(was >= 0 ? was : cur >= 0 ? cur : 0);
 				}
 			},
 			setError,
@@ -273,6 +277,7 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 									setChannels(next);
 								}
 								setIndex(i);
+								if (!moving && bouquetId && shown[i]) lastChannel[bouquetId] = shown[i].id;
 							}}
 							onOk={(c) => {
 								if (editing) {
@@ -280,8 +285,10 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 									else setMoving(c.id);
 									return;
 								}
-								if (current?.channel?.id === c.id) onClose();
-								else app.zap(c);
+								// a channel picked: zap and close at once
+								if (bouquetId) lastChannel[bouquetId] = c.id;
+								if (current?.channel?.id !== c.id) app.zap(c);
+								onClose();
 							}}
 							onAction={(e) => {
 								if (e.action === 'left') return focusById('clist-rail');

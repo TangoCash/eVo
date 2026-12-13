@@ -439,7 +439,9 @@ lists from `ubouquets.xml` (neutrino's favourites, kind `user`) and all
 channels — and **Anbieter** — the provider lists of the scan from
 `bouquets.xml` (kind `provider`, 170 and more) and the IPTV groups. The
 channel list opens on the favourites; yellow switches its rail to the other
-group (each group remembers the list last shown). The guide's list picker
+group (each group remembers the list last shown). It opens where it was
+left: the last list, and in it the channel the highlight was on (else the
+one that plays). OK on a channel zaps and closes the list. The guide's list picker
 has the provider lists behind one entry, Senderverwaltung only counts them.
 
 The power actions come from the interface (Settings → System: restart,
