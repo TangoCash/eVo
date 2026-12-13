@@ -2,7 +2,7 @@
  * toasts. Screens read it with useApp(). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Backend } from '../api/backend';
-import type { CaInfo, Channel, Current, Modules, NowNext, SystemSettings } from '../api/types';
+import type { CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
 	| { name: 'tv' }
@@ -40,6 +40,8 @@ interface AppState {
 	toasts: Toast[];
 	/** the box is in standby (system module, event "standby") */
 	standby: boolean;
+	/** picture in picture (module pip); null without it */
+	pip: PipState | null;
 
 	go(s: Screen): void;
 	back(): void;
@@ -50,6 +52,10 @@ interface AppState {
 	changeVolume(delta: number): void;
 	toggleMute(): void;
 	toggleFavorite(ch: Channel): Promise<void>;
+	/** picture in picture on (the channel, else the live one) or off */
+	togglePip(channelId?: string): void;
+	/** live TV and picture in picture change channels */
+	swapPip(): void;
 	toast(text: string, kind?: Toast['kind']): void;
 	refreshNowNext(): void;
 	setMetaInEpg(on: boolean): void;
@@ -94,6 +100,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [volumeTick, setVolumeTick] = useState(0);
 	const [toasts, setToasts] = useState<Toast[]>([]);
 	const [standby, setStandby] = useState(false);
+	const [pip, setPip] = useState<PipState | null>(null);
+	const pipActive = useRef(false);
 	const toastId = useRef(0);
 	const zapSeq = useRef(0);
 
@@ -131,6 +139,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		api.modules().then(setModules, () => undefined);
 		api.systemInfo().then((i) => setStandby(!!i.standby), () => undefined);
 		api.caStatus().then(setCaState, () => undefined); // 404 without ca-softcam
+		api.pip().then((p) => {
+			pipActive.current = p.active;
+			setPip(p);
+		}, () => undefined); // 404 without pip
 		api.metaSettings().then((m) => setMetaInEpg(m.showInEpg && ((m.tmdb.enabled && m.tmdb.hasKey) || (m.tvdb.enabled && m.tvdb.hasKey))), () => undefined);
 		return api.subscribe((e) => {
 			if (e.type === 'zap') {
@@ -139,6 +151,15 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			} else if (e.type === 'modules') setModules({ modules: e.modules, features: e.features });
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			else if (e.type === 'pip') {
+				const { type: _t, error, failed, ...state } = e;
+				if (error) toast(`Bild im Bild${failed ? ` (${failed})` : ''}: ${error}`, 'error');
+				// it ended without being asked to: say why
+				else if (pipActive.current && !state.active && state.problem === 'tuner-taken')
+					toast('Bild im Bild beendet: der Tuner wird für Live-TV oder eine Aufnahme gebraucht');
+				pipActive.current = state.active;
+				setPip(state);
+			}
 			// the box plays the channel again after a playback (event zap)
 			else if (e.type === 'playback' && !e.active && e.reason === 'ended') toast(`${e.title || 'Wiedergabe'} ist zu Ende`);
 			else if (e.type === 'standby') {
@@ -240,6 +261,20 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		[api, favorites, toast],
 	);
 
+	const togglePip = useCallback(
+		(channelId?: string) => {
+			// another channel while it runs: that one in the window
+			const off = pip?.active && (!channelId || channelId === pip.channel?.id);
+			(off ? api.stopPip() : api.startPip(channelId)).then(setPip, (e) => toast(e.message, 'error'));
+		},
+		[api, pip, toast],
+	);
+
+	const swapPip = useCallback(() => {
+		if (!pip?.active) return toast('Bild im Bild ist aus');
+		api.swapPip().catch((e) => toast(e.message, 'error'));
+	}, [api, pip, toast]);
+
 	const value = useMemo<AppState>(
 		() => ({
 			api,
@@ -256,6 +291,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			volumeTick,
 			toasts,
 			standby,
+			pip,
 			go: (s) => setStack((st) => (st[st.length - 1].name === s.name ? [...st.slice(0, -1), s] : [...st, s])),
 			back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
 			toTv: () => setStack([{ name: 'tv' }]),
@@ -265,6 +301,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			changeVolume,
 			toggleMute,
 			toggleFavorite,
+			togglePip,
+			swapPip,
 			toast,
 			refreshNowNext: () => loadNowNext(current?.channel?.id),
 			setMetaInEpg,
@@ -276,7 +314,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 					zapDigitsSeconds: p.zapDigitsSeconds ?? o.zapDigitsSeconds,
 				})),
 		}),
-		[api, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, toast, loadNowNext],
+		[api, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

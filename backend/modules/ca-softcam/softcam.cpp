@@ -20,11 +20,11 @@
 // it (ECM_INFO over the socket is taken when a softcam sends it). Event
 // "ca" {channelId, ca: {caids, via, state, ecm}} on each change.
 //
-// Recordings: event "ca-service" {id, active, adapter, demux, pmtPid, sid,
-// …, section} (recordings module) adds a service on a demux of its own as
-// LIST_ADD and ends it with not_selected. While such services run, a new
-// live service goes out as LIST_ADD too (LIST_ONLY would make OSCam drop
-// the recordings) after the old one is deselected.
+// Recordings and picture in picture: event "ca-service" {id, active,
+// adapter, demux, pmtPid, sid, …, section} (modules recordings, pip) adds a
+// service on a demux of its own as LIST_ADD and ends it with not_selected.
+// While such services run, a new live service goes out as LIST_ADD too
+// (LIST_ONLY would make OSCam drop them) after the old one is deselected.
 //
 // The softcams themselves: /var/bin/<id> (oscam, ncam, doscam, osmod),
 // started and stopped through /etc/init.d/camd as neutrino does; the
@@ -242,7 +242,7 @@ public:
 			targetGen_++;
 			cv_.notify_all();
 		});
-		// recordings: services on demuxes of their own
+		// recordings, picture in picture: services on demuxes of their own
 		tokens_[2] = ctx.events().subscribe("ca-service", [this](const Json::Value &e) {
 			std::string id = e.get("id", "").asString();
 			if (id.empty())
@@ -341,7 +341,7 @@ private:
 			if (it->second.sent && fd_ >= 0) {
 				auto apdu = evo::dvb::buildCaPmt(it->second.s.pmt, paramsOf(it->second.s, evo::dvb::CAPMT_UPDATE, 0x04));
 				if (!apdu.empty() && send(proto_ >= 3 ? evo::dvb::dvbapiFrame(it->second.msgid, apdu) : apdu))
-					ctx_->log().info("CA PMT (Ende, Aufnahme) " + it->second.s.name);
+					ctx_->log().info("CA PMT (Ende, zusätzlich) " + it->second.s.name);
 			}
 			it = extras.erase(it);
 		}
@@ -358,7 +358,7 @@ private:
 			if (apdu.empty() || send(proto_ >= 3 ? evo::dvb::dvbapiFrame(x.second.msgid, apdu) : apdu)) {
 				x.second.sent = true;
 				if (!apdu.empty())
-					ctx_->log().info("CA PMT (Aufnahme) " + x.second.s.name + " demux " + std::to_string(x.second.s.demux) + " an " + server_);
+					ctx_->log().info("CA PMT (zusätzlich) " + x.second.s.name + " demux " + std::to_string(x.second.s.demux) + " an " + server_);
 			}
 		}
 	}

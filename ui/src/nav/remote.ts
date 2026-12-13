@@ -64,6 +64,9 @@ const byCode: Record<number, Action> = {
 	168: 'rewind', // KEY_REWIND
 	208: 'forward', // KEY_FASTFORWARD
 	167: 'record', // KEY_RECORD
+	// picture in picture: neutrino's key_pip_close / key_pip_swap defaults
+	412: 'pip', // KEY_PREVIOUS
+	407: 'pipSwap', // KEY_NEXT
 	116: 'power', // KEY_POWER
 	356: 'power', // KEY_POWER2
 	// desktop keyboard letters, as in keys.ts
@@ -73,6 +76,8 @@ const byCode: Record<number, Action> = {
 	19: 'radio', // KEY_R
 	33: 'fav', // KEY_F
 	50: 'menu', // KEY_M
+	25: 'pip', // KEY_P
+	17: 'pipSwap', // KEY_W
 	57: 'playPause', // KEY_SPACE
 };
 

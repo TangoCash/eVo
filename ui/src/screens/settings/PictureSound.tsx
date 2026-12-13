@@ -1,6 +1,6 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, Languages, Monitor, Proportions, Ratio, Tv } from 'lucide-react';
-import type { SystemSettings } from '../../api/types';
+import { AudioLines, Captions, Languages, Monitor, PictureInPicture2, Proportions, Ratio, Scaling, Tv } from 'lucide-react';
+import type { PipPosition, PipSize, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { Select, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
@@ -85,6 +85,36 @@ export function PictureSoundSettings() {
 							<Select id="av-alang" icon={Languages} label="Bevorzugte Tonspur" value={s.audioLanguage} options={AUDIO_LANGS} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
 							<Select id="av-sub" icon={Captions} label="Untertitel" value={s.subtitleLanguage} options={[{ value: 'off', label: 'Aus' }, ...AUDIO_LANGS.filter((l) => l.value !== 'orig')]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
 						</SGroup>
+
+						{app.has('pip') && app.pip && (
+							<SGroup title="Bild im Bild" note="Ein- und ausschalten mit der PIP-Taste (⏮), tauschen mit ⏭; in der Senderliste nimmt ⏮ den gewählten Sender.">
+								<Select<PipPosition>
+									id="av-pip-pos"
+									icon={PictureInPicture2}
+									label="Position"
+									value={app.pip.position}
+									options={[
+										{ value: 'top-left', label: 'Oben links' },
+										{ value: 'top-right', label: 'Oben rechts' },
+										{ value: 'bottom-left', label: 'Unten links' },
+										{ value: 'bottom-right', label: 'Unten rechts' },
+									]}
+									onChange={(position) => app.api.setPip({ position }).catch((e) => app.toast(e.message, 'error'))}
+								/>
+								<Select<PipSize>
+									id="av-pip-size"
+									icon={Scaling}
+									label="Größe"
+									value={app.pip.size}
+									options={[
+										{ value: 'small', label: 'Klein' },
+										{ value: 'medium', label: 'Mittel' },
+										{ value: 'large', label: 'Groß' },
+									]}
+									onChange={(size) => app.api.setPip({ size }).catch((e) => app.toast(e.message, 'error'))}
+								/>
+							</SGroup>
+						)}
 
 						<SGroup title="Fernseher">
 							<Toggle id="av-cec" icon={Tv} label="HDMI-CEC" hint="Fernseher mit dem Receiver ein- und ausschalten, Lautstärke über den Fernseher" value={s.hdmiCec} onChange={(hdmiCec) => sys.patch({ hdmiCec })} />

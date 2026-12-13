@@ -266,7 +266,7 @@ export interface Tuner {
 	frontend: number;
 	name: string;
 	types: TunerType[];
-	state: 'idle' | 'live' | 'recording' | 'scan' | 'off';
+	state: 'idle' | 'live' | 'recording' | 'pip' | 'epg' | 'scan' | 'off';
 	config: TunerConfig;
 	signal?: Signal;
 	/** FBC (full band capture) tuners: one set shares the inputs of its
@@ -372,7 +372,26 @@ export type ServerEvent =
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }
 	| ({ type: 'modules' } & Modules)
 	/** a file or stream started or ended (reason: ended, stopped, error, dvb) */
-	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number };
+	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number }
+	/** picture in picture started, ended or failed (error: why, failed: the channel's name) */
+	| ({ type: 'pip'; error?: string; failed?: string } & PipState);
+
+export type PipPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+export type PipSize = 'small' | 'medium' | 'large';
+
+/** picture in picture (module pip): the second video decoder in a window */
+export interface PipState {
+	active: boolean;
+	channel?: { id: string; name: string; number: number; encrypted?: boolean };
+	tuner?: number;
+	/** why it ended or did not start: tuner-taken (live TV or a recording
+	 *  needed the tuner), standby, no-tuner, stream-error, decoder */
+	problem?: string;
+	position: PipPosition;
+	size: PipSize;
+	/** the window in the decoder's plane (planeWidth x planeHeight) */
+	window: { x: number; y: number; width: number; height: number; planeWidth: number; planeHeight: number };
+}
 
 export interface MediaEntry {
 	name: string;

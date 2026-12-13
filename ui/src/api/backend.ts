@@ -3,6 +3,9 @@
 import type {
 	CaInfo,
 	PlaybackInfo,
+	PipPosition,
+	PipSize,
+	PipState,
 	Bouquet,
 	CiSlot,
 	MediaEntry,
@@ -84,6 +87,15 @@ export interface Backend {
 	addTimer(t: { type: Timer['type']; channelId: string; eventId?: string; start: number; end: number; title: string; repeat: Timer['repeat'] }): Promise<Timer>;
 	deleteTimer(id: string): Promise<void>;
 	recordNow(): Promise<void>;
+
+	// picture in picture (module pip)
+	pip(): Promise<PipState>;
+	/** a channel in the window (without one: the live channel) */
+	startPip(channelId?: string): Promise<PipState>;
+	stopPip(): Promise<PipState>;
+	/** live TV and the window change channels */
+	swapPip(): Promise<PipState>;
+	setPip(s: { position?: PipPosition; size?: PipSize }): Promise<PipState>;
 
 	// IPTV
 	playlists(): Promise<Playlist[]>;

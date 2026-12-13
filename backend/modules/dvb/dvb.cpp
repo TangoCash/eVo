@@ -73,9 +73,11 @@ struct Tuner {
 	evo::dvb::FrontendDev dev;
 	std::unique_ptr<evo::dvb::Frontend> fe;
 	Json::Value config;
-	std::string state = "idle"; // idle | live | epg | recording
-	/** recordings on this tuner (leaseRecording) and their transponder */
+	std::string state = "idle"; // idle | live | epg | recording | pip
+	/** holds on this tuner (leaseRecording, leasePip) and their
+	 *  transponder; `pips` of them are picture in picture */
 	int recordings = 0;
+	int pips = 0;
 	Transponder recTp;
 	bool fbc = false;
 	int fbcSet = -1, fbcNumber = 0;
@@ -437,14 +439,44 @@ private:
 				if (lent < 0)
 					lent = i;
 			}
-		return lent;
+		if (lent >= 0)
+			return lent;
+		// picture in picture gives its tuner up
+		for (int i = 0; i < (int)tuners_.size(); i++)
+			if (pipOnly(*tuners_[i]) && fits(i, tp)) {
+				dropPip(i);
+				return i;
+			}
+		return -1;
 	}
 
 	/** state of a tuner live TV leaves */
 	void leaveTuner(int i)
 	{
 		Tuner &t = *tuners_[i];
-		t.state = t.recordings > 0 ? "recording" : "idle";
+		t.state = t.recordings > 0 ? heldState(t) : "idle";
+	}
+
+	static const char *heldState(const Tuner &t) { return t.recordings > t.pips ? "recording" : "pip"; }
+
+	/** a tuner only picture in picture holds */
+	static bool pipOnly(const Tuner &t) { return t.pips > 0 && t.recordings == t.pips; }
+
+	/** live TV or a recording takes a tuner from picture in picture: the
+	 *  pip module stops on "pip-lost" (only takes the data: zap_ is held) */
+	void dropPip(int i)
+	{
+		Tuner &t = *tuners_[i];
+		if (!t.pips)
+			return;
+		t.recordings -= t.pips;
+		t.pips = 0;
+		if (i != liveTuner_)
+			t.state = t.recordings > 0 ? heldState(t) : "idle";
+		Json::Value e;
+		e["tuner"] = i;
+		ctx_->events().publish("pip-lost", e);
+		ctx_->log().info("Tuner " + std::to_string(i) + " von Bild im Bild zurückgenommen");
 	}
 
 	/* ------------------------------------------------- lent tuners (epg) */
@@ -486,6 +518,21 @@ private:
 	// module); demux 1 + tuner, whatever live TV does on demux 0
 	bool leaseRecording(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
 	{
+		return hold(tp, out, err, false);
+	}
+
+	void releaseRecording(const evo::services::TunerLease &lease) override { unhold(lease, false); }
+
+	// picture in picture: as a recording, from the tuners nobody else needs
+	bool leasePip(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
+	{
+		return hold(tp, out, err, true);
+	}
+
+	void releasePip(const evo::services::TunerLease &lease) override { unhold(lease, true); }
+
+	bool hold(const Transponder &tp, evo::services::TunerLease &out, std::string &err, bool pip)
+	{
 		std::lock_guard<std::mutex> l(zap_);
 		int pick = -1;
 		for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
@@ -502,14 +549,21 @@ private:
 				for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
 					if (i != liveTuner_ && tuners_[i]->recordings == 0 && tuners_[i]->state == want && fits(i, tp))
 						pick = i;
-			if (pick < 0 && liveTuner_ >= 0 && tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
+			// a recording takes picture in picture's tuner, then live TV's
+			for (int i = 0; i < (int)tuners_.size() && pick < 0 && !pip; i++)
+				if (i != liveTuner_ && pipOnly(*tuners_[i]) && fits(i, tp))
+					pick = i;
+			if (pick < 0 && !pip && liveTuner_ >= 0 && (tuners_[liveTuner_]->recordings == 0 || pipOnly(*tuners_[liveTuner_])) &&
+			    fits(liveTuner_, tp))
 				pick = liveTuner_;
 			retune = true;
 		}
 		if (pick < 0) {
-			err = "kein freier Tuner für die Aufnahme";
+			err = pip ? "kein freier Tuner für Bild im Bild" : "kein freier Tuner für die Aufnahme";
 			return false;
 		}
+		if (retune && !pip)
+			dropPip(pick);
 		Tuner &t = *tuners_[pick];
 		if (retune) {
 			if (pick == liveTuner_) {
@@ -543,22 +597,31 @@ private:
 			return false;
 		if (t.recordings++ == 0)
 			t.recTp = tp;
+		if (pip)
+			t.pips++;
 		if (pick != liveTuner_)
-			t.state = "recording";
-		ctx_->log().info("Aufnahme auf Tuner " + std::to_string(pick) + " (demux " + std::to_string(out.demux) + ")");
+			t.state = heldState(t);
+		ctx_->log().info(std::string(pip ? "Bild im Bild" : "Aufnahme") + " auf Tuner " + std::to_string(pick) + " (demux " +
+				 std::to_string(out.demux) + ")");
 		return true;
 	}
 
-	void releaseRecording(const evo::services::TunerLease &lease) override
+	void unhold(const evo::services::TunerLease &lease, bool pip)
 	{
 		std::lock_guard<std::mutex> l(zap_);
 		if (lease.tuner < 0 || lease.tuner >= (int)tuners_.size())
 			return;
 		Tuner &t = *tuners_[lease.tuner];
+		if (pip) {
+			if (!t.pips)
+				return; // taken back (dropPip)
+			t.pips--;
+		}
 		if (t.recordings > 0 && --t.recordings == 0 && lease.tuner != liveTuner_) {
 			t.state = "idle";
 			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
-		}
+		} else if (t.recordings > 0 && lease.tuner != liveTuner_)
+			t.state = heldState(t);
 	}
 
 	bool tune(Tuner &t, const Transponder &tp, std::string &err)

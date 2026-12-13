@@ -21,6 +21,7 @@ import type {
 	EpgEvent,
 	EpgSettings,
 	NetworkConfig,
+	PipState,
 	Playlist,
 	Recording,
 	ScanStatus,
@@ -439,6 +440,12 @@ let timers: Timer[] = [
 
 /* ------------------------------------------------------------------- IPTV */
 
+let pip: PipState = {
+	active: false,
+	position: 'top-right',
+	size: 'medium',
+	window: { x: 444, y: 32, width: 240, height: 192, planeWidth: 720, planeHeight: 576 },
+};
 let playlists: Playlist[] = [
 	{ id: 'pl-1', name: 'Demo-Playlist (Mock)', kind: 'url', location: 'https://example.invalid/demo.m3u8', epgUrl: 'https://example.invalid/epg.xml.gz', autoUpdate: 'daily', updated: now() - 6 * HOUR, channelCount: IPTV.length, groups: ['News', 'Sport', 'Doku', 'Regional', 'Musik'], status: 'ok' },
 	{ id: 'pl-2', name: 'Lokale Liste', kind: 'file', location: '/media/hdd/iptv/sender.m3u', autoUpdate: 'off', updated: now() - 40 * 24 * HOUR, channelCount: 0, groups: [], status: 'error', error: 'Datei nicht gefunden' },
@@ -680,6 +687,36 @@ export function createMock(): Backend {
 			timers = [{ id: `t${Date.now()}`, type: 'record', channelId: ch.id, channelName: ch.name, title: ev?.title ?? ch.name, start: now(), end: ev ? ev.start + ev.duration : now() + HOUR, repeat: 'once', state: 'running' }, ...timers];
 			emit({ type: 'timers' });
 			await delay(null);
+		},
+
+		// picture in picture: the state only (no second picture in a browser)
+		pip: () => delay(pip),
+		async startPip(id) {
+			const ch = channels.find((c) => c.id === (id ?? currentId));
+			if (!ch) throw new ApiError(404, 'not-found', 'Sender nicht gefunden');
+			if (ch.radio) throw new ApiError(400, 'unsupported', 'Radiosender haben kein Bild');
+			pip = { ...pip, active: true, channel: { id: ch.id, name: ch.name, number: ch.number }, problem: undefined };
+			emit({ type: 'pip', ...pip });
+			return delay(pip);
+		},
+		async stopPip() {
+			pip = { ...pip, active: false, channel: undefined };
+			emit({ type: 'pip', ...pip });
+			return delay(pip);
+		},
+		async swapPip() {
+			if (!pip.active || !pip.channel) throw new ApiError(409, 'inactive', 'Bild im Bild ist aus');
+			const live = channels.find((c) => c.id === currentId);
+			const target = pip.channel.id;
+			if (live) pip = { ...pip, channel: { id: live.id, name: live.name, number: live.number } };
+			emit({ type: 'pip', ...pip });
+			await this.zap(target);
+			return delay(pip);
+		},
+		async setPip(s) {
+			pip = { ...pip, ...s };
+			emit({ type: 'pip', ...pip });
+			return delay(pip);
 		},
 
 		playlists: () => delay(playlists),

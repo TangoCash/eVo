@@ -198,6 +198,11 @@ export function ChannelList({ radio, initialBouquet, onClose }: { radio: boolean
 			case 'digit':
 				jumpToNumber(e.digit!);
 				return true;
+			case 'pip':
+				// the focused channel in the window (again: off)
+				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				if (sel) app.togglePip(sel.id);
+				return true;
 			case 'radio':
 				return false;
 		}

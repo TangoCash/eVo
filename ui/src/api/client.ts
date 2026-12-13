@@ -89,6 +89,11 @@ export function createClient(base = ''): Backend {
 		addTimer: (t) => post(b('/api/timers'), t),
 		deleteTimer: (id) => del(b(`/api/timers/${id}`)),
 		recordNow: () => post(b('/api/recordings/now')),
+		pip: () => get(b('/api/pip')),
+		startPip: (channel) => post(b('/api/pip'), channel ? { channel } : {}),
+		stopPip: () => del(b('/api/pip')),
+		swapPip: () => post(b('/api/pip/swap')),
+		setPip: (s) => put(b('/api/pip'), s),
 
 		playlists: () => get(b('/api/iptv/playlists')),
 		addPlaylist: (p) => post(b('/api/iptv/playlists'), p),
@@ -134,7 +139,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'modules', 'playback'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'standby', 'ca', 'modules', 'playback', 'pip'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

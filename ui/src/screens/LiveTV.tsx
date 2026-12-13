@@ -7,13 +7,15 @@
  *   red / green      audio / subtitles      yellow         switch source
  *   blue             favourite on/off       REC            record (to the programme's end)
  *
+ *   PIP (⏮)           picture in picture on/off   PIP swap (⏭)   swap it with live TV
+ *
  * While a recording, file or stream plays (current.playback): LEFT/RIGHT
  * −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓/±2 min, PLAY/PAUSE, STOP or
  * BACK ends it (the box plays the channel again), OK/INFO the bar.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
-import type { Channel } from '../api/types';
+import type { Channel, PipState } from '../api/types';
 import { useApp } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
 import { Layer } from '../components/Nav';
@@ -26,7 +28,7 @@ import './LiveTV.css';
 
 export function LiveTV({ active }: { active: boolean }) {
 	const app = useApp();
-	const { api, current, nowNext, settings, infobarTick, favorites } = app;
+	const { api, current, nowNext, settings, infobarTick, favorites, pip } = app;
 	const [banner, setBanner] = useState<'off' | 'on' | 'expanded'>('off');
 	const [list, setList] = useState<null | { radio: boolean; bouquet?: string }>(null);
 	const [digits, setDigits] = useState('');
@@ -42,6 +44,14 @@ export function LiveTV({ active }: { active: boolean }) {
 	// files and recordings; an IPTV channel is live TV (zap keys, infobar)
 	const playback = current?.playback?.active && current.state !== 'iptv' ? current.playback : undefined;
 	const digitTimer = useRef<number>();
+	// the PIP's channel name: a few seconds after it changes, and with the banner
+	const [pipLabel, setPipLabel] = useState(false);
+	useEffect(() => {
+		if (!pip?.active) return;
+		setPipLabel(true);
+		const t = window.setTimeout(() => setPipLabel(false), 5000);
+		return () => window.clearTimeout(t);
+	}, [pip?.active, pip?.channel?.id]);
 
 	// remember the channel before the current one, for BACK
 	useEffect(() => {
@@ -219,6 +229,14 @@ export function LiveTV({ active }: { active: boolean }) {
 			case 'blue':
 				if (current?.channel) app.toggleFavorite(current.channel);
 				return true;
+			case 'pip':
+				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				app.togglePip();
+				return true;
+			case 'pipSwap':
+				if (!app.has('pip')) return app.toast('Bild im Bild ist nicht verfügbar'), true;
+				app.swapPip();
+				return true;
 			case 'record':
 				if (!app.has('recordings')) return app.toast('Aufnahmen sind nicht verfügbar'), true;
 				api.recordNow().then(
@@ -289,6 +307,9 @@ export function LiveTV({ active }: { active: boolean }) {
 
 			{active && !playback && banner !== 'off' && !list && <ChannelInfo current={current} nowNext={nowNext} expanded={banner === 'expanded'} favorite={!!ch && favorites.has(ch.id)} />}
 
+			{/* at the bottom the banner lies over the window: no frame then */}
+			{active && pip?.active && !(banner !== 'off' && pip.position.startsWith('bottom')) && <PipFrame pip={pip} label={banner !== 'off' || pipLabel} />}
+
 			{digits && (
 				<div className="livetv__digits num">
 					{digits}
@@ -331,5 +352,25 @@ export function LiveTV({ active }: { active: boolean }) {
 				/>
 			)}
 		</Layer>
+	);
+}
+
+/* The PIP itself is the second video plane under this page; the page only
+ * draws a frame around its window and the channel's name. */
+function PipFrame({ pip, label }: { pip: PipState; label: boolean }) {
+	const w = pip.window;
+	const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+	const bottom = pip.position.startsWith('bottom');
+	return (
+		<div
+			className="livetv__pip"
+			style={{ left: pct(w.x, w.planeWidth), top: pct(w.y, w.planeHeight), width: pct(w.width, w.planeWidth), height: pct(w.height, w.planeHeight) }}
+		>
+			{label && pip.channel && (
+				<div className={`livetv__pip-label ${bottom ? 'livetv__pip-label--above' : ''}`}>
+					<span className="num">{pip.channel.number}</span> {pip.channel.name}
+				</div>
+			)}
+		</div>
 	);
 }

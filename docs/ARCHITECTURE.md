@@ -226,7 +226,8 @@ put together from three sources by `evo-grab` (source/evo/grab), standalone
 - **video:** a `read()` of `/dev/dvb/adapter0/video0` gives the decoder's
   picture as 1920x1080 BGR24 (Broadcom, as libstb-hal's
   `cVideo::GetScreenImage`), placed where `/proc/stb/vmpeg/0/dst_*` puts the
-  plane (720x576 units);
+  plane (720x576 units); `video1` (picture in picture) the same way on top
+  while `/proc/stb/vmpeg/1/visible` is 1;
 - **framebuffer:** `/dev/fb0`, the page on screen (neutrino's OSD);
 - **browsers:** `screenshot` on `/tmp/evo-browser.cmd` (browser/screen.cpp)
   and `/tmp/openhbbtvbrowser.cmd`, each answering in `/tmp/<name>.screen`
@@ -521,6 +522,38 @@ Playing goes through service `playback` from the resume position; the
 Not yet: recording IPTV channels, timeshift, cutting, following a moved
 programme by its event id.
 
+### Picture in picture: the pip module
+The hd51 has a second video decoder (`/dev/dvb/adapter0/video1`, no second
+audio decoder); without it the module does not start. As neutrino's zapit
+`StartPip` on the arm boxes: a tuner on the channel's transponder from dvb
+(`Tuners::leasePip`), PAT/PMT on the PIP's demux (1 + tuner, the one
+recordings use — a recording there shares it), a video PES filter
+(`DMX_PES_VIDEO1`) to decoder 1, the window through
+`/proc/stb/vmpeg/1/dst_*` (720x576 units) and `.../visible` (libstb-hal's
+`cVideo::Pig`/`ShowPig`). The decoder code (`lib/decoder.cpp`) is the
+player module's, shared.
+
+Tuners, lowest priority of three: `leasePip` takes the tuner already on the
+transponder (live TV's, a recording's) or a free or EPG one — never the
+live tuner or a recording's on another transponder. dvb counts it with the
+tuner's recordings (state `pip` while nothing else holds it). When live TV
+or a recording needs a tuner and only the PIP's fits, dvb takes it back:
+event `pip-lost` {tuner}, the PIP ends (`problem: tuner-taken`, a toast in
+the interface). Standby ends it too. Scrambled channels go to ca-softcam as
+recordings do (`ca-service`, id `pip`). Swap: the PIP takes live TV's
+channel (sharing its tuner), then live TV zaps to the PIP's channel
+(`zap-request`). Not for IPTV and radio channels.
+
+Interface: PIP key (KEY_PREVIOUS, neutrino's `key_pip_close`) on/off with
+the current channel, in the channel list with the focused one; KEY_NEXT
+(`key_pip_swap`) swaps. The page draws a frame and the channel's name
+around the window (no frame under the banner when the window is at the
+bottom); position (corners) and size (small/medium/large) in Bild & Ton.
+Checked on the hd51: Das Erste HD in the window over ZDFinfo HD (tuner 1,
+720p in 1.1 s), swap, RTL HD descrambled in the window, a recording and a
+live zap each taking the PIP's tuner, the PIP sharing live TV's tuner while
+live TV zaps away.
+
 ### Media: the media module
 `GET /api/media?path=` lists a directory (`{path, parent, entries: [{name,
 path, kind, size, mtime}]}`, kind by extension: dir, video, audio, image,
@@ -647,10 +680,10 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
-                  media, metadata, network, player, recordings, system,
+                  media, metadata, network, pip, player, recordings, system,
                   update, weather
-  lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT,
-                  HTTP(S) GET (fetch)
+  lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
+                  CA PMT, HTTP(S) GET (fetch)
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
 grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)

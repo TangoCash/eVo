@@ -10,6 +10,9 @@
 // on its transponder until releaseRecording(). Live TV shares it when it
 // wants the same transponder and takes another tuner otherwise (or none:
 // "no-tuner").
+//
+// Picture in picture holds a tuner like a recording, with the lowest
+// priority of the three: leasePip.
 #pragma once
 #include "evo/services/channels.h"
 
@@ -38,6 +41,13 @@ public:
 	 *  recording) or a free one, on a demux of its own (1 + tuner) */
 	virtual bool leaseRecording(const Transponder &tp, TunerLease &out, std::string &error) = 0;
 	virtual void releaseRecording(const TunerLease &l) = 0;
+	/** a tuner for picture in picture (module pip): like a recording's, but
+	 *  it never takes the live tuner or a recording's, and live TV or a
+	 *  recording take it back when nothing else receives their transponder
+	 *  — then event "pip-lost" {tuner}, the borrower stops; release() is a
+	 *  no-op afterwards */
+	virtual bool leasePip(const Transponder &tp, TunerLease &out, std::string &error) = 0;
+	virtual void releasePip(const TunerLease &l) = 0;
 };
 
 } // namespace services

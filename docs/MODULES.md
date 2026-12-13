@@ -80,6 +80,7 @@ Rules:
 | `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |
 | `media` | player | – | `media` | – (/proc/mounts) |
+| `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1) |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files) |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo) |
 | `network` | – | – | `network` | – (ifupdown files) |
@@ -116,6 +117,7 @@ asks once at start and again on the `modules` event:
 | `epg` | no TV-Programm tile, no programme in banner/lists, section hidden |
 | `recordings` / `timers` | no Aufnahmen tile/tab, no record buttons and keys |
 | `media` | no Mediathek tile/tab |
+| `pip` | PIP keys say "nicht verfügbar", no "Bild im Bild" group in Bild & Ton |
 | `tmdb` and `tvdb` | no artwork, section "Film- & Serieninfos" hidden |
 | `softcam` and `ci` | section "Entschlüsselung" hidden |
 | `tuners` | no tuner rows (`scan`: no scan row); with `iptv` also missing, "Empfang" is hidden |

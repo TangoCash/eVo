@@ -11,7 +11,7 @@ import { Badge, Progress } from '../../components/display';
 import { TunerSettings, describe, satName } from './TunerSettings';
 import { SGroup, SectionLoad } from './common';
 
-const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', scan: 'Suchlauf', off: 'aus' };
+const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
 
 export function ReceptionSettings() {
 	const app = useApp();

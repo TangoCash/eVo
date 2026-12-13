@@ -2,6 +2,7 @@
  * evod needed. Layers, bottom up:
  *
  *   video    the decoder's picture: a read() of /dev/dvb/adapter0/video0
+ *            (and video1, picture in picture, while /proc/stb/vmpeg/1/visible)
  *            gives a 1920x1080 BGR24 snapshot (Broadcom; as libstb-hal's
  *            libarmbox cVideo::GetScreenImage), put where the video plane
  *            shows it (/proc/stb/vmpeg/0/dst_*, in 720x576 units)
@@ -142,11 +143,21 @@ static int read_hex(const char *path, int *v)
 	return ok ? 0 : -1;
 }
 
-static void grab_video(struct canvas *c)
+/* decoder `dec`'s picture where its plane shows it; decoder 1 (picture in
+ * picture) only while it is visible */
+static void grab_video(struct canvas *c, int dec)
 {
-	int fd = open("/dev/dvb/adapter0/video0", O_RDONLY | O_CLOEXEC);
+	char path[64];
+	if (dec > 0) {
+		int vis = 0;
+		snprintf(path, sizeof(path), "/proc/stb/vmpeg/%d/visible", dec);
+		if (read_hex(path, &vis) < 0 || !vis)
+			return;
+	}
+	snprintf(path, sizeof(path), "/dev/dvb/adapter0/video%d", dec);
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
 	if (fd < 0) {
-		note("video: %s\n", strerror(errno));
+		note("video%d: %s\n", dec, strerror(errno));
 		return;
 	}
 	size_t len = (size_t)VIDEO_W * VIDEO_H * 3;
@@ -154,21 +165,23 @@ static void grab_video(struct canvas *c)
 	ssize_t n = buf ? read(fd, buf, len) : -1;
 	close(fd);
 	if (n != (ssize_t)len) {
-		note("video: no picture (%zd of %zu bytes)\n", n, len);
+		note("video%d: no picture (%zd of %zu bytes)\n", dec, n, len);
 		free(buf);
 		return;
 	}
 	/* where the plane shows it: 720x576 units, 0 or nothing = full screen */
 	int l = 0, t = 0, w = 720, h = 576;
-	read_hex("/proc/stb/vmpeg/0/dst_left", &l);
-	read_hex("/proc/stb/vmpeg/0/dst_top", &t);
-	read_hex("/proc/stb/vmpeg/0/dst_width", &w);
-	read_hex("/proc/stb/vmpeg/0/dst_height", &h);
+	static const char *k[] = {"dst_left", "dst_top", "dst_width", "dst_height"};
+	int *v[] = {&l, &t, &w, &h};
+	for (int i = 0; i < 4; i++) {
+		snprintf(path, sizeof(path), "/proc/stb/vmpeg/%d/%s", dec, k[i]);
+		read_hex(path, v[i]);
+	}
 	if (w <= 0 || h <= 0)
 		l = t = 0, w = 720, h = 576;
 	int rx = l * c->w / 720, ry = t * c->h / 576, rw = w * c->w / 720, rh = h * c->h / 576;
 	put_video(c, buf, VIDEO_W, VIDEO_H, rx, ry, rw, rh);
-	note("video: %dx%d at %d,%d %dx%d\n", VIDEO_W, VIDEO_H, rx, ry, rw, rh);
+	note("video%d: %dx%d at %d,%d %dx%d\n", dec, VIDEO_W, VIDEO_H, rx, ry, rw, rh);
 	free(buf);
 }
 
@@ -325,8 +338,10 @@ int main(int argc, char **argv)
 	struct canvas c = {w, h, calloc((size_t)w * h, 3)}; /* black where nothing shows */
 	if (!c.rgb)
 		return 1;
-	if (video)
-		grab_video(&c);
+	if (video) {
+		grab_video(&c, 0);
+		grab_video(&c, 1); /* picture in picture over it */
+	}
 	if (fb)
 		grab_fb(&c);
 	if (browsers) {

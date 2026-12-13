@@ -31,6 +31,8 @@ export type Action =
 	| 'rewind'
 	| 'forward'
 	| 'record'
+	| 'pip'
+	| 'pipSwap'
 	| 'power'
 	| 'digit';
 
@@ -82,6 +84,8 @@ const byKey: Record<string, Action> = {
 	Favorites: 'fav',
 	BrowserFavorites: 'fav',
 	f: 'fav',
+	p: 'pip',
+	w: 'pipSwap',
 	MediaPlayPause: 'playPause',
 	MediaPlay: 'playPause',
 	MediaPause: 'playPause',
