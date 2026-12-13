@@ -15,14 +15,16 @@
 //
 // --gpu (or EVO_BROWSER_GPU=1): chromium rasterises and composites with
 // GLES, as Kodi draws on these boxes, instead of on the CPU, with
-// chromium's discard-framebuffer workaround for the Broadcom driver. At
-// 1920x1080 the driver's graphics memory runs out (GL_OUT_OF_MEMORY, the
-// compositor stops: black screen, seen on the hd51 opening Home): chromium
-// gets a 64 MB budget for tiles and textures then, and rasterises on the
-// CPU (GLES only composites): with GPU rasterisation one more compositing
-// layer (a will-change) ran out of memory again, and gradient text
-// (background-clip: text, Home's logo) was not drawn at all. Measured on the
-// hd51 at 1080p: no OOM with eight extra layers, key latency 3-32 ms.
+// chromium's discard-framebuffer workaround for the Broadcom driver. Only
+// up to 720 lines: at 1920x1080 the driver's graphics memory does not
+// suffice (hd51). Without a budget chromium gets GL_OUT_OF_MEMORY and the
+// compositor stops (black screen when Home opens); with
+// --force-gpu-mem-available-mb=64 one more compositing layer runs out again
+// and gradient text (background-clip: text) is not drawn; CPU raster with
+// GLES compositing gets "framebuffer incomplete" by the hundred and shows
+// stale 256x256 tiles while moving through Home (32 MB alike). Software
+// rendering has no GL error and keys take 6-30 ms as well (one 99 ms), so
+// above 720 lines --gpu is ignored.
 //
 // "screenshot" on the FIFO /tmp/evo-browser.cmd writes the page to
 // /tmp/evo-browser.screen (screen.h), for evo-grab.
@@ -108,6 +110,10 @@ int main(int argc, char **argv)
 	}
 	setDefault("QTWEBENGINE_DISABLE_SANDBOX", "1");
 	QByteArray flags = qgetenv("QTWEBENGINE_CHROMIUM_FLAGS");
+	if (gpu && wh.size() == 2 && wh[1].toInt() > 720) {
+		qWarning("evo-browser: %s, rendering in software (--gpu only up to 720 lines)", qPrintable(size));
+		gpu = false;
+	}
 	if (gpu)
 		// the Broadcom driver is on no list chromium knows: without
 		// --ignore-gpu-blocklist it would fall back to software silently.
@@ -115,15 +121,8 @@ int main(int argc, char **argv)
 		// called for glDiscardFramebufferEXT by the compositor, hd51
 		// 20250217 driver): chromium's workaround disable_discard_framebuffer
 		// leaves the call out
-	{
-		flags += " --ignore-gpu-blocklist --disable_discard_framebuffer";
-		if (wh.size() == 2 && wh[1].toInt() > 720) {
-			flags += " --disable-gpu-rasterization";
-			if (!flags.contains("--force-gpu-mem-available-mb"))
-				flags += " --force-gpu-mem-available-mb=64";
-		} else
-			flags += " --enable-gpu-rasterization";
-	} else if (!flags.split(' ').contains("--disable-gpu"))
+		flags += " --ignore-gpu-blocklist --enable-gpu-rasterization --disable_discard_framebuffer";
+	else if (!flags.split(' ').contains("--disable-gpu"))
 		flags += " --disable-gpu";
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", flags.trimmed());
 #endif

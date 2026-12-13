@@ -196,19 +196,22 @@ default) picks its surface from the mode: 1920x1080 for 1080i/p and
 2160p (UHD only scaled), else 1280x720. The UI is in rem of the viewport
 width and the video window in page units, so nothing else depends on it.
 
-At 1920x1080 with `--gpu` the Broadcom driver's graphics memory runs out:
-chromium logs `GL_OUT_OF_MEMORY` (glTexImage2D), `MakeCurrent failed`, and
-the compositor stops — a black screen, on the hd51 when Home opens.
-evo-browser then passes `--force-gpu-mem-available-mb=64`, chromium's
-budget for tiles and textures, and `--disable-gpu-rasterization`: chromium
-rasterises on the CPU and GLES only composites. GPU rasterisation within
-the budget was on the edge: one more compositing layer (a `will-change`)
-ran out of memory again, and gradient text (`background-clip: text`, Home's
-logo) was not drawn at all, while 720p draws it. With CPU rasterisation:
-no OOM even with eight extra layers, Home, the guide and the channel list
-draw complete, a move in the list takes 3–32 ms (one 190 ms; `?keylog`,
-hd51, December 2026). Full software rendering at 1080p works as well (5–22
-ms, some ~95 ms).
+At 1920x1080 the Broadcom driver's graphics memory does not suffice for
+chromium's GLES rendering (hd51), so evo-browser ignores `--gpu` above 720
+lines and renders in software. What was tried, December 2026:
+
+- GPU rasterisation without a budget: `GL_OUT_OF_MEMORY` (glTexImage2D),
+  `MakeCurrent failed`, the compositor stops — a black screen when Home
+  opens.
+- With `--force-gpu-mem-available-mb=64`: Home draws, but one more
+  compositing layer (a `will-change`) runs out again, and gradient text
+  (`background-clip: text`, Home's logo) is not drawn at all.
+- CPU rasterisation with GLES compositing (`--disable-gpu-rasterization`,
+  64 or 32 MB): hundreds of `GL_INVALID_FRAMEBUFFER_OPERATION … framebuffer
+  incomplete`, and on screen stale 256x256 tiles while moving through Home
+  (an old focused tile in another place, black around it).
+- Software (`--disable-gpu`): no GL error, the logo drawn, a move in the
+  channel list takes 6–30 ms (one 99 ms; `?keylog`), as fast as GLES at 720p.
 
 The video planes need no change per mode: their window is set in the
 decoder's 720x576 units, and the HDMI grabber shows the same position at
