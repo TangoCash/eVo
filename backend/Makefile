@@ -32,6 +32,10 @@ override CXXFLAGS += $(JSONCPP_CFLAGS)
 PUGIXML_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags pugixml 2>/dev/null)
 PUGIXML_LIBS   ?= $(shell $(PKG_CONFIG) --libs pugixml 2>/dev/null || echo -lpugixml)
 
+# libcurl: lib/fetch (iptv, weather, metadata)
+CURL_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags libcurl 2>/dev/null)
+CURL_LIBS   ?= $(shell $(PKG_CONFIG) --libs libcurl 2>/dev/null || echo -lcurl)
+
 MHD_CFLAGS ?= $(shell $(PKG_CONFIG) --cflags libmicrohttpd 2>/dev/null)
 MHD_LIBS   ?= $(shell $(PKG_CONFIG) --libs libmicrohttpd 2>/dev/null || echo -lmicrohttpd)
 
@@ -73,6 +77,7 @@ $(foreach m,$(MODULES) example,$(eval $(B)/modules/$(m).so: $(call mod_objs,$(m)
 $(foreach m,$(MODULES) example,$(eval $(call mod_objs,$(m)): override CXXFLAGS += $($(m)_CFLAGS) -Imodules/$(m)))
 
 $(B)/core/http.o: override CXXFLAGS += $(MHD_CFLAGS)
+$(B)/lib/fetch.o: override CXXFLAGS += $(CURL_CFLAGS)
 
 $(B)/%.o: %.cpp
 	@mkdir -p $(dir $@)

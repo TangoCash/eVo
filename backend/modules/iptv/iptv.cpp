@@ -16,7 +16,7 @@
 #include "m3u.h"
 #include "evo/services/channels.h"
 
-#include <curl/curl.h>
+#include "fetch.h"
 
 #include <algorithm>
 #include <atomic>
@@ -76,52 +76,12 @@ bool writeFile(const std::string &path, const std::string &data)
 	return true;
 }
 
-size_t onData(char *p, size_t size, size_t n, void *ud)
-{
-	auto *s = static_cast<std::string *>(ud);
-	if (s->size() + size * n > (64u << 20)) // 64 MB is no playlist
-		return 0;
-	s->append(p, size * n);
-	return size * n;
-}
-
 /** GET `url` into `out`; false + reason */
 bool fetch(const std::string &url, std::string &out, std::string &err, long timeout = 60)
 {
-	CURL *c = curl_easy_init();
-	if (!c) {
-		err = "curl";
-		return false;
-	}
-	out.clear();
-	curl_easy_setopt(c, CURLOPT_URL, url.c_str());
-	curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
-	curl_easy_setopt(c, CURLOPT_TIMEOUT, timeout);
-	curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT, 15L);
-	curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
-	curl_easy_setopt(c, CURLOPT_ACCEPT_ENCODING, ""); // gzip, deflate
-	curl_easy_setopt(c, CURLOPT_USERAGENT, "evo");
-	// the buildsystem's libcurl looks in /etc/ssl/certs for hashed
-	// certificates, the box has only the bundle there
-	static const bool bundle = access("/etc/ssl/certs/ca-certificates.crt", R_OK) == 0;
-	if (bundle)
-		curl_easy_setopt(c, CURLOPT_CAINFO, "/etc/ssl/certs/ca-certificates.crt");
-	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, onData);
-	curl_easy_setopt(c, CURLOPT_WRITEDATA, &out);
-	CURLcode r = curl_easy_perform(c);
-	long code = 0;
-	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
-	curl_easy_cleanup(c);
-	if (r != CURLE_OK) {
-		err = curl_easy_strerror(r);
-		return false;
-	}
-	if (code >= 400) {
-		err = "HTTP " + std::to_string(code);
-		return false;
-	}
-	return true;
+	evo::net::FetchOptions o;
+	o.timeoutSeconds = timeout;
+	return evo::net::fetch(url, out, err, o);
 }
 
 struct Pl {
@@ -190,7 +150,6 @@ public:
 		channels_ = ctx.services().get<evo::services::ChannelList>("channels");
 		if (!channels_)
 			return false;
-		curl_global_init(CURL_GLOBAL_DEFAULT);
 		dir_ = ctx.dataDir();
 		logoDir_ = dir_ + "/logos";
 		mkdir(logoDir_.c_str(), 0755);
@@ -224,7 +183,6 @@ public:
 		cv_.notify_all();
 		if (worker_.joinable())
 			worker_.join();
-		curl_global_cleanup();
 	}
 
 private:

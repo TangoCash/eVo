@@ -572,6 +572,19 @@ the answer). Checked on the hd51: reading, refusing a bad address, saving
 unchanged settings (no restart); a real change was not tried on the test
 box (it would take it off the network).
 
+### Weather: the weather module
+The current weather for the home screen (`GET /api/weather`: `{location,
+temperature, condition}` or null). The place: the module's settings, else
+neutrino's (`weather_enabled`, `weather_location`, `weather_city`); with
+neither nothing is fetched. With an API key (the module's secret, else
+neutrino's `weather_api_key`; `weather_api_version` 3.0 = One Call)
+OpenWeatherMap, without one Open-Meteo (no key). Every 20 minutes on its
+own thread (5 after a failure). `GET/PUT /api/settings/weather`
+(`{city}` looks the coordinates up with Open-Meteo's geocoding, `{}` goes
+back to neutrino's place, `{disabled: true}` turns it off). HTTP(S) for
+iptv, weather and metadata goes through `lib/fetch` (libcurl, gzip,
+size limit, the image's CA bundle).
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -591,8 +604,9 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-softcam, channels, dvb, epg, frontpanel, iptv, media,
-                  network, player, recordings, system
-  lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
+                  network, player, recordings, system, weather
+  lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT,
+                  HTTP(S) GET (fetch)
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
 grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)
