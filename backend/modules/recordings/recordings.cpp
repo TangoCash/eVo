@@ -387,8 +387,10 @@ private:
 		if (n.size() >= 15) {
 			struct tm tm = {};
 			std::string t = n.substr(n.size() - 15);
-			if (strptime(t.c_str(), "%Y%m%d_%H%M%S", &tm) && (!j.isObject() || !j.isMember("start")))
+			if (strptime(t.c_str(), "%Y%m%d_%H%M%S", &tm) && (!j.isObject() || !j.isMember("start"))) {
+				tm.tm_isdst = -1; // local time, summer or winter as it was then
 				r.start = mktime(&tm);
+			}
 		}
 		if (r.title.empty()) {
 			r.title = n;
