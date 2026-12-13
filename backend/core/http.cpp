@@ -3,6 +3,7 @@
 #include <microhttpd.h>
 
 #include <arpa/inet.h>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -10,6 +11,7 @@
 #include <fcntl.h>
 #include <mutex>
 #include <netinet/in.h>
+#include <set>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -93,6 +95,13 @@ struct SseStream {
 	bool first = true;
 };
 
+/* the open streams: stop() ends them at once — MHD_stop_daemon waits for
+ * every connection thread, and a stream waits up to 15 s for its next
+ * event (evod's restart took that long) */
+std::mutex g_streamsM;
+std::set<SseStream *> g_streams;
+std::atomic<bool> g_closing{false};
+
 ssize_t sseRead(void *cls, uint64_t, char *buf, size_t max)
 {
 	auto *s = static_cast<SseStream *>(cls);
@@ -102,7 +111,9 @@ ssize_t sseRead(void *cls, uint64_t, char *buf, size_t max)
 			// opens the stream at once (EventSource waits for the first bytes)
 			s->pending = "retry: 2000\n: evod\n\n";
 			s->first = false;
-		} else if (s->cv.wait_for(l, std::chrono::seconds(15), [s] { return !s->q.empty(); })) {
+		} else if (s->cv.wait_for(l, std::chrono::seconds(15), [s] { return !s->q.empty() || g_closing; })) {
+			if (g_closing)
+				return MHD_CONTENT_READER_END_OF_STREAM;
 			s->pending = std::move(s->q.front());
 			s->q.pop_front();
 		} else {
@@ -119,6 +130,10 @@ void sseFree(void *cls)
 {
 	auto *s = static_cast<SseStream *>(cls);
 	s->bus->unsubscribe(s->token);
+	{
+		std::lock_guard<std::mutex> l(g_streamsM);
+		g_streams.erase(s);
+	}
 	delete s;
 }
 
@@ -126,6 +141,10 @@ MHD_Result startSse(MHD_Connection *c, EventBus &bus)
 {
 	auto *s = new SseStream;
 	s->bus = &bus;
+	{
+		std::lock_guard<std::mutex> l(g_streamsM);
+		g_streams.insert(s);
+	}
 	s->token = bus.subscribe("*", [s](const Json::Value &e) {
 		Json::StreamWriterBuilder w;
 		w["indentation"] = "";
@@ -253,6 +272,14 @@ bool HttpServer::start(const Options &o)
 void HttpServer::stop()
 {
 	if (daemon_) {
+		g_closing = true;
+		{
+			std::lock_guard<std::mutex> l(g_streamsM);
+			for (auto *s : g_streams) {
+				std::lock_guard<std::mutex> sl(s->m);
+				s->cv.notify_all();
+			}
+		}
 		MHD_stop_daemon(daemon_);
 		daemon_ = nullptr;
 	}
