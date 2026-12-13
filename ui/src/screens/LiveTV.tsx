@@ -5,7 +5,7 @@
  *   INFO             banner, twice: details 0–9           zap by number
  *   BACK             previous channel       FAV / RADIO    list of those
  *   red / green      audio / subtitles      yellow         switch source
- *   blue             favourite on/off
+ *   blue             favourite on/off       REC            record (to the programme's end)
  *
  * While a recording, file or stream plays (current.playback): LEFT/RIGHT
  * −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓/±2 min, PLAY/PAUSE, STOP or
@@ -217,6 +217,13 @@ export function LiveTV({ active }: { active: boolean }) {
 				return true;
 			case 'blue':
 				if (current?.channel) app.toggleFavorite(current.channel);
+				return true;
+			case 'record':
+				if (!app.has('recordings')) return app.toast('Aufnahmen sind nicht verfügbar'), true;
+				api.recordNow().then(
+					() => app.toast(`Aufnahme von ${current?.channel?.name ?? 'diesem Sender'} gestartet`, 'ok'),
+					(e) => app.toast(e.message, 'error'),
+				);
 				return true;
 		}
 	});

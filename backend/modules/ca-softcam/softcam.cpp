@@ -20,6 +20,12 @@
 // it (ECM_INFO over the socket is taken when a softcam sends it). Event
 // "ca" {channelId, ca: {caids, via, state, ecm}} on each change.
 //
+// Recordings: event "ca-service" {id, active, adapter, demux, pmtPid, sid,
+// …, section} (recordings module) adds a service on a demux of its own as
+// LIST_ADD and ends it with not_selected. While such services run, a new
+// live service goes out as LIST_ADD too (LIST_ONLY would make OSCam drop
+// the recordings) after the old one is deselected.
+//
 // The softcams themselves: /var/bin/<id> (oscam, ncam, doscam, osmod),
 // started and stopped through /etc/init.d/camd as neutrino does; the
 // active one has the flag /var/etc/.<id> (started at boot).
@@ -43,6 +49,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
+#include <map>
 #include <mutex>
 #include <netinet/in.h>
 #include <poll.h>
@@ -229,21 +236,22 @@ public:
 	{
 		ctx_ = &ctx;
 		tokens_[0] = ctx.events().subscribe("pmt", [this](const Json::Value &e) {
-			Service s;
-			s.valid = true;
-			s.channelId = e.get("channelId", "").asString();
-			s.name = e.get("name", "").asString();
-			s.adapter = e.get("adapter", 0).asInt();
-			s.demux = e.get("demux", 0).asInt();
-			s.pmtPid = (uint16_t)e.get("pmtPid", 0).asUInt();
-			s.sid = (uint16_t)e.get("sid", 0).asUInt();
-			s.onid = (uint16_t)e.get("onid", 0).asUInt();
-			s.tsid = (uint16_t)e.get("tsid", 0).asUInt();
-			s.ns = evo::dvb::dvbNamespace(e.get("sat", true).asBool(), e.get("cable", false).asBool(), e.get("orbitalPosition", 0).asInt());
-			s.pmt = unhex(e.get("section", "").asString());
-			s.ecm = evo::dvb::ecmPids(s.pmt);
+			Service s = serviceOf(e);
 			std::lock_guard<std::mutex> l(m_);
 			target_ = std::move(s);
+			targetGen_++;
+			cv_.notify_all();
+		});
+		// recordings: services on demuxes of their own
+		tokens_[2] = ctx.events().subscribe("ca-service", [this](const Json::Value &e) {
+			std::string id = e.get("id", "").asString();
+			if (id.empty())
+				return;
+			std::lock_guard<std::mutex> l(m_);
+			if (e.get("active", false).asBool())
+				extraTarget_[id] = serviceOf(e);
+			else
+				extraTarget_.erase(id);
 			targetGen_++;
 			cv_.notify_all();
 		});
@@ -279,6 +287,90 @@ public:
 	}
 
 private:
+	static Service serviceOf(const Json::Value &e)
+	{
+		Service s;
+		s.valid = true;
+		s.channelId = e.get("channelId", "").asString();
+		s.name = e.get("name", "").asString();
+		s.adapter = e.get("adapter", 0).asInt();
+		s.demux = e.get("demux", 0).asInt();
+		s.pmtPid = (uint16_t)e.get("pmtPid", 0).asUInt();
+		s.sid = (uint16_t)e.get("sid", 0).asUInt();
+		s.onid = (uint16_t)e.get("onid", 0).asUInt();
+		s.tsid = (uint16_t)e.get("tsid", 0).asUInt();
+		s.ns = evo::dvb::dvbNamespace(e.get("sat", true).asBool(), e.get("cable", false).asBool(), e.get("orbitalPosition", 0).asInt());
+		s.pmt = unhex(e.get("section", "").asString());
+		s.ecm = evo::dvb::ecmPids(s.pmt);
+		return s;
+	}
+
+	struct Extra {
+		Service s;
+		bool sent = false;
+		uint32_t msgid = 0;
+	};
+
+	evo::dvb::CaPmtParams paramsOf(const Service &s, uint8_t listManagement, uint8_t cmdId = 0x01)
+	{
+		evo::dvb::CaPmtParams p;
+		p.listManagement = listManagement;
+		p.cmdId = cmdId;
+		p.adapter = s.adapter;
+		p.demux = s.demux;
+		p.pmtPid = s.pmtPid;
+		p.dvbNamespace = s.ns;
+		p.tsid = s.tsid;
+		p.onid = s.onid;
+		return p;
+	}
+
+	/** the recordings' services: removed ones deselected, new ones added */
+	void syncExtras(std::map<std::string, Extra> &extras, uint32_t &msgid)
+	{
+		std::map<std::string, Service> want;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			want = extraTarget_;
+		}
+		for (auto it = extras.begin(); it != extras.end();) {
+			if (want.count(it->first)) {
+				++it;
+				continue;
+			}
+			if (it->second.sent && fd_ >= 0) {
+				auto apdu = evo::dvb::buildCaPmt(it->second.s.pmt, paramsOf(it->second.s, evo::dvb::CAPMT_UPDATE, 0x04));
+				if (!apdu.empty() && send(proto_ >= 3 ? evo::dvb::dvbapiFrame(it->second.msgid, apdu) : apdu))
+					ctx_->log().info("CA PMT (Ende, Aufnahme) " + it->second.s.name);
+			}
+			it = extras.erase(it);
+		}
+		for (auto &w : want)
+			if (!extras.count(w.first))
+				extras[w.first].s = w.second;
+		if (fd_ < 0)
+			return;
+		for (auto &x : extras) {
+			if (x.second.sent)
+				continue;
+			auto apdu = evo::dvb::buildCaPmt(x.second.s.pmt, paramsOf(x.second.s, evo::dvb::CAPMT_ADD));
+			x.second.msgid = ++msgid;
+			if (apdu.empty() || send(proto_ >= 3 ? evo::dvb::dvbapiFrame(x.second.msgid, apdu) : apdu)) {
+				x.second.sent = true;
+				if (!apdu.empty())
+					ctx_->log().info("CA PMT (Aufnahme) " + x.second.s.name + " demux " + std::to_string(x.second.s.demux) + " an " + server_);
+			}
+		}
+	}
+
+	static bool anySent(const std::map<std::string, Extra> &extras)
+	{
+		for (const auto &x : extras)
+			if (x.second.sent)
+				return true;
+		return false;
+	}
+
 	/* ------------------------------------------------------- the worker */
 
 	void loop()
@@ -289,17 +381,26 @@ private:
 		Clock::time_point retryAt{}, sentAt{}, ecmCheckAt{};
 		time_t sentWall = 0;
 		uint32_t msgid = 0;
+		std::map<std::string, Extra> extras; // recordings
+		bool extrasChanged = false;
 
 		while (running_) {
 			{
 				std::unique_lock<std::mutex> l(m_);
 				if (targetGen_ != gen) {
 					gen = targetGen_;
+					extrasChanged = true;
 					bool sameService = cur.valid && target_.valid && cur.channelId == target_.channelId;
 					cur = target_;
 					if (!sameService) {
 						pmtWatch_.close();
 						sentPmt.clear();
+						if (anySent(extras) && sent_.valid) {
+							// LIST_ADD follows: the old live service ends on its own
+							l.unlock();
+							deselect();
+							l.lock();
+						}
 						if (cur.valid && !cur.ecm.empty())
 							setStatus(cur, "waiting", {});
 						else
@@ -321,6 +422,19 @@ private:
 			}
 			auto now = Clock::now();
 
+			// recordings' services (after a reconnect: all again)
+			bool extrasPending = false;
+			for (const auto &x : extras)
+				extrasPending |= !x.second.sent;
+			if (extrasChanged || (extrasPending && fd_ >= 0)) {
+				extrasChanged = false;
+				if (fd_ < 0 && !extras.empty() && now >= retryAt && !cur.valid) {
+					if (!connectCam(connectAttempt_++))
+						retryAt = Clock::now() + std::chrono::seconds(1);
+				}
+				syncExtras(extras, msgid);
+			}
+
 			// (re)connect and send what the softcam does not have yet
 			if (cur.valid && sentPmt != cur.pmt && now >= retryAt) {
 				if (fd_ < 0 && !connectCam(connectAttempt_++)) {
@@ -330,7 +444,8 @@ private:
 				} else if (fd_ >= 0) {
 					bool update = !sentPmt.empty();
 					evo::dvb::CaPmtParams p;
-					p.listManagement = update ? evo::dvb::CAPMT_UPDATE : evo::dvb::CAPMT_ONLY;
+					// LIST_ONLY would end the recordings' services
+					p.listManagement = update ? evo::dvb::CAPMT_UPDATE : anySent(extras) ? evo::dvb::CAPMT_ADD : evo::dvb::CAPMT_ONLY;
 					p.adapter = cur.adapter;
 					p.demux = cur.demux;
 					p.pmtPid = cur.pmtPid;
@@ -381,6 +496,8 @@ private:
 					disconnect();
 					sentPmt.clear(); // the softcam forgot the service: send again
 					sent_ = Service();
+					for (auto &x : extras)
+						x.second.sent = false;
 					retryAt = Clock::now() + std::chrono::seconds(2);
 				}
 			}
@@ -815,7 +932,7 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
-	evo::Events::Token tokens_[2] = {0, 0};
+	evo::Events::Token tokens_[3] = {0, 0, 0};
 	std::thread worker_;
 	std::atomic<bool> running_{false};
 
@@ -823,6 +940,7 @@ private:
 	std::mutex m_;
 	std::condition_variable cv_;
 	Service target_;
+	std::map<std::string, Service> extraTarget_; // under m_: recordings
 	uint64_t targetGen_ = 0;
 
 	// the connection: written by the worker, read by routes under cm_

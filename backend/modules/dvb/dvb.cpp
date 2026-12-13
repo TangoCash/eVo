@@ -57,11 +57,26 @@ std::string positionText(int pos)
 	return b;
 }
 
+/** the same transponder (frequencies a few MHz apart are one: the lists
+ *  of different sources round them differently) */
+bool sameTp(const Transponder &a, const Transponder &b)
+{
+	if (a.isSat() != b.isSat() || (a.isSat() && (a.orbitalPosition != b.orbitalPosition || a.horizontal() != b.horizontal())))
+		return false;
+	if (a.onid && b.onid && a.tsid && b.tsid)
+		return a.onid == b.onid && a.tsid == b.tsid;
+	uint32_t d = a.frequency > b.frequency ? a.frequency - b.frequency : b.frequency - a.frequency;
+	return d < 3000;
+}
+
 struct Tuner {
 	evo::dvb::FrontendDev dev;
 	std::unique_ptr<evo::dvb::Frontend> fe;
 	Json::Value config;
-	std::string state = "idle"; // idle | live | off
+	std::string state = "idle"; // idle | live | epg | recording
+	/** recordings on this tuner (leaseRecording) and their transponder */
+	int recordings = 0;
+	Transponder recTp;
 	bool fbc = false;
 	int fbcSet = -1, fbcNumber = 0;
 	bool fbcRoot = false;
@@ -148,6 +163,12 @@ public:
 			rezapWanted_ = true;
 			wcv_.notify_all();
 		});
+		// another module wants a channel (a zap timer of the recordings module)
+		zapRequestToken_ = ctx.events().subscribe("zap-request", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(wm_);
+			zapWanted_ = e.get("channel", "").asString();
+			wcv_.notify_all();
+		});
 
 		worker_ = std::thread([this] { run(); });
 		return true;
@@ -164,6 +185,7 @@ public:
 			worker_.join();
 		ctx_->events().unsubscribe(standbyToken_);
 		ctx_->events().unsubscribe(playbackToken_);
+		ctx_->events().unsubscribe(zapRequestToken_);
 		std::lock_guard<std::mutex> l(zap_);
 		av_->stopAv();
 		pmtFilter_.close();
@@ -201,6 +223,8 @@ private:
 	int standbyWanted_ = -1; // under wm_: -1 nothing to do, 0 wake, 1 standby
 	bool rezapWanted_ = false; // under wm_: a playback ended
 	evo::Events::Token playbackToken_ = 0;
+	std::string zapWanted_; // under wm_: channel id (event zap-request)
+	evo::Events::Token zapRequestToken_ = 0;
 	bool standby_ = false;   // under zap_
 
 	/* ------------------------------------------------------------- FBC */
@@ -246,12 +270,19 @@ private:
 			standbyWanted_ = -1;
 			bool rezap = rezapWanted_;
 			rezapWanted_ = false;
+			std::string zapId;
+			zapId.swap(zapWanted_);
 			l.unlock();
 			if (sb == 1)
 				enterStandby();
 			else if (sb == 0)
 				leaveStandby();
-			if (rezap)
+			if (!zapId.empty()) {
+				Channel zc;
+				std::string err;
+				if (channels_->find(zapId, zc))
+					zapTo(zc, err);
+			} else if (rezap)
 				zapAgain();
 			Json::Value s;
 			{
@@ -280,8 +311,9 @@ private:
 		pmtFilter_.close();
 		if (liveTuner_ >= 0) {
 			Tuner &t = *tuners_[liveTuner_];
-			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
-			t.state = "idle";
+			if (t.recordings == 0)
+				t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+			leaveTuner(liveTuner_);
 		}
 		liveTuner_ = -1;
 		// no live transponder: the epg module closes its filters
@@ -345,17 +377,28 @@ private:
 	 *  ones, a lent one (epg) last — live TV takes it back */
 	int pickTuner(const Transponder &tp)
 	{
-		if (liveTuner_ >= 0 && fits(liveTuner_, tp))
+		// a recording's tuner on this transponder: shared, no retune
+		for (int i = 0; i < (int)tuners_.size(); i++)
+			if (tuners_[i]->recordings > 0 && sameTp(tuners_[i]->recTp, tp))
+				return i;
+		if (liveTuner_ >= 0 && tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
 			return liveTuner_;
 		int lent = -1;
 		for (int i = 0; i < (int)tuners_.size(); i++)
-			if (fits(i, tp)) {
+			if (tuners_[i]->recordings == 0 && fits(i, tp)) {
 				if (tuners_[i]->state != "epg")
 					return i;
 				if (lent < 0)
 					lent = i;
 			}
 		return lent;
+	}
+
+	/** state of a tuner live TV leaves */
+	void leaveTuner(int i)
+	{
+		Tuner &t = *tuners_[i];
+		t.state = t.recordings > 0 ? "recording" : "idle";
 	}
 
 	/* ------------------------------------------------- lent tuners (epg) */
@@ -390,6 +433,86 @@ private:
 		std::lock_guard<std::mutex> l(zap_);
 		if (lease.tuner >= 0 && lease.tuner < (int)tuners_.size() && tuners_[lease.tuner]->state == "epg")
 			tuners_[lease.tuner]->state = "idle";
+	}
+
+	// recordings: the tuner already on `tp` (live TV or another recording),
+	// else a free one (an epg lease is taken back: "tuned" tells the epg
+	// module); demux 1 + tuner, whatever live TV does on demux 0
+	bool leaseRecording(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		int pick = -1;
+		for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
+			if (tuners_[i]->recordings > 0 && sameTp(tuners_[i]->recTp, tp))
+				pick = i;
+		if (pick < 0 && liveTuner_ >= 0 && haveCurrent_ && !standby_ && tuners_[liveTuner_]->recordings == 0 &&
+		    tuners_[liveTuner_]->state == "live" && sameTp(current_.tp, tp))
+			pick = liveTuner_;
+		bool retune = false;
+		if (pick < 0) {
+			// free tuners first, a lent one next, the live one (in standby or
+			// when nothing else fits) last
+			for (const char *want : {"idle", "epg"})
+				for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
+					if (i != liveTuner_ && tuners_[i]->recordings == 0 && tuners_[i]->state == want && fits(i, tp))
+						pick = i;
+			if (pick < 0 && liveTuner_ >= 0 && tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
+				pick = liveTuner_;
+			retune = true;
+		}
+		if (pick < 0) {
+			err = "kein freier Tuner für die Aufnahme";
+			return false;
+		}
+		Tuner &t = *tuners_[pick];
+		if (retune) {
+			if (pick == liveTuner_) {
+				// nothing else receives it: the recording wins over live TV
+				av_->stopAv();
+				pmtFilter_.close();
+				liveTuner_ = -1;
+				problem_ = "no-tuner";
+				publishTuned(nullptr, current_);
+				finishZap("");
+			} else if (t.state == "epg") {
+				// take it back: "tuned" with its number stops the epg
+				// module's reading there, the live target stays
+				Json::Value e;
+				const Tuner *lt = liveTuner_ >= 0 ? tuners_[liveTuner_].get() : nullptr;
+				e["tuner"] = pick;
+				e["adapter"] = lt && !standby_ ? lt->dev.adapter : -1;
+				e["demux"] = 0;
+				e["onid"] = current_.tp.onid;
+				e["tsid"] = current_.tp.tsid;
+				e["idPrefix"] = current_.id.substr(0, current_.id.find('-'));
+				ctx_->events().publish("tuned", e);
+			}
+			if (!tune(t, tp, err))
+				return false;
+		}
+		out.tuner = pick;
+		out.adapter = t.dev.adapter;
+		out.demux = 1 + pick;
+		if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err))
+			return false;
+		if (t.recordings++ == 0)
+			t.recTp = tp;
+		if (pick != liveTuner_)
+			t.state = "recording";
+		ctx_->log().info("Aufnahme auf Tuner " + std::to_string(pick) + " (demux " + std::to_string(out.demux) + ")");
+		return true;
+	}
+
+	void releaseRecording(const evo::services::TunerLease &lease) override
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		if (lease.tuner < 0 || lease.tuner >= (int)tuners_.size())
+			return;
+		Tuner &t = *tuners_[lease.tuner];
+		if (t.recordings > 0 && --t.recordings == 0 && lease.tuner != liveTuner_) {
+			t.state = "idle";
+			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+		}
 	}
 
 	bool tune(Tuner &t, const Transponder &tp, std::string &err)
@@ -437,12 +560,13 @@ private:
 			return false;
 		}
 		if (liveTuner_ >= 0 && liveTuner_ != ti)
-			tuners_[liveTuner_]->state = "idle";
+			leaveTuner(liveTuner_);
 		liveTuner_ = ti;
 		Tuner &t = *tuners_[ti];
 		t.state = "live";
 
-		if (!tune(t, c.tp, err)) {
+		// a recording holds the tuner on this transponder: no retune
+		if (!(t.recordings > 0 && sameTp(t.recTp, c.tp)) && !tune(t, c.tp, err)) {
 			problem_ = "no-signal";
 			publishTuned(nullptr, c);
 			finishZap(err);

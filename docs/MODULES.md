@@ -78,7 +78,7 @@ Rules:
 | `ca-ci` | dvb | – | `ci` | libstb-hal (libdvbci) |
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
 | `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
-| `recordings` | player | dvb, iptv, epg | `recordings`, `timers` | – |
+| `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |
 | `media` | player | – | `media` | – |
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp |
 | `weather` | – | – | `weather` | libcurl |

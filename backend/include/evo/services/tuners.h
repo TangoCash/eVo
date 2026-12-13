@@ -5,6 +5,11 @@
 // Live TV always wins: a zap may take a lent tuner back at any time. The
 // dvb module then publishes "tuned" with that tuner's number ("tuner"); the
 // borrower stops reading its demux and calls release().
+//
+// Recordings are the exception: a tuner leased with leaseRecording() stays
+// on its transponder until releaseRecording(). Live TV shares it when it
+// wants the same transponder and takes another tuner otherwise (or none:
+// "no-tuner").
 #pragma once
 #include "evo/services/channels.h"
 
@@ -29,6 +34,10 @@ public:
 	virtual bool lease(const Transponder &tp, TunerLease &out, std::string &error) = 0;
 	/** the tuner is free again (a no-op when live TV took it back) */
 	virtual void release(const TunerLease &l) = 0;
+	/** a tuner for a recording of `tp`: one already on `tp` (live TV, another
+	 *  recording) or a free one, on a demux of its own (1 + tuner) */
+	virtual bool leaseRecording(const Transponder &tp, TunerLease &out, std::string &error) = 0;
+	virtual void releaseRecording(const TunerLease &l) = 0;
 };
 
 } // namespace services

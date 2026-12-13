@@ -469,6 +469,50 @@ LEFT/RIGHT −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓2 min, PLAY/PAUSE,
 STOP or BACK end it. Checked on the hd51 with recordings (.ts, H.264 + AC3/
 MP2): start with resume, seek, pause, audio track, end of file → live TV.
 
+### Recordings and timers: the recordings module
+A recording takes a tuner from dvb (`Tuners::leaseRecording`): the one
+already on the transponder (live TV's or another recording's) or a free
+one, an EPG lease taken back if needed, the live one only when nothing
+else receives it (in standby always free). It records from a demux of its
+own (1 + tuner), so live TV moving demux 0 to another tuner does not touch
+it. dvb keeps such a tuner on its transponder: live TV shares it when it
+wants that transponder (no retune) and takes another tuner otherwise; in
+`/api/tuners` its state is `recording`. PAT and PMT are read on that demux,
+then a TS tap (`DMX_OUT_TSDEMUX_TAP` + `DMX_ADD_PID`, as enigma2's
+eDVBTSRecorder) on PAT, PMT, all streams and the PCR feeds a writer thread
+(1 MB writes, page cache dropped every 16 MB, stops below 200 MB free).
+
+Files: `<dir>/<channel>_<title>_<YYYYMMDD_HHMMSS>.ts`, beside it
+`<same>.json` (title, subtitle, description, channel, start, duration,
+resume position) and `<same>.xml` in neutrino's format, so neutrino's movie
+browser shows evo's recordings; neutrino's own recordings (.ts + .xml)
+appear in evo's list (title, length, bookmark). `dir` defaults to
+neutrino's `network_nfs_recordingdir`, else `/media/hdd/movie` and kin
+(`GET/PUT /api/settings/recordings`). The title comes from the EPG
+(service `epg`, `Guide::at`); REC in live TV and `POST /recordings/now`
+record to the end of the running programme + 10 min (else two hours).
+
+Scrambled channels: the recordings module publishes `ca-service`
+`{id, active, adapter, demux, pmtPid, sid, …, section}`; ca-softcam sends it
+to OSCam as LIST_ADD on the recording's demux and ends it with
+not_selected. While such services run, a new live service goes out as
+LIST_ADD (after the old one is deselected): LIST_ONLY would make OSCam drop
+the recordings. Checked on the hd51: RTL HD recorded on tuner 1 while live
+TV showed ZDFinfo on tuner 0, then live zapped onto the recording's
+transponder (VOX HD, shared tuner, descrambled) and back — the recording is
+clear throughout.
+
+Timers (`timers.json` in the module's data directory; `record` or `zap`,
+`once`/`daily`/`weekdays`/`weekly`): a scheduler thread starts them each
+second and stops recordings at their end; missed ones (box off) are
+`failed` ("verpasst"), repeating ones come back for their next day. A zap
+timer publishes `zap-request` {channel}, which dvb zaps on its worker.
+Playing goes through service `playback` from the resume position; the
+`playback` end event brings the position back (to the end = seen).
+
+Not yet: recording IPTV channels, timeshift, cutting, following a moved
+programme by its event id.
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -487,7 +531,8 @@ channel name after a zap and the volume show on the display.
 backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
-                  ca-softcam, channels, dvb, epg, frontpanel, player, system
+                  ca-softcam, channels, dvb, epg, frontpanel, player, recordings,
+                  system
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)

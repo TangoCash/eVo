@@ -27,6 +27,7 @@
 #include "demux.h"
 #include "eit.h"
 #include "evo/services/channels.h"
+#include "evo/services/epg.h"
 #include "evo/services/tuners.h"
 
 #include <atomic>
@@ -183,7 +184,7 @@ struct Filters {
 	}
 };
 
-class EpgModule : public evo::Module {
+class EpgModule : public evo::Module, public evo::services::Guide {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -226,6 +227,7 @@ public:
 			cv_.notify_all();
 		});
 		routes(ctx.http());
+		ctx.services().provide<evo::services::Guide>("epg", this);
 		running_ = true;
 		live_ = std::thread([this] { runLive(); });
 		bg_ = std::thread([this] { runBackground(); });
@@ -254,7 +256,45 @@ public:
 		ctx_ = nullptr;
 	}
 
+	/* service "epg" */
+	bool at(const std::string &channelId, int64_t t, evo::services::Programme &out) override
+	{
+		Event n;
+		if (!store_.nowNext(channelId, t, &n, nullptr) || n.title.empty() || n.start > t || n.end() <= t)
+			return false;
+		out = programme(n);
+		return true;
+	}
+
+	bool byId(const std::string &id, evo::services::Programme &out) override
+	{
+		auto colon = id.rfind(':');
+		if (colon == std::string::npos)
+			return false;
+		std::string ch = id.substr(0, colon);
+		unsigned long ev = strtoul(id.c_str() + colon + 1, nullptr, 16);
+		const int64_t t = now();
+		for (const auto &e : store_.range(ch, t - 86400, t + 21 * 86400))
+			if (e.eventId == ev) {
+				out = programme(e);
+				return true;
+			}
+		return false;
+	}
+
 private:
+	static evo::services::Programme programme(const Event &e)
+	{
+		evo::services::Programme p;
+		p.id = eventJson(e)["id"].asString();
+		p.start = e.start;
+		p.duration = e.duration;
+		p.title = e.title;
+		p.subtitle = e.subtitle;
+		p.description = e.description;
+		return p;
+	}
+
 	struct Target {
 		int adapter = -1, demux = 0;
 		std::string prefix;
