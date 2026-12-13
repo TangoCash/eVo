@@ -41,13 +41,18 @@
 	bottom: calc(var(--safe-y) + 12rem);
 }
 
-/* the third INFO: room for a poster */
+/* the third INFO: TMDB in the lower half of the screen, the banner above
+   it (themes with the banner at the top open it downwards instead) */
+.infobar {
+	--meta-h: 50vh;
+}
+
 .infobar--meta .infobar__panel {
-	bottom: calc(var(--safe-y) + 18.5rem);
+	bottom: calc(var(--safe-y) + 2.5rem + var(--meta-h) + var(--s-5));
 }
 
 .infobar--meta::before {
-	height: 80%;
+	height: 100%;
 }
 
 .infobar__channel {
@@ -209,12 +214,31 @@
 	left: var(--safe-x);
 	right: var(--safe-x);
 	bottom: calc(var(--safe-y) + 2.5rem);
-	height: 15rem;
+	height: var(--meta-h);
 	display: flex;
 	gap: var(--s-6);
-	padding-top: var(--s-5);
+	padding: var(--s-5) 0;
 	border-top: 1px solid var(--c-line);
+	overflow: hidden;
 	animation: fade-in var(--t-slow) var(--ease);
+}
+
+/* the backdrop fades in from the right, behind the text */
+.infobar__backdrop {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 55%;
+	height: 100%;
+	opacity: 0;
+	-webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.8) 100%);
+	mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 45%, rgba(0, 0, 0, 0.8) 100%);
+	pointer-events: none;
+}
+
+.infobar__backdrop.meta-img--ok {
+	opacity: 0.5;
 }
 
 .infobar__meta-panel--empty {
@@ -223,19 +247,29 @@
 }
 
 .infobar__poster {
-	width: 8.5rem;
-	height: 12.75rem;
+	position: relative;
+	/* 2:3 from the panel's height (no aspect-ratio in Chromium 87) */
+	height: 100%;
+	width: calc((var(--meta-h) - 2 * var(--s-5)) * 2 / 3);
 	flex: none;
 	border-radius: var(--r-sm);
 	box-shadow: 0 0 0 1px var(--c-line);
 }
 
 .infobar__meta-body {
+	position: relative;
 	flex: 1;
+	max-width: 62rem;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-2);
+	overflow: hidden;
+}
+
+/* lines keep their height: a shrunk overview ran into the cast below */
+.infobar__meta-body > * {
+	flex: none;
 }
 
 .infobar__meta-title {
@@ -248,4 +282,11 @@
 	font-size: var(--f-md);
 	line-height: 1.45;
 	color: var(--c-text-2);
+}
+
+.infobar__meta-overview {
+	display: -webkit-box;
+	-webkit-line-clamp: 7;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }

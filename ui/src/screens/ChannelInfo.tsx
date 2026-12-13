@@ -149,6 +149,7 @@ function NowMeta({ event }: { event: EpgEvent }) {
 	const overview = meta.episode?.overview || meta.overview;
 	return (
 		<div className="infobar__meta-panel">
+			{meta.backdrop && <MetaImage className="infobar__backdrop" src={meta.backdrop} />}
 			{meta.poster && <MetaImage className="infobar__poster" src={meta.poster} />}
 			<div className="infobar__meta-body">
 				<span className="infobar__meta-title clip">
@@ -157,8 +158,8 @@ function NowMeta({ event }: { event: EpgEvent }) {
 				</span>
 				{meta.episode?.title && <span className="infobar__subtitle clip">{meta.episode.title}</span>}
 				<MetaFacts meta={meta} />
-				{overview && <p className="clip-3">{overview}</p>}
-				<MetaCast meta={meta} max={5} />
+				{overview && <p className="infobar__meta-overview">{overview}</p>}
+				<MetaCast meta={meta} max={8} />
 				<ProviderMark meta={meta} />
 			</div>
 		</div>

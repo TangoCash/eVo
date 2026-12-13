@@ -118,6 +118,12 @@ html[data-theme='borg'] {
 	--r-xl: 0;
 	--r-full: 0;
 
+	/* Slider is small for its size: the small steps of the scale larger
+	   (base 13 / 15 / 18 px at 1920) */
+	--f-xs: 0.9375rem;
+	--f-sm: 1.0625rem;
+	--f-md: 1.25rem;
+
 	--font: 'evo Slider', 'Ubuntu', 'DejaVu Sans', sans-serif;
 	--font-num: 'evo Slider', 'Ubuntu', sans-serif;
 	/* large titles; condensed capitals, odd at small sizes */
@@ -172,6 +178,12 @@ html[data-theme='borg'] .phead__title::after {
 html[data-theme='borg'] .eyebrow::before {
 	content: '// ';
 	color: var(--c-accent);
+}
+
+/* badges have a size of their own; with the larger small steps */
+html[data-theme='borg'] .badge {
+	height: 1.75rem;
+	font-size: var(--f-xs);
 }
 
 html[data-theme='borg'] .logo {
@@ -343,6 +355,16 @@ html[data-theme='borg'] .infobar__meta-panel {
 	border-top: none;
 	background: var(--c-glass);
 	box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+/* details as tall as their content; TMDB keeps its half screen */
+html[data-theme='borg'] .infobar__details {
+	height: auto;
+}
+
+/* the banner stays at the top: TMDB opens downwards below it */
+html[data-theme='borg'] .infobar--meta .infobar__panel {
+	top: calc(var(--safe-y) + 0.5rem);
 }
 
 /* the clock moves down to the colour keys' line */
