@@ -60,15 +60,28 @@
 	--g-page: linear-gradient(180deg, #06080a 0%, #0a0d11 100%);
 	--c-page-shade: #080b0f;
 
-	/* type scale (1920 reference: 13 / 15 / 18 / 22 / 28 / 36 / 48 / 64 px) */
-	--f-xs: 0.8125rem;
-	--f-sm: 0.9375rem;
-	--f-md: 1.125rem;
-	--f-lg: 1.375rem;
-	--f-xl: 1.75rem;
-	--f-2xl: 2.25rem;
-	--f-3xl: 3rem;
-	--f-4xl: 4rem;
+	/* type scale (1920 reference: 13 / 15 / 18 / 22 / 28 / 36 / 48 / 64 px).
+	   Themes set the base sizes (--f-*-base); the user's modifiers of the
+	   theme module scale them: --fs-text the small steps (text, hints,
+	   labels), --fs-titles the large ones (lib/theme.ts sets both on html) */
+	--fs-text: 1;
+	--fs-titles: 1;
+	--f-xs-base: 0.8125rem;
+	--f-sm-base: 0.9375rem;
+	--f-md-base: 1.125rem;
+	--f-lg-base: 1.375rem;
+	--f-xl-base: 1.75rem;
+	--f-2xl-base: 2.25rem;
+	--f-3xl-base: 3rem;
+	--f-4xl-base: 4rem;
+	--f-xs: calc(var(--f-xs-base) * var(--fs-text));
+	--f-sm: calc(var(--f-sm-base) * var(--fs-text));
+	--f-md: calc(var(--f-md-base) * var(--fs-text));
+	--f-lg: calc(var(--f-lg-base) * var(--fs-titles));
+	--f-xl: calc(var(--f-xl-base) * var(--fs-titles));
+	--f-2xl: calc(var(--f-2xl-base) * var(--fs-titles));
+	--f-3xl: calc(var(--f-3xl-base) * var(--fs-titles));
+	--f-4xl: calc(var(--f-4xl-base) * var(--fs-titles));
 	--font: 'Inter Variable', 'Ubuntu', 'DejaVu Sans', sans-serif;
 	--font-num: 'Inter Variable', 'Ubuntu', sans-serif;
 

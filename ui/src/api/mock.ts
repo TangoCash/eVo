@@ -11,6 +11,7 @@ import { ApiError, type Backend } from './backend';
 import type {
 	AitState,
 	ThemeInfo,
+	ThemeSettings,
 	Bouquet,
 	Channel,
 	Current,
@@ -285,6 +286,13 @@ const THEMES: ThemeInfo[] = [
 ];
 // ?theme=<id> starts the mock in that theme
 let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';
+const themeMods: Record<string, { text: number; titles: number }> = {};
+const themeState = (): ThemeSettings => ({
+	theme,
+	...(themeMods[theme] ?? { text: 100, titles: 100 }),
+	limits: { min: 80, max: 140, step: 5 },
+	themes: THEMES,
+});
 
 /** MOCK: the public broadcasters on satellite signal an HbbTV start application */
 function aitOf(ch: Channel): AitState {
@@ -614,12 +622,17 @@ export function createMock(): Backend {
 		},
 
 		current: () => delay(currentState(), 60),
-		themeSettings: () => delay({ theme, themes: THEMES }),
-		async setTheme(id) {
-			if (!THEMES.some((t) => t.id === id)) throw new ApiError(400, 'unknown-theme', id);
-			theme = id;
-			emit({ type: 'theme', theme });
-			return delay({ theme, themes: THEMES });
+		themeSettings: () => delay(themeState()),
+		async setTheme(c) {
+			if (c.theme !== undefined && !THEMES.some((t) => t.id === c.theme)) throw new ApiError(400, 'unknown-theme', c.theme);
+			for (const v of [c.text, c.titles])
+				if (v !== undefined && (v < 80 || v > 140 || v % 5)) throw new ApiError(400, 'bad-scale', '80 bis 140 in Schritten von 5');
+			if (c.theme !== undefined) theme = c.theme;
+			const m = (themeMods[theme] ??= { text: 100, titles: 100 });
+			if (c.text !== undefined) m.text = c.text;
+			if (c.titles !== undefined) m.titles = c.titles;
+			emit({ type: 'theme', theme, ...m });
+			return delay(themeState());
 		},
 		ait: () => {
 			const ch = channels.find((c) => c.id === currentId);

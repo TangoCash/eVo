@@ -1,9 +1,17 @@
-// Colour themes of the interface. The interface owns the colours
+// Themes of the interface. The interface owns the colours, fonts and layout
 // (ui/src/styles/themes.css, one block per id); this module knows the
-// themes, keeps the chosen one in theme.json and tells the interface.
+// themes, keeps the chosen one and its modifiers in theme.json and tells
+// the interface.
 //
-// API: GET /settings/theme — {theme, themes: [{id, title, hint, colors}]}
-//      PUT /settings/theme {theme} — event theme {theme}
+// Modifiers, per theme (the fonts differ): the sizes of the text (the small
+// steps of the type scale: hints, descriptions, labels) and of the titles
+// (the large steps), in percent of the theme's own sizes.
+//
+// API: GET /settings/theme — {theme, text, titles, limits {min, max, step},
+//          themes: [{id, title, hint, colors}]}; text and titles are the
+//          chosen theme's
+//      PUT /settings/theme {theme?, text?, titles?} — text and titles apply
+//          to the theme after the change; event theme {theme, text, titles}
 #include "module.h"
 
 #include <mutex>
@@ -25,12 +33,23 @@ const Theme kThemes[] = {
 	{"borg", "Borg", "Grün auf Schwarz, eigenes Layout und Schrift", {"#000000", "#061a0f", "#39ff6a", "#c2ff3d"}},
 };
 
+// size modifiers in percent
+const int kScaleMin = 80, kScaleMax = 140, kScaleStep = 5, kScaleDefault = 100;
+
 const Theme *findTheme(const std::string &id)
 {
 	for (const auto &t : kThemes)
 		if (id == t.id)
 			return &t;
 	return nullptr;
+}
+
+bool validScale(const Json::Value &v)
+{
+	if (!v.isInt())
+		return false;
+	int n = v.asInt();
+	return n >= kScaleMin && n <= kScaleMax && n % kScaleStep == 0;
 }
 
 class ThemeModule : public evo::Module {
@@ -40,7 +59,7 @@ public:
 		evo::ModuleInfo i;
 		i.name = "theme";
 		i.title = "Farbschemata";
-		i.version = "1.0";
+		i.version = "1.1";
 		i.features = {"themes"};
 		return i;
 	}
@@ -48,43 +67,73 @@ public:
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
-		Json::Value s = ctx.settings().load();
-		std::string id = s.get("theme", "").asString();
+		settings_ = ctx.settings().load();
+		if (!settings_.isObject())
+			settings_ = Json::Value(Json::objectValue);
+		std::string id = settings_.get("theme", "").asString();
 		theme_ = findTheme(id) ? id : kThemes[0].id;
 
 		ctx.http().add("GET", "/settings/theme", [this](const evo::Request &) {
 			std::lock_guard<std::mutex> l(m_);
 			return evo::Response::json(stateJson());
 		});
-		ctx.http().add("PUT", "/settings/theme", [this](const evo::Request &r) {
-			std::string id = r.body.get("theme", "").asString();
-			if (!findTheme(id))
-				return evo::Response::error(400, "unknown-theme", "Unbekanntes Farbschema: " + id);
-			Json::Value state, e;
-			{
-				std::lock_guard<std::mutex> l(m_);
-				theme_ = id;
-				Json::Value s = ctx_->settings().load();
-				s["theme"] = id;
-				ctx_->settings().save(s);
-				state = stateJson();
-			}
-			e["theme"] = id;
-			ctx_->events().publish("theme", e);
-			return evo::Response::json(state);
-		});
-		ctx.log().info("Farbschema " + theme_);
+		ctx.http().add("PUT", "/settings/theme", [this](const evo::Request &r) { return put(r.body); });
+		ctx.log().info("Farbschema " + theme_ + ", Text " + std::to_string(scale("text")) + " %, Titel " +
+			       std::to_string(scale("titles")) + " %");
 		return true;
 	}
 
 	void stop() override { ctx_ = nullptr; }
 
 private:
+	evo::Response put(const Json::Value &b)
+	{
+		if (!b.isObject())
+			return evo::Response::error(400, "bad-body", "JSON-Objekt erwartet");
+		std::string id = b.get("theme", "").asString();
+		if (b.isMember("theme") && !findTheme(id))
+			return evo::Response::error(400, "unknown-theme", "Unbekanntes Farbschema: " + id);
+		for (const char *k : {"text", "titles"})
+			if (b.isMember(k) && !validScale(b[k]))
+				return evo::Response::error(400, "bad-scale",
+							    std::string(k) + ": " + std::to_string(kScaleMin) + " bis " + std::to_string(kScaleMax) +
+								    " in Schritten von " + std::to_string(kScaleStep));
+		Json::Value state, e;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (b.isMember("theme"))
+				theme_ = id;
+			settings_["theme"] = theme_;
+			for (const char *k : {"text", "titles"})
+				if (b.isMember(k))
+					settings_["modifiers"][theme_][k] = b[k].asInt();
+			ctx_->settings().save(settings_);
+			state = stateJson();
+			e["theme"] = theme_;
+			e["text"] = scale("text");
+			e["titles"] = scale("titles");
+		}
+		ctx_->events().publish("theme", e);
+		return evo::Response::json(state);
+	}
+
+	// the chosen theme's modifier; m_ held (or at start)
+	int scale(const char *k) const
+	{
+		const Json::Value &v = settings_["modifiers"][theme_][k];
+		return validScale(v) ? v.asInt() : kScaleDefault;
+	}
+
 	// m_ held
 	Json::Value stateJson() const
 	{
 		Json::Value j;
 		j["theme"] = theme_;
+		j["text"] = scale("text");
+		j["titles"] = scale("titles");
+		j["limits"]["min"] = kScaleMin;
+		j["limits"]["max"] = kScaleMax;
+		j["limits"]["step"] = kScaleStep;
 		Json::Value list(Json::arrayValue);
 		for (const auto &t : kThemes) {
 			Json::Value x;
@@ -101,6 +150,7 @@ private:
 
 	evo::Context *ctx_ = nullptr;
 	std::mutex m_;
+	Json::Value settings_;
 	std::string theme_;
 };
 

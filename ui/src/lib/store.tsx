@@ -97,8 +97,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	// without the theme module the default colours; with it (again) its choice
 	const hasThemes = features ? features.has('themes') : null;
 	useEffect(() => {
-		if (hasThemes === false) applyTheme(DEFAULT_THEME);
-		else if (hasThemes) api.themeSettings().then((t) => applyTheme(t.theme), () => undefined);
+		if (hasThemes === false) applyTheme({ theme: DEFAULT_THEME });
+		else if (hasThemes) api.themeSettings().then((t) => applyTheme({ theme: t.theme, text: t.text, titles: t.titles }), () => undefined);
 	}, [api, hasThemes]);
 	const [settings, setSettings] = useState({ infobarSeconds: 5, zapDigitsSeconds: 2 });
 	// ?screen=home|guide|recordings|favorites|iptv|settings opens that screen
@@ -165,7 +165,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
-			else if (e.type === 'theme') applyTheme(e.theme);
+			else if (e.type === 'theme') applyTheme({ theme: e.theme, text: e.text, titles: e.titles });
 			else if (e.type === 'ait') {
 				const { type: _t, ...state } = e;
 				setAitState(state);

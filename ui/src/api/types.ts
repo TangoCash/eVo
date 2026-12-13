@@ -118,9 +118,21 @@ export interface ThemeInfo {
 	colors: string[];
 }
 
+/** the chosen theme and its size modifiers (percent of the theme's sizes:
+ *  text = small steps, titles = large steps) */
 export interface ThemeSettings {
 	theme: string;
+	text: number;
+	titles: number;
+	limits: { min: number; max: number; step: number };
 	themes: ThemeInfo[];
+}
+
+/** PUT /settings/theme: text and titles apply to the theme after the change */
+export interface ThemeChange {
+	theme?: string;
+	text?: number;
+	titles?: number;
 }
 
 /** the AIT of the live channel (GET /ait, event ait); apps empty: none */
@@ -413,7 +425,7 @@ export type ServerEvent =
 	/** the live picture's size once the decoder knows it, and when it changes */
 	| { type: 'video'; channelId: string; video: NonNullable<Current['video']> }
 	/** another colour theme was chosen (module theme) */
-	| { type: 'theme'; theme: string }
+	| { type: 'theme'; theme: string; text: number; titles: number }
 	/** the weather module has new data */
 	| ({ type: 'weather' } & Weather)
 	| { type: 'standby'; on: boolean }

@@ -320,3 +320,38 @@
 	width: 1.25rem;
 	height: 1.25rem;
 }
+
+/* Darstellung, INFO on a size: the page fades out (opacity: the focus
+   stays on the slider), the infobar shows over the picture */
+.settings {
+	transition: opacity var(--t-med) var(--ease);
+}
+
+.theme-previewing .settings {
+	opacity: 0;
+}
+
+.theme-preview {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 50;
+	pointer-events: none;
+}
+
+.theme-preview__chip {
+	position: absolute;
+	top: var(--safe-y);
+	left: var(--safe-x);
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	padding: var(--s-3) var(--s-5);
+	border-radius: var(--r-lg);
+	background: var(--c-glass-strong);
+	box-shadow: 0 0 0 1px var(--c-line-strong);
+	font-size: var(--f-sm);
+	animation: fade-in var(--t-slow) var(--ease);
+}

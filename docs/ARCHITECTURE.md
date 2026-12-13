@@ -774,6 +774,22 @@ event (Settings → Darstellung switches at once) and keeps the id in
 localStorage, so the next start paints in it before evod answers; without
 the module it falls back to eVo.
 
+Modifiers, per theme (its fonts differ): the size of the text (the small
+steps of the type scale, `--f-xs`…`--f-md`: hints, descriptions, labels)
+and of the titles (`--f-lg`…`--f-4xl`), 80–140 % in steps of 5. tokens.css
+computes each step as base × modifier (`--f-*-base` × `--fs-text` /
+`--fs-titles`); themes set only the bases, lib/theme.ts sets the factors on
+html, so every screen follows. `GET /api/settings/theme` brings the chosen
+theme's `text`, `titles` and `limits`; `PUT` {theme?, text?, titles?}
+(sizes apply to the theme after the change; out of range: 400); event
+`theme` {theme, text, titles}. Settings → Darstellung has a slider for
+each: LEFT/RIGHT paints at once and saves after a short pause. INFO on a
+slider is the preview: the page fades out (opacity, so the focus stays on
+the slider), the real infobar shows what plays now over the picture with a
+chip of the values; LEFT/RIGHT keep changing, UP/DOWN switch between the
+two sizes, INFO again shows the TMDB stage, a third INFO or BACK/EXIT end
+it.
+
 "Borg" shows what a theme can do beyond colours, with CSS alone (the
 structure of the screens stays React's): its own fonts, no rounded corners
 (radius tokens 0), a grid and scanlines on the pages, angled corners
