@@ -83,7 +83,7 @@ Rules:
 | `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files) |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo) |
 | `network` | – | – | `network` | – (ifupdown files) |
-| `update` | – | – | `update` | libcurl |
+| `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin) |
 
 `dvb` exists today with
 - the satellite equipment control (`sec.cpp`: DiSEqC 1.0/1.1/1.2, USALS,

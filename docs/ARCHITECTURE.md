@@ -604,6 +604,30 @@ libstb-hal's `libdvbci`, ~5000 lines tied to neutrino) is not ported:
 test box has no CAM (checked with a probe: no answer after a reset), so
 neither presence nor the stack could be tried with a module.
 
+### Updates: the update module
+evo updates itself the way neutrino-images ships addons. The buildsystem
+target `evo-update` (`package/evo/evo-update.mk`) packs evod, the modules,
+the interface, evo-browser, evo-grab, start_evo and the neutrino plugin
+into `<image>-evo.bin` (`u-update-bin`, type A; `temp_inst/inst` +
+`ctrl/`) and adds its line to the box model's list
+(`update-<boxtype>-<model>.txt`: address, version string
+`A<major><minor><YYYYMMDDHHMM>`, md5, description); the package carries
+`/usr/share/evo/version` with the same date (the evo package writes the
+build date there too, `GET /api/system` shows it as `version`). The module
+reads the lists of neutrino's `/var/etc/update.urls` and its setting
+`lists` (http(s), or a path / `file://` read directly — the image's
+libcurl has no file protocol), takes the newest package with "-evo" in its
+name and offers it when it is newer than the installed date: a minute
+after the start, every 12 hours and on `POST /api/update/check`; event
+`update` → the system module puts `update {available, version}` into
+`/system`. `POST /api/system/update` (the interface's button) installs it
+as neutrino installs a .bin: download, md5, unpack on the root filesystem
+(`/.evo-update`), `ctrl/preinstall.sh`, every file renamed over the old
+one (a running evod or module cannot be written into), `postinstall.sh`,
+then the exit action `restart`. Checked on the hd51 with a package from
+`make evo-update` in a local list: found, shown in `/system`, installed,
+evo came back with the package's version and all modules.
+
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
 simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
@@ -623,7 +647,8 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
-                  media, metadata, network, player, recordings, system, weather
+                  media, metadata, network, player, recordings, system,
+                  update, weather
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT,
                   HTTP(S) GET (fetch)
   test/           host tests (make test)

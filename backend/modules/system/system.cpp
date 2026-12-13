@@ -82,6 +82,12 @@ public:
 		if (!settings_.isObject())
 			settings_ = Json::Value(Json::objectValue);
 		supervised_ = getenv("EVO_SUPERVISED") != nullptr;
+		// the update module's finding (shown in /system, installed on
+		// POST /system/update)
+		updateToken_ = ctx.events().subscribe("update", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(m_);
+			update_ = e;
+		});
 		tuned_ = ctx.events().subscribe("tuned", [this](const Json::Value &e) {
 			std::lock_guard<std::mutex> l(m_);
 			adapter_ = e.get("adapter", -1).asInt();
@@ -104,6 +110,7 @@ public:
 		if (worker_.joinable())
 			worker_.join();
 		ctx_->events().unsubscribe(tuned_);
+		ctx_->events().unsubscribe(updateToken_);
 		ctx_ = nullptr;
 	}
 
@@ -202,6 +209,15 @@ private:
 			setStandby(false);
 			return Response::noContent();
 		}
+		if (action == "update") {
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (!update_.get("available", false).asBool())
+					return Response::error(409, "no-update", "Kein Update verfügbar");
+			}
+			ctx_->events().publish("update-install", Json::Value(Json::objectValue));
+			return Response::noContent();
+		}
 		static const struct { const char *ui, *exit; } map[] = {
 			{"restart-ui", "restart"}, {"reboot", "reboot"}, {"shutdown", "poweroff"}, {"neutrino", "neutrino"},
 		};
@@ -268,7 +284,9 @@ private:
 		Json::Value j;
 		std::string model = readLine("/proc/stb/info/model");
 		j["model"] = model.empty() ? "unbekannt" : model;
-		j["version"] = "evo 0.1";
+		std::string v = readLine("/usr/share/evo/version"); // YYYYMMDDHHMM of the build
+		j["version"] = v.size() >= 12 ? "evo " + v.substr(0, 4) + "-" + v.substr(4, 2) + "-" + v.substr(6, 2) + " " + v.substr(8, 2) + ":" + v.substr(10, 2)
+					      : "evo 0.1";
 		j["uptime"] = (Json::Int64)atof(readLine("/proc/uptime").c_str());
 		j["cpuLoad"] = atof(readLine("/proc/loadavg").c_str());
 		long total = 0, avail = 0;
@@ -301,6 +319,11 @@ private:
 			fclose(f);
 		}
 		std::lock_guard<std::mutex> l(m_);
+		if (update_.isObject()) {
+			j["update"]["available"] = update_.get("available", false).asBool();
+			if (update_.isMember("version"))
+				j["update"]["version"] = update_["version"];
+		}
 		j["standby"] = standby_;
 		j["canSwitch"] = supervised_ && access("/etc/init.d/start_neutrino", X_OK) == 0;
 		j["supervised"] = supervised_;
@@ -309,7 +332,8 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
-	evo::Events::Token tuned_ = 0;
+	evo::Events::Token tuned_ = 0, updateToken_ = 0;
+	Json::Value update_; // under m_
 	bool supervised_ = false;
 
 	std::mutex m_;
