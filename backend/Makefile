@@ -91,7 +91,7 @@ install: all
 
 # ---------------------------------------------------------------- host tests
 
-TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test
+TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/meta_test
 
 $(B)/test/core_test: $(B)/test/core_test.o $(CORE_OBJS) $(B)/modules/example.so
 	$(CXX) -rdynamic -o $@ $(B)/test/core_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -118,6 +118,9 @@ $(B)/test/ca_test: $(B)/test/ca_test.o $(B)/lib/capmt.o
 $(B)/test/iptv_test: $(B)/test/iptv_test.o $(B)/modules/iptv/m3u.o
 	$(CXX) -o $@ $^
 
+$(B)/test/meta_test: $(B)/test/meta_test.o $(B)/modules/metadata/match.o
+	$(CXX) -o $@ $^
+
 test: $(TESTS)
 	@echo "== core"; $(B)/test/core_test $(B)/modules
 	@echo "== sec"; $(B)/test/sec_test
@@ -127,6 +130,7 @@ test: $(TESTS)
 	@echo "== epg"; $(B)/test/epg_test
 	@echo "== ca"; $(B)/test/ca_test
 	@echo "== iptv"; $(B)/test/iptv_test
+	@echo "== meta"; $(B)/test/meta_test
 
 clean:
 	rm -rf $(B)

@@ -56,6 +56,11 @@ bool fetch(const std::string &url, std::string &out, std::string &error, const F
 		hl = curl_slist_append(hl, h.c_str());
 	if (hl)
 		curl_easy_setopt(c, CURLOPT_HTTPHEADER, hl);
+	if (o.post) {
+		curl_easy_setopt(c, CURLOPT_POST, 1L);
+		curl_easy_setopt(c, CURLOPT_POSTFIELDS, o.postBody.c_str());
+		curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE, (long)o.postBody.size());
+	}
 	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, onData);
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, &sink);
 	CURLcode r = curl_easy_perform(c);

@@ -280,39 +280,47 @@ Scrambled channels are part of live TV from the start, not an add-on:
 
 ### Metadata: TMDB and TheTVDB
 Posters, backdrops, ratings, cast and episode data for programmes,
-recordings and media files. The interface only ever talks to evod; evod
-holds the keys, asks the providers and caches the answers.
+recordings and media files (module `metadata`). The interface only ever
+talks to evod; evod holds the keys, asks the providers and caches the
+answers.
 
 - **Providers:** TMDB (API v3: `search/multi`, then `movie|tv/<id>` with
-  `append_to_response=credits`, `tv/<id>/season/<n>/episode/<m>`) for films
-  and as the series fallback; TheTVDB (API v4: `POST /login` with key and
-  optional subscriber PIN → bearer token, `GET /search?type=series`,
-  `/series/<id>/extended`, `/series/<id>/episodes/default`) for series.
-  Which one answers series first is a setting. The TMDB lookup follows
+  `append_to_response=credits,external_ids`, `tv/<id>/season/<n>/episode/<m>`)
+  for films and as the series fallback; TheTVDB (API v4: `POST /login` with
+  key and optional subscriber PIN → bearer token, `GET /search?type=series`,
+  `/series/<id>/extended`, `/translations/<lang>`,
+  `/episodes/default/<lang>`) for series. Which one answers series first is
+  a setting (TheTVDB only with its own key). The TMDB lookup follows
   neutrino's `gui/moviedb/mdb-tmdb.cpp` (search/multi, then details with
-  credits, title retry without suffixes).
-- **Matching:** title normalised (no "(HD)", "Folge 12", year in
-  brackets), year from the EIT content/extended text where present,
-  season/episode parsed from the subtitle ("S03E05", "Staffel 3, Folge 5",
-  "(5)"). A result whose title does not match closely is marked `fuzzy`.
-  Matches the user picks (Aufnahmen → green) are `pinned` and stored in
-  sqlite per recording/file.
-- **What is not asked:** news, weather, sport and other short formats
-  (content nibble 0x2, 0x4, durations under 15 minutes) — saves requests
-  and wrong matches.
-- **Keys:** stored in `/var/tuxbox/evo/meta.conf` (mode 600). The API takes
-  them on `PUT /api/settings/meta` and answers only `hasKey`/`status`; a key
-  never goes back to the interface. Nothing is shipped with a key — the
-  user enters their own (both providers hand out free personal keys).
-- **Cache:** answers as JSON in sqlite, images under
-  `/var/tuxbox/evo/cache/meta/` (moved to `/media/hdd/.evo/` when a disk is
-  mounted), served by `GET /api/meta/image/<hash>.jpg`. Sizes fetched: TMDB
-  `w342` posters, `w780` backdrops, `w185` faces; TheTVDB images scaled to the
-  same widths before they are written, so the browser never decodes a 4K
-  JPEG on the box. Entries expire after `cacheDays`; a request limiter keeps
-  under TMDB's rate limit (~40 requests per 10 s) and TheTVDB's.
-- **Background work:** new recordings are looked up when they finish
-  (`autoRecordings`), so the list has artwork before anyone opens it.
+  credits, a retry with the part before ":" / " - "); an empty German
+  overview is taken from the English one.
+- **Matching** (`modules/metadata/match.cpp`, host test `test/meta_test.cpp`):
+  title normalised ("(HD)", "[Wdh.]", "Folge 12", year in brackets → year),
+  season/episode from the subtitle or title ("S03E05", "Staffel 3, Folge 5",
+  "3x05", "Folge 5", "(5)" — an episode makes it a series). Results score by
+  equal title (articles, "&"/"und", case and punctuation ignored), year ±1,
+  kind; without an equal title the match is `fuzzy` (the interface says
+  "unsicherer Treffer"). Matches the user picks (Aufnahmen → green) are
+  `pinned`, stored in `pins.json` per recording id or file path.
+- **What is not asked:** programmes under 15 minutes (by the EPG event).
+- **Keys:** the module's secrets (`tmdbKey`, `tvdbKey`, `tvdbPin`; mode 600,
+  never part of the settings); for TMDB neutrino's `tmdb_api_key` while evo
+  has none. The API takes them on `PUT /api/settings/meta` and answers only
+  `hasKey`/`status` (`POST /api/meta/test/{provider}`). Nothing is shipped
+  with a key.
+- **Cache:** answers as JSON files (`q-<hash>.json`, no database), images
+  beside them (`img-<hash>.jpg`, served by `GET /api/meta/image/<name>`), in
+  the setting `cacheDir` (default `/var/tuxbox/evo/metadata/cache`);
+  entries expire after `cacheDays`, `DELETE /api/meta/cache` empties it.
+  Sizes fetched: TMDB `w342` posters, `w780` backdrops, `w185` faces,
+  `w300` stills; TheTVDB images as it has them (not scaled yet). A limiter
+  keeps TMDB under its rate limit (one request per 260 ms). A failed lookup
+  (network) is not cached.
+- **Checked on the hd51** with TMDB: "Der Pate" (1972, exact), "Die Simpsons"
+  S03E05 (series, episode with still), a recording's detail in Aufnahmen.
+  TheTVDB is untested (no key on the test box).
+- **Not yet:** `autoRecordings` (looking up new recordings in the
+  background) is a setting only; year from the EIT extended text.
 - **Attribution:** both providers require it — every place that shows
   their data names the source ("Daten: TMDB"), Settings → Info carries the
   notices and logos ("This product uses the TMDB API but is not endorsed or
@@ -604,7 +612,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-softcam, channels, dvb, epg, frontpanel, iptv, media,
-                  network, player, recordings, system, weather
+                  metadata, network, player, recordings, system, weather
   lib/            code modules share: demux, PSI (PAT/PMT), EIT, CA PMT,
                   HTTP(S) GET (fetch)
   test/           host tests (make test)

@@ -80,7 +80,7 @@ Rules:
 | `system` | – | – | `system` | – (standby, power actions, TDT time, /system, /settings/system) |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml) |
 | `media` | player | – | `media` | – (/proc/mounts) |
-| `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp |
+| `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files) |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo) |
 | `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | – | `update` | libcurl |
