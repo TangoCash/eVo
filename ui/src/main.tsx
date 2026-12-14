@@ -14,7 +14,8 @@ if (new URLSearchParams(location.search).has('lite')) document.documentElement.c
 
 /* Which backend:
  *   ?mock=1            MOCK DATA (api/mock.ts), no box needed
- *   ?box=http://ip:8090 evod on another machine (desktop development)
+ *   ?box=http://ip:8090 evod on another machine (desktop development),
+ *                      with &token= its API token (api.secret.json)
  *   otherwise          evod that served this page (the box itself)
  * The esbuild dev server (port 8091) has no evod behind it, so it
  * defaults to the mock. */
@@ -22,7 +23,7 @@ const params = new URLSearchParams(location.search);
 const box = params.get('box');
 const devServer = location.port === '8091';
 const useMock = params.get('mock') === '1' || (devServer && !box);
-const api = useMock ? createMock() : createClient(box ?? '');
+const api = useMock ? createMock() : createClient(box ?? '', params.get('token') ?? '');
 
 /* evo-desktop: a desktop browser (full effects, mouse). evo-box: the box's
    browser (evo-browser on WPE WebKit, "evo-browser/" in its user agent), on

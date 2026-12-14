@@ -8,7 +8,10 @@
 #   neutrino (back to neutrino: /var/etc/.evo is removed)
 #
 # /var/tuxbox/evo/start.conf (optional, sourced) may set
-#   EVOD_ARGS            extra evod options (default: --listen 0.0.0.0)
+#   EVOD_ARGS            extra evod options (default: none: the interface on
+#                        port 8090, off the box only with the token of
+#                        api.secret.json, the web interface on port 80;
+#                        --listen 127.0.0.1 keeps 8090 to the box itself)
 #   EVO_BROWSER_ARGS     evo-browser options (default: none)
 
 . /etc/init.d/globals
@@ -19,7 +22,7 @@ EVO_CONFIG=/var/tuxbox/evo
 ACTION_FILE=/tmp/evo.exit-action
 LOG=/tmp/evod.log
 
-EVOD_ARGS="--listen 0.0.0.0"
+EVOD_ARGS=""
 EVO_BROWSER_ARGS=""
 [ -r $EVO_CONFIG/start.conf ] && . $EVO_CONFIG/start.conf
 

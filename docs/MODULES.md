@@ -8,7 +8,12 @@ takes the feature away, and the interface follows on its own.
 
 `backend/core/` — always there, no feature of its own:
 
-- HTTP/SSE server on 127.0.0.1:8090, route table (`/api/...`)
+- HTTP/SSE servers, route table (`/api/...`): port 8090 for the interface
+  (everything; off the box only with an API token) and port 80 for the web
+  interface (its page and an allowlist of routes; writing after the login)
+- access (`api.secret.json`): API tokens, the web interface's login
+  (default root / evo); `GET/POST /api/tokens`, `DELETE /api/tokens/{id}`,
+  `GET /api/routes` (every route, for the API help)
 - event bus (between modules, and to the interface as named SSE events)
 - service registry (typed interfaces modules offer each other)
 - settings: `/var/tuxbox/evo/<module>.json`, secrets (API keys, PINs) in
@@ -89,6 +94,7 @@ Rules:
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
 | `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin); lib fetch |
+| `webif` | – | – | `webif` | – (keys into the remote's input device, evo-grab for the screenshot); the page is `ui/src/webif` |
 
 `modules/example/` is the template and is not installed.
 

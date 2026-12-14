@@ -13,7 +13,7 @@ two DVB-S2 tuners, `/dev/dvb/adapter0`), built by ni-buildsystem.
  │    └─ ui/  React + TypeScript single page app  ──────┐           │
  │         remote control → raw key events 'evo-key'    │ HTTP/JSON │
  │                                                      │ + SSE     │
- │  evod (C++17 daemon, 127.0.0.1:8090) ◄───────────────┘           │
+ │  evod (C++17 daemon, :8090; web interface :80) ◄─────┘           │
  │    api/      REST + Server-Sent Events (libmicrohttpd)           │
  │    dvb/      frontends (DVB API v5), DiSEqC/LNB, scan            │
  │    si/       PAT/PMT/SDT/NIT/EIT (libdvbsi++)                    │
@@ -1031,6 +1031,43 @@ one (a running evod or module cannot be written into), `postinstall.sh`,
 then the exit action `restart`. Checked on the hd51 with a package from
 `make evo-update` in a local list: found, shown in `/system`, installed,
 evo came back with the package's version and all modules.
+
+### Web interface and API access: the webif module
+`http://<box>/` (port 80) is the web interface: `ui/src/webif`, a page of
+its own in the interface's bundle (`build/webif/`), for a PC or phone —
+remote with the screen (module webif: `POST /api/webif/key` writes the key
+into the remote's input device, so evo-browser takes it like a real press;
+`GET /api/webif/screenshot` is evo-grab's PNG), channels with EPG (zap,
+record), timers, recordings, the box (status, tuners, a message to the TV,
+power), access (tokens, password) and the API help (every route from
+`GET /api/routes`, described in `webif/apidoc.ts` — keep that in step
+with the routes).
+
+evod runs two HTTP servers (core/http.cpp, core/main.cpp):
+
+- **8090** — the interface's: everything. From the box itself (loopback:
+  evo-browser) free, from the network only with an API token:
+  `Authorization: Bearer <token>`, `?token=` (event streams, images), or
+  the cookie a valid `?token=` sets (`http://box:8090/?token=...` in a
+  browser). Tokens are named, made in the web interface (shown once) and
+  revoked there; no token, no access from the network. `--listen
+  127.0.0.1` keeps 8090 to the box.
+- **80** — the web interface's: only `/webif/`, `/fonts/` and the API
+  routes in `WEBIF_ROUTES` (main.cpp; what the page calls). GET is free;
+  POST/PUT/DELETE need the login (`POST /api/login {user, password}` →
+  session cookie, HttpOnly, SameSite=Strict; sessions in memory; default
+  root / evo, changed with `PUT /api/login`). POST/PUT only with
+  `Content-Type: application/json`: a page elsewhere cannot send that
+  without a CORS preflight, which evod does not answer — no cross-site
+  writes with the user's cookie. Started only when the module webif runs;
+  a taken port (neutrino's nhttpd) leaves it out. `--webif-port 0` turns it
+  off.
+
+Tokens and login live in `/var/tuxbox/evo/api.secret.json` (mode 600; the
+password as text, like the other secrets there). Checked on the hd51:
+8090 without a token 401, with one 200, revoked 401; port 80 reads without
+login, a key press without it 401, after the login 204; a POST with
+`text/plain` 415; `/api/system/update` on port 80 403.
 
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's

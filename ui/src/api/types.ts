@@ -434,6 +434,8 @@ export type ServerEvent =
 	| { type: 'videomode'; mode: string; pending: number }
 	/** the weather module has new data */
 	| ({ type: 'weather' } & Weather)
+	/** a message to the viewer (module webif) */
+	| { type: 'message'; text: string }
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }

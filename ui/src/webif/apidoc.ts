@@ -1,0 +1,687 @@
+/* Descriptions of evod's API routes for the web interface's API help
+ * (webif/ApiHelp.tsx). The route list itself comes from evod (GET
+ * /api/routes); a route missing here is shown as undocumented. Keep in step
+ * with the modules' routes. */
+export interface RouteDoc {
+	/** one line: what it does */
+	summary: string;
+	/** query parameters: name -> meaning */
+	query?: Record<string, string>;
+	/** JSON body fields: name -> meaning (type, required/optional) */
+	body?: Record<string, string>;
+	/** what it answers, e.g. "Channel[]", "204", "{ state, position }" */
+	answer?: string;
+	/** anything worth knowing: side effects, events published, limits */
+	note?: string;
+}
+
+const IMPORT_MODE = { mode: 'string, required: "overwrite" | "merge"' };
+
+/** key: "METHOD /api/path/{param}" exactly as GET /api/routes gives it */
+export const ROUTES: Record<string, RouteDoc> = {
+	/* ------------------------------------------------------------ core */
+	'GET /api/events': {
+		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
+		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message, standby, ca, ait, modules, playback, pip. Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time).',
+	},
+	'GET /api/login': {
+		summary: 'Who is logged in to the web interface (session cookie evo_session).',
+		answer: '{ user: string | null }',
+		note: 'Port 80 only.',
+	},
+	'POST /api/login': {
+		summary: 'Log in to the web interface; sets the session cookie evo_session.',
+		body: { user: 'string, required', password: 'string, required' },
+		answer: '{ user }; 401 on wrong credentials',
+		note: 'Port 80 only. A failed attempt is answered after 1 s. The session ends with the browser (no Max-Age).',
+	},
+	'PUT /api/login': {
+		summary: 'Change the web interface password (logged in).',
+		body: { password: 'string, required, 3-100 characters' },
+		answer: '{ user }; 401 without a session',
+		note: 'Port 80 only. Saved in api.secret.json.',
+	},
+	'POST /api/logout': {
+		summary: 'End the web interface session and clear its cookie.',
+		answer: '{}',
+		note: 'Port 80 only.',
+	},
+	'GET /api/routes': {
+		summary: 'All API routes registered in evod.',
+		answer: '{ method, path, module, webif: null | "read" | "login", webifOnly?: string[] }[]',
+		note: 'webif: what port 80 allows (null: port 8090 only). webifOnly: the route is open on port 80 for these paths only (e.g. /api/system/{action}: standby, wakeup, restart-ui, reboot, shutdown).',
+	},
+	'GET /api/modules': {
+		summary: 'evod\'s feature modules and the features of the running ones.',
+		answer: 'Modules',
+	},
+	'PUT /api/modules/{name}': {
+		summary: 'Switch a module on or off.',
+		body: { enabled: 'boolean, required' },
+		answer: 'Modules',
+		note: 'Saved in modules.json; takes effect when evod restarts.',
+	},
+	'GET /api/tokens': {
+		summary: 'The API tokens (without the token itself).',
+		answer: '{ id, name, created, hint }[]',
+		note: 'hint: the token\'s last four characters.',
+	},
+	'POST /api/tokens': {
+		summary: 'Create an API token.',
+		body: { name: 'string, required, up to 60 characters' },
+		answer: '201 { id, token, name, created }',
+		note: 'The token is shown only in this answer. Tokens give access to port 8090 from off the box (Bearer header, evo_token cookie or ?token=).',
+	},
+	'DELETE /api/tokens/{id}': {
+		summary: 'Revoke an API token.',
+		answer: '204; 404 unknown id',
+	},
+
+	/* --------------------------------------------------------- channels */
+	'GET /api/sources': {
+		summary: 'TV channel count per source.',
+		answer: '{ source: "sat" | "cable" | "terrestrial" | "iptv", channels, available }[]',
+	},
+	'GET /api/bouquets': {
+		summary: 'Channel lists: favourites (TV only), all channels, then the user/provider/IPTV lists.',
+		query: { radio: '"true": radio lists, else TV' },
+		answer: 'Bouquet[]',
+	},
+	'GET /api/bouquets/{id}/channels': {
+		summary: 'Channels of a list.',
+		answer: 'Channel[]; 404 unknown list',
+		note: 'id from GET /api/bouquets; "all-tv" and "all-radio" are the complete lists.',
+	},
+	'GET /api/channels/{id}': {
+		summary: 'One channel.',
+		answer: 'Channel; 404 unknown channel',
+	},
+	'GET /api/channels/{id}/logo': {
+		summary: 'The channel\'s logo file (its own IPTV logo, else what the logos module finds).',
+		answer: 'image (png, jpeg, svg, webp, gif); 404 no logo',
+	},
+	'GET /api/channels/import': {
+		summary: 'What neutrino\'s channel lists are and when evo last imported them.',
+		answer: 'NeutrinoImportInfo',
+	},
+	'POST /api/channels/import': {
+		summary: 'Import neutrino\'s channel lists (services.xml, bouquets) again.',
+		body: IMPORT_MODE,
+		answer: '{ mode, channels, lists, ... }',
+		note: 'Favourites stay as far as their channels are left. Publishes event "channels".',
+	},
+	'PUT /api/favorites': {
+		summary: 'Replace the favourites list.',
+		body: { channels: 'string[], required: channel ids in order; unknown ids are dropped' },
+		answer: '204',
+	},
+
+	/* -------------------------------------------------------------- dvb */
+	'GET /api/current': {
+		summary: 'What plays now: live channel or file/stream playback, with tracks, signal problem, CA, HbbTV apps.',
+		answer: 'Current',
+	},
+	'POST /api/zap': {
+		summary: 'Switch to a channel, or step through the list.',
+		body: {
+			channel: 'string: channel id',
+			step: 'number: +/- n channels (instead of channel)',
+			bouquet: 'string, optional with step: list to step in (default: the last one used)',
+		},
+		answer: 'Current; 404 unknown channel, 400 neither channel nor step',
+		note: 'A failed tune still answers 200; see Current.problem.',
+	},
+	'PUT /api/current/audio': {
+		summary: 'Select an audio track of the live channel or of the playback.',
+		body: { track: 'number: track index / id (default 0)' },
+		answer: '204; 404 unknown track',
+	},
+	'GET /api/tuners': {
+		summary: 'The tuners with state, configuration, signal and FBC info.',
+		answer: 'Tuner[]',
+	},
+	'PUT /api/tuners/{i}': {
+		summary: 'Set a tuner\'s configuration (i: 0-based index).',
+		body: { '(object)': 'TunerConfig, required; must contain mode' },
+		answer: 'Tuner; 404 unknown tuner',
+		note: 'Replaces the whole config; the DiSEqC/LNB state is sent anew on the next tune.',
+	},
+	'POST /api/tuners/import': {
+		summary: 'Import neutrino\'s tuner settings (zapit frontend.conf).',
+		body: IMPORT_MODE,
+		answer: '{ mode, tunersChanged, lnbsAdded }; 404 no neutrino settings',
+		note: 'overwrite: takes neutrino\'s config for every tuner it has; merge: only adds satellites (LNB entries) missing in evo.',
+	},
+	'GET /api/satellites': {
+		summary: 'Known satellites.',
+		answer: 'Satellite[]',
+	},
+	'GET /api/scan': {
+		summary: 'Status of the channel scan.',
+		answer: 'ScanStatus',
+	},
+	'POST /api/scan': {
+		summary: 'Start a channel scan.',
+		body: {
+			tuner: 'number, required: tuner index',
+			kind: '"sat" (default); cable/terrestrial answer 501',
+			satellites: 'number[], required: positions (tenths of degrees) the tuner has an LNB for',
+			network: 'boolean, default true: follow the NIT',
+			freeOnly: 'boolean, default false',
+			clear: 'boolean, default false',
+		},
+		answer: 'ScanStatus; 409 scan running / tuner recording or in PiP, 400 bad tuner or no satellite',
+		note: 'Takes the tuner, even from live TV. Progress via event "scan".',
+	},
+	'DELETE /api/scan': {
+		summary: 'Stop the running scan.',
+		answer: '204',
+	},
+
+	/* -------------------------------------------------------------- epg */
+	'GET /api/epg/now': {
+		summary: 'Now and next programme per channel.',
+		query: { channels: 'comma-separated channel ids' },
+		answer: 'NowNext[]',
+		note: 'Channels without EPG are left out.',
+	},
+	'GET /api/epg/channel/{id}': {
+		summary: 'Programmes of one channel in a time range.',
+		query: { from: 'Unix s, default now - 1 h', to: 'Unix s, default now + 7 days' },
+		answer: 'EpgEvent[]',
+	},
+	'GET /api/epg/grid': {
+		summary: 'Programmes of several channels in a time range.',
+		query: { channels: 'comma-separated channel ids', from: 'Unix s, default now', to: 'Unix s, default now + 4 h' },
+		answer: '{ [channelId]: EpgEvent[] }',
+	},
+	'GET /api/epg/search': {
+		summary: 'Search programme titles (case-insensitive substring), not yet ended.',
+		query: { q: 'search text' },
+		answer: 'EpgEvent[] (by start, at most 100)',
+	},
+	'POST /api/epg/refresh': {
+		summary: 'Read the EPG anew (forgets the table versions seen, reopens the filters).',
+		answer: '204',
+	},
+	'GET /api/settings/epg': {
+		summary: 'EPG settings.',
+		answer: 'EpgSettings + { background, otherSchedule }',
+	},
+	'PUT /api/settings/epg': {
+		summary: 'Change EPG settings; fields left out stay.',
+		body: {
+			sources: '{ dvb, xmltv: boolean }, optional',
+			xmltvUrls: 'string[], optional',
+			days: 'number, optional',
+			updateHours: 'number, optional',
+			background: 'boolean, optional',
+			otherSchedule: 'boolean, optional',
+		},
+		answer: 'EpgSettings',
+	},
+
+	/* ------------------------------------------------------- recordings */
+	'GET /api/recordings': {
+		summary: 'The recordings in the recording directory.',
+		answer: 'Recording[]',
+	},
+	'POST /api/recordings/rescan': {
+		summary: 'Read the recording directory again.',
+		answer: 'Recording[]',
+		note: 'Publishes event "recordings".',
+	},
+	'POST /api/recordings/now': {
+		summary: 'Record a channel now.',
+		body: { channel: 'string, optional: channel id (default: the live channel)', minutes: 'number, optional: length' },
+		answer: 'Recording; 409 no channel / already recording it, 500 failed',
+		note: 'Without minutes: to the end of the running programme + 10 min, else 2 h.',
+	},
+	'POST /api/recordings/{id}/play': {
+		summary: 'Play a recording.',
+		body: { start: 'number, optional: start position in seconds (default: resume position)' },
+		answer: '204; 404 unknown recording',
+	},
+	'POST /api/recordings/{id}/stop': {
+		summary: 'Stop a running recording.',
+		answer: '204; 409 not recording',
+		note: 'Publishes event "timers".',
+	},
+	'DELETE /api/recordings/{id}': {
+		summary: 'Delete a recording (stops it if running, ends its playback).',
+		answer: '204; 404 unknown recording',
+		note: 'Removes the .ts and the side files neutrino/enigma2 write. Publishes event "recordings".',
+	},
+	'POST /api/recordings/import': {
+		summary: 'Take neutrino\'s recording directory.',
+		body: IMPORT_MODE,
+		answer: '{ mode, dir: string | false }',
+		note: 'merge: only when evo\'s directory is gone. dir false: nothing changed.',
+	},
+	'GET /api/settings/recordings': {
+		summary: 'Recording directory and its space.',
+		answer: '{ dir, free?, total? } (bytes)',
+	},
+	'PUT /api/settings/recordings': {
+		summary: 'Set the recording directory.',
+		body: { dir: 'string: existing directory' },
+		answer: '204; 400 not a directory',
+		note: 'Rescans; publishes event "recordings".',
+	},
+	'GET /api/timers': {
+		summary: 'The timers, by start.',
+		answer: 'Timer[]',
+	},
+	'POST /api/timers': {
+		summary: 'Add a recording or zap timer.',
+		body: {
+			channelId: 'string, required',
+			type: '"record" (default) | "zap"',
+			start: 'Unix s',
+			end: 'Unix s (missing/not after start: start + 1 h, zap + 1 min)',
+			repeat: '"once" (default) | "daily" | "weekdays" | "weekly"',
+			title: 'string, optional (default: channel name)',
+			eventId: 'string, optional',
+		},
+		answer: 'Timer; 404 unknown channel, 400 bad type/repeat or already over, 409 overlapping timer of the same kind',
+		note: 'Publishes event "timers".',
+	},
+	'DELETE /api/timers/{id}': {
+		summary: 'Delete a timer; a running recording of it stops (the file stays).',
+		answer: '204; 404 unknown timer',
+		note: 'Publishes event "timers".',
+	},
+
+	/* ----------------------------------------------------------- player */
+	'GET /api/playback': {
+		summary: 'The file or stream playing.',
+		answer: 'PlaybackInfo',
+	},
+	'POST /api/playback/{action}': {
+		summary: 'Control file/stream playback. action: play, stop, pause, resume, toggle, seek.',
+		body: {
+			url: 'play: string, required (file path or address)',
+			title: 'play: string, optional',
+			kind: 'play: "media" (default) | "recording" | "iptv"',
+			start: 'play: number, optional, seconds',
+			seconds: 'seek: number',
+			relative: 'seek: boolean, default true',
+		},
+		answer: 'play: Current; stop: 204; others: PlaybackInfo; 409 nothing playing',
+		note: 'stop without playback stops the live decoders. seek resumes a paused playback.',
+	},
+	'PUT /api/playback/audio': {
+		summary: 'Select an audio track of the playback.',
+		body: { track: 'number: track id' },
+		answer: '204; 409 not switchable',
+	},
+	'POST /api/video/window': {
+		summary: 'Scale the video into a rectangle of the page, or back to full screen.',
+		body: {
+			x: 'number', y: 'number', width: 'number', height: 'number',
+			page_width: 'number, default 1280', page_height: 'number, default 720',
+			full: 'boolean: full screen (also when width is missing)',
+		},
+		answer: '204',
+		note: 'Page pixels are mapped onto the 720x576 decoder plane.',
+	},
+	'GET /api/volume': {
+		summary: 'Volume and mute.',
+		answer: '{ volume, muted }',
+	},
+	'PUT /api/volume': {
+		summary: 'Set volume and/or mute.',
+		body: { volume: 'number 0-100, optional', muted: 'boolean, optional' },
+		answer: '{ volume, muted }',
+		note: 'Saved; publishes event "volume".',
+	},
+	'GET /api/hbbtv': {
+		summary: 'State of the HbbTV browser\'s video playback.',
+		answer: '{ state: "idle" | "playing" | "paused" | "ended" | "error", position, duration, error? } (ms)',
+	},
+	'POST /api/hbbtv/{action}': {
+		summary: 'Video playback for the HbbTV browser. action: play, stop, pause, resume, seek, window.',
+		body: {
+			url: 'play: http(s) address, required',
+			start: 'play: ms, optional',
+			position: 'seek: ms, absolute',
+			'x, y, width, height, page_width, page_height': 'window: rectangle in page pixels; none or ~ the whole page: full screen',
+		},
+		answer: '204; 400 bad url, 500 playback failed, 404 unknown action',
+		note: 'pause/resume/seek do nothing (204) unless HbbTV playback runs. stop returns the video to full screen.',
+	},
+
+	/* ------------------------------------------------------------ media */
+	'GET /api/media': {
+		summary: 'Browse mounted media (/media/*, /mnt/*; not the box\'s flash).',
+		query: { path: 'directory; empty: the media roots' },
+		answer: '{ path, parent?, entries: MediaEntry[] }; 404 not on a medium',
+	},
+	'POST /api/media/play': {
+		summary: 'Play a video or audio file from a medium.',
+		body: { path: 'string, required', start: 'number, optional, seconds (default: last position)' },
+		answer: '204; 404 no file, 415 not playable',
+	},
+
+	/* -------------------------------------------------------------- pip */
+	'GET /api/pip': {
+		summary: 'Picture in picture state.',
+		answer: 'PipState',
+	},
+	'POST /api/pip': {
+		summary: 'Start picture in picture.',
+		body: { channel: 'string, optional: channel id (default: the live channel)' },
+		answer: 'PipState; 404 not found, 400 unsupported, 409 other problems (tuner taken, ...)',
+	},
+	'PUT /api/pip': {
+		summary: 'Set the PiP window\'s position and size.',
+		body: { position: 'PipPosition, optional', size: 'PipSize, optional' },
+		answer: 'PipState; 400 invalid',
+		note: 'Saved; publishes event "pip".',
+	},
+	'DELETE /api/pip': {
+		summary: 'Stop picture in picture.',
+		answer: 'PipState',
+	},
+	'POST /api/pip/swap': {
+		summary: 'Swap: live TV goes to the PiP channel, the PiP shows the former live channel.',
+		answer: 'PipState; 409 PiP off',
+		note: 'The zap itself is asynchronous (internal event "zap-request").',
+	},
+
+	/* ------------------------------------------------------------- iptv */
+	'GET /api/iptv/playlists': {
+		summary: 'IPTV playlists.',
+		answer: 'Playlist[]',
+	},
+	'POST /api/iptv/playlists': {
+		summary: 'Add a playlist; it is loaded in the background.',
+		body: {
+			kind: '"url" (default) | "file"',
+			location: 'string, required: http(s) address or absolute path',
+			name: 'string, optional (default: file name)',
+			epgUrl: 'string, optional: XMLTV address',
+			autoUpdate: '"off" (default) | "start" | "daily"',
+		},
+		answer: 'Playlist (status "updating"); 400 invalid',
+		note: 'Progress via event "playlist".',
+	},
+	'PUT /api/iptv/playlists/{id}': {
+		summary: 'Change a playlist; reloaded when kind or location changes.',
+		body: { '(object)': 'PlaylistInput; location required, epgUrl left out is cleared' },
+		answer: 'Playlist; 400 invalid, 404 unknown',
+	},
+	'DELETE /api/iptv/playlists/{id}': {
+		summary: 'Remove a playlist and its channels.',
+		answer: '204; 404 unknown',
+	},
+	'POST /api/iptv/playlists/{id}/refresh': {
+		summary: 'Load a playlist again (queued).',
+		answer: 'Playlist; 404 unknown',
+	},
+	'GET /api/iptv/playlists/{id}/channels': {
+		summary: 'Channels of a playlist.',
+		answer: 'Channel[]; 404 unknown',
+	},
+
+	/* ------------------------------------------------------------ logos */
+	'GET /api/logos': {
+		summary: 'Logo directories and file counts.',
+		answer: '{ dirs: { path, kind, files }[], logos }',
+	},
+	'POST /api/logos/rescan': {
+		summary: 'Read the logo directories again.',
+		answer: '{ dirs, logos }',
+		note: 'Publishes event "logos".',
+	},
+	'POST /api/logos/import': {
+		summary: 'Take neutrino\'s logo directory (logo_hdd_dir).',
+		body: IMPORT_MODE,
+		answer: '{ mode, dir, added, dirs }',
+		note: 'merge adds it to the directories, overwrite makes it the only one. Publishes event "logos".',
+	},
+
+	/* --------------------------------------------------------- metadata */
+	'GET /api/meta': {
+		summary: 'Best TMDB/TVDB match for a programme, recording or file.',
+		query: {
+			title: 'string', subtitle: 'string, optional', year: 'number, optional', kind: '"movie" | "series", optional',
+			eventId: 'optional', channelId: 'optional', recordingId: 'optional', path: 'optional',
+		},
+		answer: 'MetaInfo | null',
+		note: 'null also when both providers are off. Image URLs point at /api/meta/image/.',
+	},
+	'GET /api/meta/search': {
+		summary: 'Candidate matches, to pin one.',
+		query: { title: 'string', '(others)': 'as GET /api/meta' },
+		answer: 'MetaInfo[]; 502 provider error',
+	},
+	'PUT /api/meta/pin': {
+		summary: 'Pin a match to a recording or file, or remove the pin.',
+		body: {
+			recordingId: 'string (or path)',
+			path: 'string (or recordingId)',
+			match: '{ provider, id } to pin; anything else removes the pin',
+			subtitle: 'string, optional: for the episode',
+		},
+		answer: 'MetaInfo (match "pinned") | null; 400 no target, 502 provider error',
+	},
+	'GET /api/meta/image/{name}': {
+		summary: 'A cached image (name img-...).',
+		answer: 'image (jpeg/png); 404',
+	},
+	'DELETE /api/meta/cache': {
+		summary: 'Empty the image/metadata cache.',
+		answer: '204',
+	},
+	'POST /api/meta/test/{provider}': {
+		summary: 'Check the stored key against a provider (tmdb | tvdb).',
+		answer: 'MetaProviderSettings; 404 unknown provider',
+		note: 'Stores the status ok / invalid-key / unreachable.',
+	},
+	'POST /api/meta/import': {
+		summary: 'Take the TMDB key from neutrino.conf.',
+		body: IMPORT_MODE,
+		answer: '{ mode, key: boolean }',
+	},
+	'GET /api/settings/meta': {
+		summary: 'Metadata settings (keys never come back out).',
+		answer: 'MetaSettings',
+	},
+	'PUT /api/settings/meta': {
+		summary: 'Change metadata settings; fields left out stay.',
+		body: { '(object)': 'MetaSettingsInput: tmdb { enabled, apiKey }, tvdb { enabled, apiKey, pin }, language, seriesProvider, autoRecordings, showInEpg, cacheDays' },
+		answer: 'MetaSettings',
+		note: 'Keys and PIN are stored as secrets; a new key clears the provider status.',
+	},
+
+	/* ---------------------------------------------------------- network */
+	'GET /api/network': {
+		summary: 'Network settings of the default interface.',
+		answer: 'NetworkConfig',
+	},
+	'PUT /api/network': {
+		summary: 'Change the network settings.',
+		body: {
+			interface: 'string, optional (default: the default interface)',
+			dhcp: 'boolean, default true',
+			address: 'static: IPv4, required',
+			netmask: 'static: IPv4, required',
+			gateway: 'static: IPv4, optional',
+			dns: 'static: IPv4[], optional',
+			hostname: 'string, optional: letters, digits, - and .',
+		},
+		answer: 'NetworkConfig (the new values); 400 invalid',
+		note: 'Writes /etc/network/interfaces (and resolv.conf, hostname); restarts the interface 1 s after answering. dhcp left out means DHCP.',
+	},
+
+	/* ----------------------------------------------------------- system */
+	'GET /api/system': {
+		summary: 'Box info: model, version, uptime, load, memory, storage, update, standby.',
+		answer: 'SystemInfo',
+	},
+	'POST /api/system/{action}': {
+		summary: 'Power actions. action: standby, wakeup, update, restart-ui, reboot, shutdown, neutrino.',
+		answer: '204; 409 not under start_evo / no update, 404 unknown action',
+		note: 'restart-ui, reboot, shutdown, neutrino are carried out by start_evo. update hands over to the update module. Port 80 allows standby, wakeup, restart-ui, reboot, shutdown.',
+	},
+	'GET /api/settings/system': {
+		summary: 'System settings (language, time zone, video, audio, subtitles, CEC, OSD times).',
+		answer: 'SystemSettings',
+	},
+	'PUT /api/settings/system': {
+		summary: 'Change system settings; fields left out stay.',
+		body: {
+			'language, timezone, resolution, aspect, aspectMode, audioDigital, audioLanguage, subtitleLanguage': 'string, optional',
+			'infobarSeconds, zapDigitsSeconds': 'number, optional',
+			'hdmiCec, timeFromBroadcast': 'boolean, optional',
+		},
+		answer: 'SystemSettings',
+		note: 'A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
+	},
+	'POST /api/settings/system/resolution/{action}': {
+		summary: 'Confirm or revert a changed resolution. action: confirm, revert.',
+		answer: 'SystemSettings; 409 nothing pending',
+		note: 'Publishes event "videomode".',
+	},
+
+	/* ------------------------------------------------------- frontpanel */
+	'GET /api/settings/frontpanel': {
+		summary: 'Front panel display settings.',
+		answer: '{ model, width, mode, brightness, standbyBrightness }',
+	},
+	'PUT /api/settings/frontpanel': {
+		summary: 'Change front panel settings; fields left out stay.',
+		body: { mode: '"name" | "number" | "clock", optional', brightness: 'number 0-15, optional', standbyBrightness: 'number 0-15, optional' },
+		answer: '{ model, width, mode, brightness, standbyBrightness }',
+	},
+
+	/* ------------------------------------------------------------ theme */
+	'GET /api/settings/theme': {
+		summary: 'Colour theme, text/title sizes and the themes available.',
+		answer: 'ThemeSettings',
+	},
+	'PUT /api/settings/theme': {
+		summary: 'Choose a theme and/or the size modifiers.',
+		body: { theme: 'string, optional', text: 'number, optional (percent, within limits)', titles: 'number, optional' },
+		answer: 'ThemeSettings; 400 unknown theme or bad size',
+		note: 'Sizes are stored per theme. Publishes event "theme".',
+	},
+
+	/* ---------------------------------------------------------- weather */
+	'GET /api/weather': {
+		summary: 'Current weather.',
+		answer: 'Weather | null',
+	},
+	'GET /api/settings/weather': {
+		summary: 'Weather place and provider.',
+		answer: '{ city, latitude?, longitude?, from, provider: "open-meteo" | "openweathermap", hasKey }',
+	},
+	'PUT /api/settings/weather': {
+		summary: 'Set the weather place.',
+		body: {
+			latitude: 'number, with longitude: take these',
+			longitude: 'number',
+			city: 'string: name (looked up when no coordinates are given)',
+			disabled: 'boolean: no weather',
+			apiKey: 'string, optional: openweathermap key',
+		},
+		answer: '{ city }; 404 unknown place, 502 lookup failed',
+		note: 'Nothing given: back to neutrino\'s place. Fetches the weather anew.',
+	},
+	'POST /api/weather/import': {
+		summary: 'Take place and key from neutrino.conf.',
+		body: IMPORT_MODE,
+		answer: '{ mode, place: boolean, key: boolean }',
+	},
+
+	/* ----------------------------------------------------------- update */
+	'GET /api/update': {
+		summary: 'Software update status.',
+		answer: '{ available, version?, description?, installed, state, error? }',
+	},
+	'POST /api/update/check': {
+		summary: 'Look for an update (in the background).',
+		answer: '{ available, version?, description?, installed, state, error? }',
+	},
+	'POST /api/update/install': {
+		summary: 'Install the update found.',
+		answer: '{ available, ... }; 409 no update',
+	},
+
+	/* ----------------------------------------------------------- ca */
+	'GET /api/ca/status': {
+		summary: 'Descrambling of the live channel.',
+		answer: '{ channelId, ca: CaInfo | null }',
+	},
+	'GET /api/ca/softcams': {
+		summary: 'Installed softcams.',
+		answer: 'Softcam[]',
+	},
+	'POST /api/ca/softcams/{id}/{action}': {
+		summary: 'Control a softcam. action: start, stop, restart, activate.',
+		answer: 'Softcam[]; 404 not installed, 400 unknown action',
+		note: 'activate: the only one started at boot, the others are stopped.',
+	},
+	'GET /api/ca/ci': {
+		summary: 'CI slots.',
+		answer: 'CiSlot[]',
+	},
+
+	/* -------------------------------------------------------------- ait */
+	'GET /api/ait': {
+		summary: 'HbbTV applications of the live channel (AIT).',
+		answer: 'AitState',
+	},
+
+	/* ------------------------------------------------------------- help */
+	'GET /api/help': {
+		summary: 'Help texts for the HELP key.',
+		query: { lang: 'language, default "de" (missing topics from German)' },
+		answer: 'HelpTexts',
+	},
+
+	/* ------------------------------------------------------------ webif */
+	'POST /api/webif/key': {
+		summary: 'Press a remote control key.',
+		body: { code: 'number, required: Linux input key code', hold: 'number, optional: ms held, 0-5000' },
+		answer: '204; 400 bad key',
+	},
+	'POST /api/webif/message': {
+		summary: 'Show a message on the TV.',
+		body: { text: 'string, required, up to 500 characters' },
+		answer: '204',
+		note: 'Publishes event "message".',
+	},
+	'GET /api/webif/screenshot': {
+		summary: 'Screenshot of the TV picture with OSD (evo-grab).',
+		answer: 'image/png',
+	},
+};
+
+/** grouping on the page: module name -> heading */
+export const GROUPS: Record<string, string> = {
+	core: 'Core',
+	channels: 'Channels',
+	dvb: 'DVB, tuners & scan',
+	epg: 'EPG',
+	recordings: 'Recordings & timers',
+	player: 'Playback & volume',
+	media: 'Media files',
+	pip: 'Picture in picture',
+	iptv: 'IPTV',
+	logos: 'Logos',
+	metadata: 'Metadata',
+	network: 'Network',
+	system: 'System',
+	frontpanel: 'Front panel',
+	theme: 'Theme',
+	weather: 'Weather',
+	update: 'Software update',
+	'ca-softcam': 'Softcams',
+	'ca-ci': 'CI',
+	ait: 'HbbTV (AIT)',
+	help: 'Help',
+	webif: 'Web interface',
+};

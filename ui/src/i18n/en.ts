@@ -6,6 +6,7 @@ import screens from './en/screens';
 import settings1 from './en/settings1';
 import settings2 from './en/settings2';
 import common from './en/common';
+import webif from './en/webif';
 
 const own: Record<string, string> = {
 	// help overlay
@@ -26,6 +27,6 @@ const own: Record<string, string> = {
 	'Grün auf Schwarz, eigenes Layout und Schrift': 'Green on black, its own layout and font',
 };
 
-const en: Record<string, string> = { ...common, ...live, ...screens, ...settings1, ...settings2, ...own };
+const en: Record<string, string> = { ...common, ...live, ...screens, ...settings1, ...settings2, ...webif, ...own };
 
 export default en;

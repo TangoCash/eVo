@@ -38,8 +38,11 @@ const q = (o: Record<string, string | number | boolean | undefined>) =>
 		.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
 		.join('&');
 
-export function createClient(base = ''): Backend {
-	const b = (p: string) => base + p;
+/** base: evod elsewhere (?box=); token: its API token (api.secret.json on
+ *  the box), which evod wants from anyone but the box itself — sent as
+ *  ?token= on every address, so event streams and images carry it too */
+export function createClient(base = '', token = ''): Backend {
+	const b = (p: string) => base + p + (token ? (p.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) : '');
 	/* evod answers with cache paths (/api/meta/image/...); a UI served from
 	 * elsewhere (?box=) needs them absolute */
 	const abs = (u?: string) => (u && u.startsWith('/') ? b(u) : u);
@@ -148,7 +151,7 @@ export function createClient(base = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

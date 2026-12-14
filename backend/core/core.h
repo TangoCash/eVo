@@ -20,6 +20,10 @@ public:
 	 *  404 when the path is unknown, 405 when only the method is wrong */
 	Response dispatch(Request req) const;
 	size_t size() const;
+	struct Entry {
+		std::string owner, method, path; // path below /api, "{id}" placeholders
+	};
+	std::vector<Entry> list() const;
 
 private:
 	struct Route {
@@ -80,6 +84,45 @@ public:
 
 private:
 	std::string dir_, module_;
+};
+
+/* ---------------------------------------------------------------- access */
+
+/* Who may do what over HTTP (http.h), kept in <config>/api.secret.json
+ * (mode 600):
+ * - API tokens for clients off the box on port 8090 (an MCP server, a
+ *   script, a desktop browser): named, made and revoked in the web
+ *   interface; a token is shown once, when made.
+ * - the web interface's login (port 80: reading is free, writing needs
+ *   it): user and password, default root / evo; sessions live in memory
+ *   (an evod restart logs everyone out). */
+class Access {
+public:
+	explicit Access(std::string file);
+	/** true when it is one of the tokens (no early exit on a mismatch) */
+	bool validToken(const char *token) const;
+	/** [{id, name, created, hint}] — never the tokens themselves */
+	Json::Value tokens() const;
+	/** a new token; null on failure; {id, name, created, token} */
+	Json::Value createToken(const std::string &name);
+	bool removeToken(const std::string &id);
+
+	/** a session id for the right user and password, else "" */
+	std::string login(const std::string &user, const std::string &password);
+	void logout(const char *session);
+	/** the user of a session, "" when there is none */
+	std::string sessionUser(const char *session) const;
+	bool setPassword(const std::string &password);
+
+	/** GET/POST /api/tokens, DELETE /api/tokens/{id} */
+	void addRoutes(RouteTable &routes);
+
+private:
+	bool save() const;
+	std::string file_;
+	mutable std::mutex m_;
+	Json::Value data_{Json::objectValue}; // tokens [{id, name, created, token}], user, password
+	std::map<std::string, std::string> sessions_; // id -> user
 };
 
 /* ---------------------------------------------------------------- logging */

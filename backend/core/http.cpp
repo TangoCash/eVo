@@ -2,6 +2,7 @@
 
 #include <microhttpd.h>
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
@@ -9,6 +10,7 @@
 #include <cstring>
 #include <deque>
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <mutex>
 #include <netinet/in.h>
 #include <set>
@@ -58,13 +60,15 @@ MHD_Result queue(MHD_Connection *c, int status, MHD_Response *r, const char *typ
 	return ret;
 }
 
-MHD_Result sendJson(MHD_Connection *c, int status, const Json::Value &v)
+MHD_Result sendJson(MHD_Connection *c, int status, const Json::Value &v, const std::string &cookie = "")
 {
 	Json::StreamWriterBuilder w;
 	w["indentation"] = "";
 	w["emitUTF8"] = true;
 	std::string s = Json::writeString(w, v);
 	MHD_Response *r = MHD_create_response_from_buffer(s.size(), (void *)s.data(), MHD_RESPMEM_MUST_COPY);
+	if (!cookie.empty())
+		MHD_add_response_header(r, "Set-Cookie", cookie.c_str());
 	return queue(c, status, r, "application/json; charset=utf-8");
 }
 
@@ -168,6 +172,92 @@ MHD_Result startSse(MHD_Connection *c, EventBus &bus)
 	return ret;
 }
 
+bool fromLoopback(MHD_Connection *c)
+{
+	const MHD_ConnectionInfo *ci = MHD_get_connection_info(c, MHD_CONNECTION_INFO_CLIENT_ADDRESS);
+	if (!ci || !ci->client_addr)
+		return false;
+	const sockaddr *sa = ci->client_addr;
+	if (sa->sa_family == AF_INET)
+		return (ntohl(((const sockaddr_in *)sa)->sin_addr.s_addr) >> 24) == 127;
+	if (sa->sa_family == AF_INET6) {
+		const in6_addr &a = ((const sockaddr_in6 *)sa)->sin6_addr;
+		return IN6_IS_ADDR_LOOPBACK(&a) || (IN6_IS_ADDR_V4MAPPED(&a) && a.s6_addr[12] == 127);
+	}
+	return false;
+}
+
+/* 0: allowed; 1: allowed through ?token= (set the cookie); -1: refused */
+int checkToken(MHD_Connection *c, const Access &access)
+{
+	if (fromLoopback(c))
+		return 0;
+	const char *auth = MHD_lookup_connection_value(c, MHD_HEADER_KIND, MHD_HTTP_HEADER_AUTHORIZATION);
+	if (auth && !strncmp(auth, "Bearer ", 7) && access.validToken(auth + 7))
+		return 0;
+	if (access.validToken(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, "evo_token")))
+		return 0;
+	if (access.validToken(MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "token")))
+		return 1;
+	return -1;
+}
+
+const char *SESSION = "evo_session";
+
+std::string sessionCookie(const std::string &id)
+{
+	// no Max-Age: gone with the browser, as the session with evod
+	return std::string(SESSION) + "=" + id + "; Path=/; HttpOnly; SameSite=Strict";
+}
+
+Json::Value parseBody(const std::string &body, std::string &err)
+{
+	Json::Value v;
+	if (body.empty())
+		return v;
+	Json::CharReaderBuilder rb;
+	std::unique_ptr<Json::CharReader> rd(rb.newCharReader());
+	if (!rd->parse(body.data(), body.data() + body.size(), &v, &err))
+		err = err.empty() ? "bad json" : err;
+	return v;
+}
+
+/* the web interface's login: GET (who), POST {user, password}, PUT
+ * {password} (logged in), and POST /api/logout */
+MHD_Result loginRoute(MHD_Connection *c, Access &access, const std::string &m, const std::string &path,
+		      const Json::Value &body, const std::string &user)
+{
+	const char *session = MHD_lookup_connection_value(c, MHD_COOKIE_KIND, SESSION);
+	Json::Value who(Json::objectValue);
+	if ((path == "/api/logout" && m != "POST") || (path == "/api/login" && m != "GET" && m != "POST" && m != "PUT"))
+		return sendJson(c, 405, Response::error(405, "method", "Methode nicht erlaubt").body);
+	if (path == "/api/logout") {
+		access.logout(session);
+		return sendJson(c, 200, who, std::string(SESSION) + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict");
+	}
+	if (m == "GET") {
+		who["user"] = user.empty() ? Json::Value() : Json::Value(user);
+		return sendJson(c, 200, who);
+	}
+	if (m == "POST") {
+		std::string id = access.login(body.get("user", "").asString(), body.get("password", "").asString());
+		if (id.empty())
+			return sendJson(c, 401, Response::error(401, "login", "Benutzer oder Passwort falsch").body);
+		who["user"] = body.get("user", "").asString();
+		return sendJson(c, 200, who, sessionCookie(id));
+	}
+	// PUT: a new password
+	if (user.empty())
+		return sendJson(c, 401, Response::error(401, "login", "Anmeldung nötig").body);
+	std::string pw = body.get("password", "").asString();
+	if (pw.size() < 3 || pw.size() > 100)
+		return sendJson(c, 400, Response::error(400, "bad-password", "Passwort: 3 bis 100 Zeichen").body);
+	if (!access.setPassword(pw))
+		return sendJson(c, 500, Response::error(500, "not-saved", "api.secret.json nicht geschrieben").body);
+	who["user"] = user;
+	return sendJson(c, 200, who);
+}
+
 MHD_Result collectQuery(void *cls, MHD_ValueKind, const char *key, const char *value)
 {
 	auto *q = static_cast<std::map<std::string, std::string> *>(cls);
@@ -194,20 +284,76 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 
 	std::string path = url;
 	std::string m = method;
-	if (path.compare(0, 5, "/api/") == 0 || path == "/api") {
+	const auto &o = srv->opts;
+	bool api = path.compare(0, 5, "/api/") == 0 || path == "/api";
+
+	// port 8090: off the box only with a token
+	if (o.access && o.tokenOffBox) {
+		int tok = checkToken(c, *o.access);
+		if (tok < 0)
+			return sendJson(c, 401, Response::error(401, "token", "Zugang nur mit Token").body);
+		if (tok == 1 && !api) {
+			// a page opened with ?token=: its files, images and calls go on with the cookie
+			const char *t = MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "token");
+			MHD_Response *r = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
+			MHD_add_response_header(r, "Set-Cookie", ("evo_token=" + std::string(t) + "; Path=/; HttpOnly; SameSite=Strict").c_str());
+			MHD_add_response_header(r, "Location", path.c_str());
+			return queue(c, 302, r, nullptr);
+		}
+	}
+
+	// port 80: the web interface's page and its routes only
+	if (!o.allow.empty()) {
+		if (!api) {
+			if (path == "/" || path == "/webif") {
+				MHD_Response *r = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
+				MHD_add_response_header(r, "Location", "/webif/");
+				return queue(c, 302, r, nullptr);
+			}
+			if (path.compare(0, 7, "/webif/") != 0 && path.compare(0, 7, "/fonts/") != 0)
+				return sendJson(c, 404, Response::error(404, "not-found", "unbekannte Adresse").body);
+		} else {
+			bool write = m != "GET" && m != "HEAD";
+			// POST/PUT only with a JSON body: a page elsewhere can't send one
+			// without a CORS preflight, which is not answered
+			if (m == "POST" || m == "PUT") {
+				const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, MHD_HTTP_HEADER_CONTENT_TYPE);
+				if (!type || strncmp(type, "application/json", 16) != 0)
+					return sendJson(c, 415, Response::error(415, "json-only", "nur application/json").body);
+			}
+			std::string user;
+			if (o.access)
+				user = o.access->sessionUser(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, SESSION));
+			if (o.access && (path == "/api/login" || path == "/api/logout")) {
+				std::string err;
+				Json::Value body = parseBody(conn->body, err);
+				if (!err.empty())
+					return sendJson(c, 400, Response::error(400, "bad-json", err).body);
+				return loginRoute(c, *o.access, m, path, body, user);
+			}
+			std::string want = m + " " + path;
+			bool ok = std::any_of(o.allow.begin(), o.allow.end(), [&](const std::string &a) {
+				return fnmatch(a.c_str(), want.c_str(), FNM_PATHNAME) == 0;
+			});
+			if (!ok)
+				return sendJson(c, 403, Response::error(403, "forbidden", "nicht über die Weboberfläche").body);
+			// reading is free, writing needs the login
+			if (write && o.loginToWrite && user.empty())
+				return sendJson(c, 401, Response::error(401, "login", "Anmeldung nötig").body);
+		}
+	}
+
+	if (api) {
 		if (path == "/api/events" && m == "GET")
 			return startSse(c, srv->events);
 		Request req;
 		req.method = m;
 		req.path = path;
 		MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, collectQuery, &req.query);
-		if (!conn->body.empty()) {
-			Json::CharReaderBuilder rb;
-			std::string err;
-			std::unique_ptr<Json::CharReader> rd(rb.newCharReader());
-			if (!rd->parse(conn->body.data(), conn->body.data() + conn->body.size(), &req.body, &err))
-				return sendJson(c, 400, Response::error(400, "bad-json", err).body);
-		}
+		std::string err;
+		req.body = parseBody(conn->body, err);
+		if (!err.empty())
+			return sendJson(c, 400, Response::error(400, "bad-json", err).body);
 		Response res = srv->routes.dispatch(std::move(req));
 		if (!res.file.empty())
 			return sendFile(c, res.file, res.contentType.empty() ? nullptr : res.contentType.c_str());
@@ -227,8 +373,11 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 		return sendJson(c, 404, Response::error(404, "not-found", "unbekannte Adresse").body);
 	if (path.find("..") != std::string::npos)
 		return sendJson(c, 400, Response::error(400, "bad-path", "ungültiger Pfad").body);
-	if (path == "/" || path.empty())
-		path = "/index.html";
+	// a directory's index.html: / and /webif/
+	if (path.empty())
+		path = "/";
+	if (path.back() == '/')
+		path += "index.html";
 	return sendFile(c, srv->opts.uiDir + path, nullptr);
 }
 

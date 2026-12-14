@@ -8,6 +8,8 @@
 #include <dlfcn.h>
 #include <fstream>
 #include <sstream>
+#include <cstring>
+#include <thread>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -80,6 +82,19 @@ void RouteTable::removeOwner(const std::string &owner)
 {
 	std::lock_guard<std::mutex> l(mtx_);
 	routes_.erase(std::remove_if(routes_.begin(), routes_.end(), [&](const Route &r) { return r.owner == owner; }), routes_.end());
+}
+
+std::vector<RouteTable::Entry> RouteTable::list() const
+{
+	std::lock_guard<std::mutex> l(mtx_);
+	std::vector<Entry> out;
+	for (const auto &r : routes_) {
+		std::string p;
+		for (const auto &s : r.parts)
+			p += "/" + s;
+		out.push_back({r.owner, r.method, p.empty() ? "/" : p});
+	}
+	return out;
 }
 
 size_t RouteTable::size() const
@@ -258,6 +273,173 @@ bool FileSettings::setSecret(const std::string &key, const std::string &value)
 	else
 		v[key] = value;
 	return writeJson(f, v, 0600);
+}
+
+/* -------------------------------------------------------------- TokenStore */
+
+static std::string randomHex(size_t bytes)
+{
+	std::vector<unsigned char> b(bytes);
+	FILE *f = fopen("/dev/urandom", "rb");
+	bool ok = f && fread(b.data(), 1, bytes, f) == bytes;
+	if (f)
+		fclose(f);
+	if (!ok)
+		return "";
+	std::string hex;
+	char x[3];
+	for (unsigned char c : b) {
+		snprintf(x, sizeof x, "%02x", c);
+		hex += x;
+	}
+	return hex;
+}
+
+/* compares all of it: no early exit on the first wrong character */
+static bool sameSecret(const char *given, const std::string &secret)
+{
+	if (!given || secret.empty())
+		return false;
+	size_t n = strlen(given);
+	unsigned char d = n != secret.size();
+	for (size_t i = 0; i < secret.size(); i++)
+		d |= (unsigned char)(secret[i] ^ (i < n ? given[i] : 0));
+	return d == 0;
+}
+
+Access::Access(std::string file) : file_(std::move(file))
+{
+	Json::Value v;
+	if (readJson(file_, v) && v.isObject())
+		data_ = v;
+	if (!data_["tokens"].isArray())
+		data_["tokens"] = Json::Value(Json::arrayValue);
+}
+
+bool Access::save() const { return writeJson(file_, data_, 0600); }
+
+bool Access::validToken(const char *given) const
+{
+	std::lock_guard<std::mutex> l(m_);
+	bool found = false;
+	for (const auto &t : data_["tokens"])
+		found |= sameSecret(given, t["token"].asString());
+	return found;
+}
+
+Json::Value Access::tokens() const
+{
+	std::lock_guard<std::mutex> l(m_);
+	Json::Value out(Json::arrayValue);
+	for (const auto &t : data_["tokens"]) {
+		Json::Value e;
+		e["id"] = t["id"];
+		e["name"] = t["name"];
+		e["created"] = t["created"];
+		// the last four digits, to tell them apart
+		std::string tok = t["token"].asString();
+		e["hint"] = tok.size() > 4 ? tok.substr(tok.size() - 4) : "";
+		out.append(e);
+	}
+	return out;
+}
+
+Json::Value Access::createToken(const std::string &name)
+{
+	Json::Value t;
+	t["id"] = randomHex(4);
+	t["token"] = randomHex(24);
+	t["name"] = name;
+	t["created"] = (Json::Int64)time(nullptr);
+	if (t["id"].asString().empty() || t["token"].asString().empty())
+		return Json::Value();
+	std::lock_guard<std::mutex> l(m_);
+	data_["tokens"].append(t);
+	if (!save()) {
+		Json::Value removed;
+		data_["tokens"].removeIndex(data_["tokens"].size() - 1, &removed);
+		return Json::Value();
+	}
+	return t;
+}
+
+bool Access::removeToken(const std::string &id)
+{
+	std::lock_guard<std::mutex> l(m_);
+	auto &ts = data_["tokens"];
+	for (Json::ArrayIndex i = 0; i < ts.size(); i++)
+		if (ts[i]["id"].asString() == id) {
+			Json::Value removed;
+			ts.removeIndex(i, &removed);
+			return save();
+		}
+	return false;
+}
+
+std::string Access::login(const std::string &user, const std::string &password)
+{
+	std::string session;
+	{
+		std::lock_guard<std::mutex> l(m_);
+		std::string u = data_.get("user", "root").asString();
+		std::string p = data_.get("password", "evo").asString();
+		// both compared, whatever the first gives
+		bool ok = sameSecret(user.c_str(), u);
+		ok &= sameSecret(password.c_str(), p);
+		if (ok) {
+			session = randomHex(24);
+			if (!session.empty())
+				sessions_[session] = u;
+		}
+	}
+	if (session.empty()) // slows down guessing (a thread per connection)
+		std::this_thread::sleep_for(std::chrono::seconds(1));
+	return session;
+}
+
+void Access::logout(const char *session)
+{
+	if (!session)
+		return;
+	std::lock_guard<std::mutex> l(m_);
+	sessions_.erase(session);
+}
+
+std::string Access::sessionUser(const char *session) const
+{
+	if (!session || !*session)
+		return "";
+	std::lock_guard<std::mutex> l(m_);
+	auto it = sessions_.find(session);
+	return it == sessions_.end() ? "" : it->second;
+}
+
+bool Access::setPassword(const std::string &password)
+{
+	std::lock_guard<std::mutex> l(m_);
+	data_["password"] = password;
+	if (!data_.isMember("user"))
+		data_["user"] = "root";
+	return save();
+}
+
+void Access::addRoutes(RouteTable &routes)
+{
+	routes.add("core", "GET", "/tokens", [this](const Request &) { return Response::json(tokens()); });
+	routes.add("core", "POST", "/tokens", [this](const Request &r) {
+		std::string name = r.body.get("name", "").asString();
+		if (name.empty() || name.size() > 60)
+			return Response::error(400, "bad-name", "Name fehlt oder ist zu lang");
+		Json::Value t = createToken(name);
+		if (t.isNull())
+			return Response::error(500, "not-saved", "api.secret.json nicht geschrieben");
+		return Response::json(t, 201);
+	});
+	routes.add("core", "DELETE", "/tokens/{id}", [this](const Request &r) {
+		if (!removeToken(r.params.at("id")))
+			return Response::error(404, "no-such-token", r.params.at("id"));
+		return Response::noContent();
+	});
 }
 
 /* --------------------------------------------------------------- StderrLog */

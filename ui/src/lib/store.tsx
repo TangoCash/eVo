@@ -185,6 +185,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
 			// after each update of the module (at start its first answer comes late)
+			else if (e.type === 'message') toast(e.text);
 			else if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
 			else if (e.type === 'theme') applyTheme({ theme: e.theme, text: e.text, titles: e.titles });
 			else if (e.type === 'ait') {
