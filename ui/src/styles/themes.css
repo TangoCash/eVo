@@ -718,6 +718,7 @@ html[data-theme='steampunk'] {
 	--sp-bezel: inset 0 0 0 1px rgba(255, 228, 170, 0.28), inset 0 0 0 0.1875rem #6b4e22, inset 0 0 0 0.25rem rgba(0, 0, 0, 0.55), inset 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45);
 	/* a gear (8 teeth), as an image: brass and in shadow */
 	--sp-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23d6aa60' fill-rule='evenodd' d='M43 3h14l2 12a36 36 0 0 1 9 4l10-7 10 10-7 10a36 36 0 0 1 4 9l12 2v14l-12 2a36 36 0 0 1-4 9l7 10-10 10-10-7a36 36 0 0 1-9 4l-2 12H43l-2-12a36 36 0 0 1-9-4l-10 7-10-10 7-10a36 36 0 0 1-4-9L3 57V43l12-2a36 36 0 0 1 4-9l-7-10 10-10 10 7a36 36 0 0 1 9-4zM50 32a18 18 0 1 0 0 36a18 18 0 1 0 0-36z'/%3E%3C/svg%3E");
+	--sp-gear-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%233b2610' fill-rule='evenodd' d='M43 3h14l2 12a36 36 0 0 1 9 4l10-7 10 10-7 10a36 36 0 0 1 4 9l12 2v14l-12 2a36 36 0 0 1-4 9l7 10-10 10-10-7a36 36 0 0 1-9 4l-2 12H43l-2-12a36 36 0 0 1-9-4l-10 7-10-10 7-10a36 36 0 0 1-4-9L3 57V43l12-2a36 36 0 0 1 4-9l-7-10 10-10 10 7a36 36 0 0 1 9-4zM50 32a18 18 0 1 0 0 36a18 18 0 1 0 0-36z'/%3E%3C/svg%3E");
 	--sp-gear-shade: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23d6aa60' fill-opacity='0.035' fill-rule='evenodd' d='M43 3h14l2 12a36 36 0 0 1 9 4l10-7 10 10-7 10a36 36 0 0 1 4 9l12 2v14l-12 2a36 36 0 0 1-4 9l7 10-10 10-10-7a36 36 0 0 1-9 4l-2 12H43l-2-12a36 36 0 0 1-9-4l-10 7-10-10 7-10a36 36 0 0 1-4-9L3 57V43l12-2a36 36 0 0 1 4-9l-7-10 10-10 10 7a36 36 0 0 1 9-4zM50 32a18 18 0 1 0 0 36a18 18 0 1 0 0-36z'/%3E%3C/svg%3E");
 
 	--g-accent: linear-gradient(90deg, #f1d59a 0%, var(--c-accent) 45%, var(--c-accent-2) 100%);
@@ -1019,4 +1020,162 @@ html[data-theme='steampunk'] .home__preview:focus::after {
 html[data-theme='steampunk'] .home__now {
 	padding-left: var(--s-5);
 	border-left: 1px solid var(--c-line-strong);
+}
+
+/* ------------------------------------------------- moving parts (home)
+ * Only on a change of focus and only transforms (the box paints without
+ * the GPU): no animation runs while nothing moves. */
+
+/* a gear train in each tile: focused, the two gears turn against each
+   other and push the icon across */
+html[data-theme='steampunk'] .tile {
+	position: relative;
+}
+
+html[data-theme='steampunk'] .tile::before,
+html[data-theme='steampunk'] .tile::after {
+	content: '';
+	position: absolute;
+	pointer-events: none;
+	background: var(--sp-gear) center / contain no-repeat;
+	opacity: 0.55;
+	filter: drop-shadow(0 0.0625rem 0.0625rem rgba(0, 0, 0, 0.8));
+	transition:
+		transform 0.7s var(--ease-out),
+		opacity var(--t-med) var(--ease);
+}
+
+html[data-theme='steampunk'] .tile::before {
+	top: 0.9rem;
+	right: 0.9rem;
+	width: 2.6rem;
+	height: 2.6rem;
+}
+
+/* the small one meshes below left of it */
+html[data-theme='steampunk'] .tile::after {
+	top: 2.6rem;
+	right: 2.65rem;
+	width: 1.6rem;
+	height: 1.6rem;
+	transform: rotate(22.5deg);
+}
+
+html[data-theme='steampunk'] .tile:focus::before,
+html[data-theme='steampunk'] .tile:focus::after {
+	background-image: var(--sp-gear-ink);
+	opacity: 0.85;
+	filter: none;
+}
+
+html[data-theme='steampunk'] .tile:focus::before {
+	transform: rotate(135deg);
+}
+
+html[data-theme='steampunk'] .tile:focus::after {
+	transform: rotate(-195deg);
+}
+
+html[data-theme='steampunk'] .tile__icon {
+	transition:
+		transform 0.7s var(--ease-out),
+		color var(--t-med) var(--ease);
+}
+
+html[data-theme='steampunk'] .tile:focus .tile__icon {
+	transform: translateX(2rem) rotate(-8deg);
+}
+
+/* a rack under the tiles: it moves along with the focus */
+html[data-theme='steampunk'] .home__tiles::after {
+	content: '';
+	position: absolute;
+	left: -4rem;
+	right: -4rem;
+	bottom: -1.35rem;
+	height: 0.6rem;
+	pointer-events: none;
+	background:
+		repeating-linear-gradient(90deg, #c99a4e 0 0.45rem, transparent 0.45rem 0.9rem) top / 100% 0.3rem no-repeat,
+		linear-gradient(180deg, #e2bf7c 0%, #8a6a33 100%) bottom / 100% 0.3rem no-repeat;
+	opacity: 0.6;
+	/* its ends fade out, wherever it has moved to */
+	-webkit-mask: linear-gradient(90deg, transparent 0, #000 7rem, #000 calc(100% - 7rem), transparent 100%);
+	mask: linear-gradient(90deg, transparent 0, #000 7rem, #000 calc(100% - 7rem), transparent 100%);
+	transition: transform 0.7s var(--ease-out);
+}
+
+/* the gear before the logo winds up once, then turns with the tiles */
+@keyframes sp-wind {
+	from {
+		transform: rotate(-270deg);
+	}
+}
+
+html[data-theme='steampunk'] .home__brand::before {
+	animation: sp-wind 1.6s var(--ease-out) 1;
+	transition: transform 0.7s var(--ease-out);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(1):focus) .home__tiles::after {
+	transform: translateX(-2.7rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(1):focus) .home__brand::before {
+	transform: rotate(112.5deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(2):focus) .home__tiles::after {
+	transform: translateX(-1.8rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(2):focus) .home__brand::before {
+	transform: rotate(225.0deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(3):focus) .home__tiles::after {
+	transform: translateX(-0.9rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(3):focus) .home__brand::before {
+	transform: rotate(337.5deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(4):focus) .home__tiles::after {
+	transform: translateX(0.0rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(4):focus) .home__brand::before {
+	transform: rotate(450.0deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(5):focus) .home__tiles::after {
+	transform: translateX(0.9rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(5):focus) .home__brand::before {
+	transform: rotate(562.5deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(6):focus) .home__tiles::after {
+	transform: translateX(1.8rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(6):focus) .home__brand::before {
+	transform: rotate(675.0deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(7):focus) .home__tiles::after {
+	transform: translateX(2.7rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(7):focus) .home__brand::before {
+	transform: rotate(787.5deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(8):focus) .home__tiles::after {
+	transform: translateX(3.6rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(8):focus) .home__brand::before {
+	transform: rotate(900.0deg);
+}
+
+html[data-theme='steampunk'] .home:has(.tile:nth-child(9):focus) .home__tiles::after {
+	transform: translateX(4.5rem);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(9):focus) .home__brand::before {
+	transform: rotate(1012.5deg);
 }

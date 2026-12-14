@@ -908,6 +908,12 @@ brass plate with ink instead of the white fill. Fonts from Google Fonts
 (OFL, Special Elite Apache 2.0): Cinzel Decorative for large titles (in a
 brass gradient), Cinzel for headings, labels and tiles, Libre Baskerville
 for the text, Special Elite (typewriter) for the clock and numbers.
+Moving parts on Home, transforms only and only on a change of focus (the
+box paints without the GPU): each tile has a gear train (::before,
+::after) whose gears turn against each other when it takes the focus and
+push its icon across; a rack under the tiles moves with the focused tile
+and the gear before the logo turns with it (`.home:has(.tile:nth-child(n):focus)`,
+WPE has :has()); the logo's gear winds up once when Home opens.
 
 ### Language of the interface
 The interface speaks German (default) or English, after the system setting
