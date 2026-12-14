@@ -188,7 +188,9 @@ the rail from ~185 to ~26 ms. On the hd51 (`?keylog`, software): opening
 ### evo-browser-wpe: WPE WebKit instead of Qt WebEngine
 
 `browser-wpe/` is the counterpart of `evo-browser` on WPE WebKit 2.54
-(buildsystem: `wpewebkit` and `wpebackend-nxpl`, Broadcom boxes). It does
+(buildsystem: `wpewebkit` and `wpebackend-stb`, the libwpe backend of the
+wpe-browser project: NXPL window on Broadcom boxes, Mali fbdev window on fb0
+on the HiSilicon ones, where the view takes the framebuffer's size). It does
 what `browser/` does (input devices grabbed and handed on as `evo-key`,
 `?keylog` console in the output, screenshot FIFO, `--url`, `--size auto`)
 and sends `evo-browser/0.1` in its user agent, which `ui/src/main.tsx`
