@@ -690,7 +690,14 @@ private:
 			const int64_t t = now();
 			const int64_t every = (int64_t)std::max(1, setting("updateHours", 24)) * 3600;
 			bool any = false;
-			for (const auto &kv : xmlWanted()) {
+			const auto wanted = xmlWanted();
+			{
+				// guides no longer wanted (an address removed, a playlist gone) leave the state
+				std::lock_guard<std::mutex> l(xm_);
+				for (auto it = xmlLoaded_.begin(); it != xmlLoaded_.end();)
+					it = wanted.count(it->first) ? std::next(it) : xmlLoaded_.erase(it);
+			}
+			for (const auto &kv : wanted) {
 				if (!running_)
 					return;
 				const std::string sig = signature(kv.second);

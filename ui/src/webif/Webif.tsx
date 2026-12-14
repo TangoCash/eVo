@@ -175,7 +175,7 @@ export function Webif({ api, base }: Props) {
 					{current?.channel ? (
 						<>
 							<b>{current.channel.name}</b>
-							{current.state !== 'live' && current.playback?.title ? <span> · {current.playback.title}</span> : null}
+							{current.state !== 'live' && current.playback?.title && current.playback.title !== current.channel.name ? <span> · {current.playback.title}</span> : null}
 						</>
 					) : (
 						<span className="dim">{t('Kein Sender')}</span>
@@ -772,6 +772,7 @@ function BoxPane({
 					<p>
 						<b>{current.channel.name}</b>
 						{current.tuner !== undefined && <span className="dim"> · {t('Tuner {n}', { n: current.tuner + 1 })}</span>}
+						{current.channel.source === 'iptv' && <span className="dim"> · IPTV</span>}
 						{current.video?.width && (
 							<span className="dim">
 								{' '}
