@@ -2,6 +2,7 @@
  * EPG (zap, record), timers, recordings, the box. Mouse and keyboard,
  * no focus navigation of the TV interface. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, FastForward, Play, Power, Rewind, Square, VolumeX, type LucideIcon } from 'lucide-react';
 import { ApiError, type Backend } from '../api/backend';
 import type { Channel, Current, ThemeChange, ThemeSettings, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
 import { bytes, dayLabel, hhmm, minutes, progress, shortDate } from '../lib/format';
@@ -188,10 +189,11 @@ export function Webif({ api, base }: Props) {
 const sendKey = (base: string, code: number, hold = 0) => call(base, 'POST', '/api/webif/key', { code, hold });
 
 // linux/input-event-codes.h, as nav/remote.ts maps them
-type K = { label: string; code: number; cls?: string; title?: string };
+// icons, not characters: ⏻ and the media symbols are missing in many fonts
+type K = { label: string; code: number; cls?: string; title?: string; icon?: LucideIcon };
 const ROWS: K[][] = [
 	[
-		{ label: '⏻', code: 116, cls: 'power', title: 'Standby' },
+		{ label: 'Power', icon: Power, code: 116, cls: 'power', title: 'Standby' },
 		{ label: 'TV', code: 377 },
 		{ label: 'Radio', code: 385 },
 		{ label: '?', code: 138, title: 'Hilfe' },
@@ -200,9 +202,9 @@ const ROWS: K[][] = [
 	[{ label: '4', code: 5 }, { label: '5', code: 6 }, { label: '6', code: 7 }],
 	[{ label: '7', code: 8 }, { label: '8', code: 9 }, { label: '9', code: 10 }],
 	[{ label: 'Info', code: 358 }, { label: '0', code: 11 }, { label: 'EPG', code: 365 }],
-	[{ label: 'Menü', code: 139 }, { label: '▲', code: 103 }, { label: 'Exit', code: 174, title: 'Halten: zurück zum TV' }],
-	[{ label: '◀', code: 105 }, { label: 'OK', code: 352, cls: 'ok' }, { label: '▶', code: 106 }],
-	[{ label: 'Fav', code: 364 }, { label: '▼', code: 108 }, { label: '🔇', code: 113, title: 'Ton aus' }],
+	[{ label: 'Menü', code: 139 }, { label: 'Up', icon: ChevronUp, code: 103 }, { label: 'Exit', code: 174, title: 'Halten: zurück zum TV' }],
+	[{ label: 'Left', icon: ChevronLeft, code: 105 }, { label: 'OK', code: 352, cls: 'ok' }, { label: 'Right', icon: ChevronRight, code: 106 }],
+	[{ label: 'Fav', code: 364 }, { label: 'Down', icon: ChevronDown, code: 108 }, { label: 'Mute', icon: VolumeX, code: 113, title: 'Ton aus' }],
 	[
 		{ label: '', code: 398, cls: 'red' },
 		{ label: '', code: 399, cls: 'green' },
@@ -216,11 +218,11 @@ const ROWS: K[][] = [
 		{ label: 'CH +', code: 402 },
 	],
 	[
-		{ label: '⏪', code: 168 },
-		{ label: '⏯', code: 164 },
-		{ label: '⏹', code: 128 },
-		{ label: '⏩', code: 208 },
-		{ label: '⏺', code: 167, cls: 'rec' },
+		{ label: 'Rewind', icon: Rewind, code: 168 },
+		{ label: 'Play/Pause', icon: Play, code: 164 },
+		{ label: 'Stop', icon: Square, code: 128 },
+		{ label: 'Forward', icon: FastForward, code: 208 },
+		{ label: 'Record', icon: Circle, code: 167, cls: 'rec' },
 	],
 ];
 
@@ -341,7 +343,7 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 									press(k.code, held >= HOLD_MS ? held : 0);
 								}}
 							>
-								{k.label === 'Menü' ? t('Menü') : k.label}
+								{k.icon ? <k.icon size={18} strokeWidth={2.2} aria-label={k.label} /> : k.label === 'Menü' ? t('Menü') : k.label}
 							</button>
 						))}
 					</div>

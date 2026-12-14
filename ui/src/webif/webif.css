@@ -275,6 +275,12 @@ h3 {
 .wi-key.rec {
 	color: #ff6b6b;
 }
+.wi-key svg {
+	vertical-align: middle;
+}
+.wi-key.rec svg {
+	fill: currentColor;
+}
 .wi-key.red {
 	background: #c62828;
 }
