@@ -6,6 +6,19 @@
  * on the FIFO /tmp/evo-browser.cmd writes /tmp/evo-browser.screen for
  * evo-grab.
  *
+ * HbbTV: the interface posts {action: "open", url, onid, tsid, sid, lang,
+ * red} to the message handler "evoHbbtv" (or {action: "close"}); the
+ * application gets a view of its own above the interface (libwpe-hbbtv of
+ * wpe-browser), with a web process and network session of its own (a crash
+ * of the application leaves the interface alone, no cookies shared), evod's
+ * /api/hbbtv as its player and the local network out of its reach
+ * (hbbtv_filter_new: evod's API has no login). Its window lies above the
+ * interface's (wpebackend-stb: the next free nxpl client ID).
+ * While it is open the keys are the application's; MENU closes it, volume,
+ * mute and POWER stay the interface's. red: the channel's start
+ * application, which shows itself on red only, gets that key once loaded.
+ * Closed, the interface hears 'evo-hbbtv' {active: false}.
+ *
  *   evo-browser [--url URL] [--size WxH|auto]   (--gpu is ignored: always)
  *
  * --size auto (the default): from the HDMI video mode, 1920x1080 for
@@ -13,6 +26,7 @@
  * framebuffer's size instead.
  */
 #include <wpe/webkit.h>
+#include <wpe-hbbtv/hbbtv.h>
 #include <wpe-stb/wpe-stb.h>
 
 #include <dirent.h>
@@ -33,6 +47,13 @@ static GMainLoop *loop;
 static const char *url = "http://127.0.0.1:8090/";
 static gboolean ready, waiting;
 static guint retry_id;
+
+/* the HbbTV application, while one is open */
+static WebKitWebView *hbbtv;
+static WebKitUserContentFilter *hbbtv_filter;
+static gboolean hbbtv_red; /* red to the start application once it loaded */
+static guint hbbtv_red_id;
+static void hbbtv_close(void);
 
 /* ---- page -------------------------------------------------------- */
 
@@ -95,6 +116,25 @@ static GHashTable *devices; /* path -> struct device */
 
 static void send_key(int code, int value, const char *dev, double ms)
 {
+	if (hbbtv) {
+		switch (code) {
+		case KEY_MENU:
+			if (value == 1)
+				hbbtv_close();
+			return;
+		case KEY_POWER:
+			if (value == 1)
+				hbbtv_close();
+			break; /* and the interface's (standby) */
+		case KEY_VOLUMEUP:
+		case KEY_VOLUMEDOWN:
+		case KEY_MUTE:
+			break;
+		default:
+			hbbtv_view_key(hbbtv, code, value);
+			return;
+		}
+	}
 	if (!ready)
 		return;
 	struct timespec now;
@@ -233,7 +273,7 @@ static gboolean on_cmd(gint fd, GIOCondition c, gpointer d)
 	if (n > 0) {
 		buf[n] = 0;
 		if (strstr(buf, "screenshot"))
-			webkit_web_view_get_snapshot(view, WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_TRANSPARENT_BACKGROUND,
+			webkit_web_view_get_snapshot(hbbtv ? hbbtv : view, /* what is on top */ WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_TRANSPARENT_BACKGROUND,
 						     NULL, snapshot_done, NULL);
 	}
 	return G_SOURCE_CONTINUE;
@@ -264,6 +304,137 @@ static const char kConsoleJs[] =
 	"(function(){for(const l of ['info','log','warn','error']){const o=console[l];"
 	"console[l]=function(...a){try{webkit.messageHandlers.evolog.postMessage(l+': '+a.join(' '))}catch(e){}"
 	"return o.apply(console,a)}}})()";
+
+/* ---- HbbTV ---------------------------------------------------------- */
+
+static void notify_ui(gboolean active)
+{
+	char *js = g_strdup_printf("window.dispatchEvent(new CustomEvent('evo-hbbtv',{detail:{active:%s}}))", active ? "true" : "false");
+	webkit_web_view_evaluate_javascript(view, js, -1, NULL, NULL, NULL, NULL, NULL);
+	g_free(js);
+}
+
+static void hbbtv_close(void)
+{
+	if (!hbbtv)
+		return;
+	fprintf(stderr, "hbbtv: closed\n");
+	if (hbbtv_red_id)
+		g_source_remove(hbbtv_red_id);
+	hbbtv_red_id = 0;
+	WebKitWebView *v = hbbtv;
+	hbbtv = NULL;
+	hbbtv_view_stop_player(v);
+	g_object_unref(v);
+	notify_ui(FALSE);
+}
+
+static gboolean hbbtv_send_red(gpointer d)
+{
+	(void)d;
+	hbbtv_red_id = 0;
+	if (hbbtv) {
+		hbbtv_view_key(hbbtv, KEY_RED, 1);
+		hbbtv_view_key(hbbtv, KEY_RED, 0);
+	}
+	return G_SOURCE_REMOVE;
+}
+
+static void on_hbbtv_load(WebKitWebView *v, WebKitLoadEvent e, gpointer d)
+{
+	(void)d;
+	/* the start application shows itself on red: once it has its key
+	   handlers (a moment after the load) */
+	if (v == hbbtv && e == WEBKIT_LOAD_FINISHED && hbbtv_red) {
+		hbbtv_red = FALSE;
+		hbbtv_red_id = g_timeout_add(1000, hbbtv_send_red, NULL);
+	}
+}
+
+static void on_hbbtv_close(WebKitWebView *v, gpointer d)
+{
+	(void)d;
+	if (v == hbbtv)
+		hbbtv_close();
+}
+
+static int int_property(JSCValue *o, const char *name, int def)
+{
+	JSCValue *v = jsc_value_object_get_property(o, name);
+	int r = v && jsc_value_is_number(v) ? jsc_value_to_int32(v) : def;
+	if (v)
+		g_object_unref(v);
+	return r;
+}
+
+static char *string_property(JSCValue *o, const char *name)
+{
+	JSCValue *v = jsc_value_object_get_property(o, name);
+	char *r = v && jsc_value_is_string(v) ? jsc_value_to_string(v) : NULL;
+	if (v)
+		g_object_unref(v);
+	return r;
+}
+
+static void hbbtv_open(JSCValue *m)
+{
+	char *url = string_property(m, "url"), *lang = string_property(m, "lang");
+	if (!url || (!g_str_has_prefix(url, "http://") && !g_str_has_prefix(url, "https://"))) {
+		fprintf(stderr, "hbbtv: no http(s) url\n");
+		goto out;
+	}
+	if (!hbbtv_filter) {
+		/* without it the application could reach evod's API */
+		fprintf(stderr, "hbbtv: no content filter, not opened\n");
+		notify_ui(FALSE);
+		goto out;
+	}
+	hbbtv_close();
+	HbbtvOptions o = {0};
+	o.lang = lang;
+	o.onid = int_property(m, "onid", -1);
+	o.tsid = int_property(m, "tsid", -1);
+	o.sid = int_property(m, "sid", -1);
+	uint32_t w = 1280, h = 720;
+	wpe_stb_view_size(&w, &h);
+	o.view_width = w;
+	o.api_port = 8090;
+	o.api_path = "/api/hbbtv";
+	o.filter = hbbtv_filter;
+	/* the HbbTV size, nxpl scales each window to the display */
+	WebKitWebViewBackend *backend = webkit_web_view_backend_new(wpe_stb_view_backend_create(1280, 720), NULL, NULL);
+	hbbtv = hbbtv_view_new(backend, NULL, NULL, &o);
+	JSCValue *red = jsc_value_object_get_property(m, "red");
+	hbbtv_red = red && jsc_value_to_boolean(red);
+	if (red)
+		g_object_unref(red);
+	g_signal_connect(hbbtv, "load-changed", G_CALLBACK(on_hbbtv_load), NULL);
+	g_signal_connect(hbbtv, "close", G_CALLBACK(on_hbbtv_close), NULL);
+	fprintf(stderr, "hbbtv: %s (%d.%d.%d)%s\n", url, o.onid, o.tsid, o.sid, hbbtv_red ? ", red" : "");
+	webkit_web_view_load_uri(hbbtv, url);
+out:
+	g_free(url);
+	g_free(lang);
+}
+
+static void on_hbbtv_message(WebKitUserContentManager *m, JSCValue *v, gpointer d)
+{
+	(void)m; (void)d;
+	if (!jsc_value_is_object(v))
+		return;
+	char *action = string_property(v, "action");
+	if (action && !strcmp(action, "open"))
+		hbbtv_open(v);
+	else if (action && !strcmp(action, "close"))
+		hbbtv_close();
+	g_free(action);
+}
+
+static void on_filter(WebKitUserContentFilter *f, void *d)
+{
+	(void)d;
+	hbbtv_filter = f;
+}
 
 /* ---- main ---------------------------------------------------------- */
 
@@ -329,6 +500,9 @@ int main(int argc, char **argv)
 	WebKitUserContentManager *ucm = webkit_user_content_manager_new();
 	webkit_user_content_manager_register_script_message_handler(ucm, "evolog", NULL);
 	g_signal_connect(ucm, "script-message-received::evolog", G_CALLBACK(on_console), NULL);
+	webkit_user_content_manager_register_script_message_handler(ucm, "evoHbbtv", NULL);
+	g_signal_connect(ucm, "script-message-received::evoHbbtv", G_CALLBACK(on_hbbtv_message), NULL);
+	hbbtv_filter_new("/tmp/evo-browser.filters", on_filter, NULL);
 	WebKitUserScript *us = webkit_user_script_new(kConsoleJs, WEBKIT_USER_CONTENT_INJECT_TOP_FRAME,
 						     WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, NULL, NULL);
 	webkit_user_content_manager_add_script(ucm, us);
@@ -358,6 +532,7 @@ int main(int argc, char **argv)
 		g_free(p);
 	}
 	g_list_free(paths);
+	hbbtv_close();
 	g_object_unref(view);
 	return 0;
 }

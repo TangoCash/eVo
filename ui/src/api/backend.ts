@@ -64,6 +64,8 @@ export interface Backend {
 
 	// HbbTV applications of the live channel (module ait)
 	ait(): Promise<AitState>;
+	/** ends what an HbbTV application played, the live picture whole again (module player) */
+	hbbtvStop(): Promise<void>;
 
 	// picture in picture (module pip)
 	pip(): Promise<PipState>;

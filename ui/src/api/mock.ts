@@ -644,6 +644,7 @@ export function createMock(): Backend {
 			emit({ type: 'theme', theme, ...m });
 			return delay(themeState());
 		},
+		hbbtvStop: () => delay(undefined),
 		ait: () => {
 			const ch = channels.find((c) => c.id === currentId);
 			return delay(ch ? aitOf(ch) : { channelId: '', apps: [], autostart: null });

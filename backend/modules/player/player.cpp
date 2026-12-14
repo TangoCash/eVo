@@ -14,6 +14,15 @@
 // API: GET /playback, POST /playback/play {url, title, kind, start},
 // POST /playback/{pause,resume,toggle,stop},
 // POST /playback/seek {seconds, relative}, PUT /playback/audio {track}.
+//
+// The media of an HbbTV page (evo-browser's HbbTV view, the video script
+// of wpe-browser's libwpe-hbbtv): the routes neutrino has for it under
+// /api/v1/hbbtv, with its answers. GET /hbbtv {state, position, duration}
+// (ms; idle, playing, paused, ended, error), POST /hbbtv/play {url, start
+// ms}, /hbbtv/{pause,resume,stop}, /hbbtv/seek {position ms},
+// /hbbtv/window {x, y, width, height, page_width, page_height}; 204, and
+// nothing playing is not refused. A playback of kind "hbbtv"; stop ends
+// only that one.
 #include "module.h"
 #include "decoder.h"
 #include "eplayer.h"
@@ -319,6 +328,8 @@ private:
 			ep_.position(posMs, durMs);
 			ep_.stop();
 			playing_ = false;
+			if (r.kind == "hbbtv")
+				hbbtvEnd_ = reason == "ended" ? "ended" : "";
 			reopenLocked();
 		}
 		ctx_->log().info("Wiedergabe beendet (" + reason + ")");
@@ -459,9 +470,102 @@ private:
 				return Response::error(500, "playback", "Die Wiedergabe nimmt " + a + " nicht an");
 			return Response::json(playbackJson(status()));
 		});
+		hbbtvRoutes(h);
 		h.add("PUT", "/playback/audio", [this](const Request &r) {
 			if (!selectAudio(r.body.get("track", 0).asInt()))
 				return Response::error(409, "audio", "Tonspur nicht umschaltbar");
+			return Response::noContent();
+		});
+	}
+
+	// m_ held
+	bool hbbtvPlayingLocked() const { return playing_ && req_.kind == "hbbtv"; }
+
+	void hbbtvRoutes(evo::Router &h)
+	{
+		h.add("GET", "/hbbtv", [this](const Request &) {
+			std::lock_guard<std::mutex> l(m_);
+			Json::Value j;
+			int64_t pos = 0, dur = 0;
+			if (hbbtvPlayingLocked()) {
+				j["state"] = ep_.paused() ? "paused" : "playing";
+				ep_.position(pos, dur);
+			} else {
+				j["state"] = hbbtvEnd_.empty() ? "idle" : hbbtvEnd_;
+				if (hbbtvEnd_ == "error")
+					j["error"] = hbbtvError_;
+			}
+			j["position"] = (Json::Int64)pos;
+			j["duration"] = (Json::Int64)dur;
+			return Response::json(j);
+		});
+		h.add("POST", "/hbbtv/{action}", [this](const Request &r) {
+			const std::string a = r.params.at("action");
+			const Json::Value &b = r.body;
+			if (a == "play") {
+				PlayRequest p;
+				p.url = b.get("url", "").asString();
+				if (p.url.compare(0, 7, "http://") != 0 && p.url.compare(0, 8, "https://") != 0)
+					return Response::error(400, "bad-string", "url ist keine http- oder https-Adresse");
+				p.title = "HbbTV";
+				p.kind = "hbbtv";
+				p.startSeconds = std::max<int64_t>(0, b.get("start", 0).asInt64() / 1000);
+				{
+					std::lock_guard<std::mutex> l(m_);
+					hbbtvEnd_.clear();
+				}
+				std::string err;
+				if (!play(p, err)) {
+					std::lock_guard<std::mutex> l(m_);
+					hbbtvEnd_ = "error";
+					hbbtvError_ = err;
+					return Response::error(500, "playback", err);
+				}
+				return Response::noContent();
+			}
+			if (a == "stop") {
+				bool mine;
+				{
+					std::lock_guard<std::mutex> l(m_);
+					mine = hbbtvPlayingLocked();
+					hbbtvEnd_.clear();
+				}
+				// the live picture whole again (endPlayback does it too)
+				if (mine)
+					endPlayback("stopped");
+				std::lock_guard<std::mutex> l(m_);
+				video_.fullscreen();
+				return Response::noContent();
+			}
+			std::lock_guard<std::mutex> l(m_);
+			if (a == "window") {
+				double pw = b.get("page_width", 1280).asDouble(), ph = b.get("page_height", 720).asDouble();
+				double x = b.get("x", 0).asDouble(), y = b.get("y", 0).asDouble();
+				double w = b.get("width", 0).asDouble(), hh = b.get("height", 0).asDouble();
+				// none, or (almost) the whole page: the whole screen
+				if (pw <= 0 || ph <= 0 || w <= 0 || hh <= 0 || (w >= pw * 0.95 && hh >= ph * 0.95))
+					video_.fullscreen();
+				else
+					video_.window((int)(x * 720.0 / pw + 0.5), (int)(y * 576.0 / ph + 0.5), (int)(w * 720.0 / pw + 0.5),
+						      (int)(hh * 576.0 / ph + 0.5));
+				return Response::noContent();
+			}
+			if (a != "pause" && a != "resume" && a != "seek")
+				return Response::error(404, "unknown-action", "Unbekannte Aktion " + a);
+			if (!hbbtvPlayingLocked())
+				return Response::noContent();
+			if (a == "pause")
+				ep_.pause();
+			else if (a == "resume")
+				ep_.resume();
+			else {
+				int64_t sec = std::max<int64_t>(0, b.get("position", 0).asInt64() / 1000);
+				// libeplayer3 takes a seek only once it plays (watch())
+				if (std::chrono::steady_clock::now() - startedAt_ < std::chrono::milliseconds(1000))
+					pendingSeek_ = sec;
+				else
+					ep_.seek(sec, true);
+			}
 			return Response::noContent();
 		});
 	}
@@ -481,6 +585,8 @@ private:
 	PlayRequest req_;
 	int64_t pendingSeek_ = 0;
 	std::chrono::steady_clock::time_point startedAt_;
+	// how the last HbbTV playback ended: "" (stopped, never), ended, error
+	std::string hbbtvEnd_, hbbtvError_;
 
 	// watcher thread
 	std::mutex wm_;

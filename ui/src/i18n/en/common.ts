@@ -24,6 +24,7 @@ const en: Record<string, string> = {
 	'{name} zu den Favoriten hinzugefügt': '{name} added to favourites',
 	'Favoriten nicht gespeichert: {error}': 'Favourites not saved: {error}',
 	'Bild im Bild ist aus': 'Picture in picture is off',
+	'HbbTV gibt es nur im Browser des Receivers': "HbbTV only works in the receiver's browser",
 	// api/client.ts
 	'Die Box antwortet nicht': 'The box is not responding',
 	// App.tsx

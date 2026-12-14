@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
 import { getLang, setLang, t, type Lang } from './i18n';
-import type { AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
+import type { AitApp, AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
 
 export type Screen =
 	| { name: 'tv' }
@@ -46,6 +46,9 @@ interface AppState {
 	standby: boolean;
 	/** picture in picture (module pip); null without it */
 	pip: PipState | null;
+	/** an HbbTV application is open: evo-browser shows it in a view of its
+	 *  own above this page, which stays empty meanwhile */
+	hbbtv: boolean;
 
 	go(s: Screen): void;
 	back(): void;
@@ -61,6 +64,8 @@ interface AppState {
 	/** live TV and picture in picture change channels */
 	swapPip(): void;
 	toast(text: string, kind?: Toast['kind']): void;
+	/** one of the live channel's HbbTV applications (only in evo-browser) */
+	startHbbtv(app: AitApp): void;
 	refreshNowNext(): void;
 	setMetaInEpg(on: boolean): void;
 	/** after the favourites were saved elsewhere (Favorites screen) */
@@ -120,6 +125,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [toasts, setToasts] = useState<Toast[]>([]);
 	const [standby, setStandby] = useState(false);
 	const [pip, setPip] = useState<PipState | null>(null);
+	const [hbbtv, setHbbtv] = useState(false);
 	const pipActive = useRef(false);
 	const toastId = useRef(0);
 	const zapSeq = useRef(0);
@@ -304,6 +310,35 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		api.swapPip().catch((e) => toast(e.message, 'error'));
 	}, [api, pip, toast]);
 
+	// HbbTV: evo-browser opens the application in a view of its own above
+	// this page ("evoHbbtv", browser/main.c) and says 'evo-hbbtv' {active:
+	// false} once it is closed (MENU, the application's window.close()); what
+	// it played ends then, the live picture is whole again
+	useEffect(() => {
+		const onHbbtv = (e: Event) => {
+			if ((e as CustomEvent<{ active: boolean }>).detail?.active) return;
+			setHbbtv(false);
+			api.hbbtvStop().catch(() => undefined);
+		};
+		window.addEventListener('evo-hbbtv', onHbbtv);
+		return () => window.removeEventListener('evo-hbbtv', onHbbtv);
+	}, [api]);
+
+	const startHbbtv = useCallback(
+		(app: AitApp) => {
+			const handler = (window as unknown as { webkit?: { messageHandlers?: { evoHbbtv?: { postMessage(m: unknown): void } } } }).webkit?.messageHandlers?.evoHbbtv;
+			if (!handler) return toast(t('HbbTV gibt es nur im Browser des Receivers'));
+			// DVB channels: <source>-<onid>-<tsid>-<sid>, hexadecimal
+			const ids = /-([0-9a-f]+)-([0-9a-f]+)-([0-9a-f]+)$/.exec(current?.channel?.id ?? '');
+			const [onid, tsid, sid] = ids ? ids.slice(1).map((x) => parseInt(x, 16)) : [-1, -1, -1];
+			setHbbtv(true);
+			// the start application shows itself on red only: evo-browser
+			// hands it that key once it has loaded
+			handler.postMessage({ action: 'open', url: app.url, onid, tsid, sid, lang: lang === 'en' ? 'ENG' : 'DEU', red: app.control === 'autostart' });
+		},
+		[current?.channel?.id, lang, toast],
+	);
+
 	const value = useMemo<AppState>(
 		() => ({
 			api,
@@ -321,6 +356,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			toasts,
 			standby,
 			pip,
+			hbbtv,
+			startHbbtv,
 			go: (s) => setStack((st) => (st[st.length - 1].name === s.name ? [...st.slice(0, -1), s] : [...st, s])),
 			back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
 			toTv: () => setStack([{ name: 'tv' }]),
@@ -346,7 +383,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			},
 			lang,
 		}),
-		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, toast, loadNowNext],
+		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

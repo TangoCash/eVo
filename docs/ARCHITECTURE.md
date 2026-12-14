@@ -942,11 +942,47 @@ url, control autostart|present, profile, version, visibility, priority,
 boundaries}], autostart: URL|null}; event `ait` with the same, when the
 applications change and empty after a zap. The interface puts an "HbbTV"
 badge in the infobar and lists the applications in its details
-(feature `hbbtv`). Detection only: evo starts no application yet (under
-neutrino the hbbtv.lua plugin starts openhbbtvbrowser, which depends on
-neutrino's `/api/v1/hbbtv`). Checked on the hd51: Das Erste HD (8 apps,
+(feature `hbbtv`). Checked on the hd51: Das Erste HD (8 apps,
 start `http://itv.ard.de/ardstart/index.html`), ZDF HD (10), RTL HD (9),
 ProSieben and arte HD (1 each), none on Sky.
+
+### HbbTV applications: evo-browser's second view
+RED in live TV starts the channel's start application (else the first one
+offered): the interface posts `{action: "open", url, onid, tsid, sid, lang,
+red}` to evo-browser's message handler `evoHbbtv` (the DVB triple from the
+channel id `<source>-<onid>-<tsid>-<sid>`, hex) and hides itself (the root's
+`visibility: hidden`, `hbbtv` in the store). evo-browser opens the
+application in a view of its own, made by libwpe-hbbtv of wpe-browser
+(`<wpe-hbbtv/hbbtv.h>`, the scripts in `/usr/share/wpe-browser`): the
+polyfill's HbbTV/OIPF API, the XHTML type, the keys as HbbTV key events,
+`<video>` on the box's player. The view has a web process and network
+session of its own (a crashing application leaves the interface alone, no
+cookies shared) and a window above the interface's: wpebackend-stb gives
+each nxpl window the first free client ID, and with one in use nxpl gives
+no surface at all. `red`: the start application shows itself on red only,
+evo-browser hands it that key a second after it loaded.
+
+While it is open the keys are the application's; MENU closes it (POWER
+too, then on to the interface), volume and mute stay the interface's.
+Closed, evo-browser fires `evo-hbbtv` {active: false}; the interface shows
+itself again and posts `/api/hbbtv/stop`.
+
+The video: the player module has neutrino's routes of `/api/v1/hbbtv` under
+`/api/hbbtv` (`GET` {state idle|playing|paused|ended|error, position,
+duration} in ms; `POST /play {url, start}`, `/pause`, `/resume`, `/seek
+{position}`, `/stop`, `/window {x, y, width, height, page_width,
+page_height}`; 204, nothing playing is not refused): a playback of kind
+`hbbtv`, which `/stop` ends alone (the dvb module plays the channel again);
+a window of none or (almost) the whole page is the whole screen.
+
+evod's API has no login and the applications come from the internet:
+libwpe-hbbtv's content filter keeps the view away from `file:`, localhost,
+loopback, private and link-local addresses (checked: `fetch` to
+127.0.0.1:8090 and the box's LAN address fail, the internet answers); the
+player requests go through evo-browser, not the page. Checked on the hd51 at
+1080p50: ZDFinfo's start application with its bar, the ZDF mediathek
+(consent, navigation, a programme played on the video plane), MENU back to
+live TV. Memory: the application's web process about 55 MB (PSS) on top.
 
 ### Weather: the weather module
 The current weather for the home screen (`GET /api/weather`: `{location,

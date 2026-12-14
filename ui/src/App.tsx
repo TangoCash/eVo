@@ -91,7 +91,9 @@ function Shell() {
 	}, true, true);
 
 	return (
-		<div className="app">
+		// an HbbTV application lies above this page (its own view in
+		// evo-browser): nothing of the page shows through it meanwhile
+		<div className="app" style={app.hbbtv ? { visibility: 'hidden' } : undefined}>
 			<LiveTV active={screen.name === 'tv'} />
 			{screen.name === 'home' && <Home />}
 			{screen.name === 'guide' && <Guide channelId={screen.channelId} search={screen.search} />}

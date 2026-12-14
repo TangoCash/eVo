@@ -117,7 +117,7 @@ Astra 19.2E, OSCam), and what is still missing.
 
 | Module | Works | Not yet |
 |---|---|---|
-| `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 | – |
+| `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3, the media of HbbTV applications (`/api/hbbtv`) | – |
 | `logos` | neutrino's logos by its rules (name, special name, channel id, enigma2 picon names), evo's own directory first; 640 of 2896 TV channels on the test box | a settings page for the directories; neutrino's event logos; downloading logos |
 | `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists; a scan's channels merged in (`applyScan`: numbers kept, neutrino's provider lists grown) | – |
 | `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched | cable and terrestrial scan (the dialog offers them, the API answers 501); neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
@@ -132,7 +132,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
 | `theme` | five themes (eVo, Glut, Nordlicht; Cupertino and Borg also with their own layout, Borg with its own fonts), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
 | `help` | HELP explains the place the user is at (40 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
-| `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | starting an application (no HbbTV browser under evo yet); DSMCC object carousels |
+| `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | DSMCC object carousels (the applications run in evo-browser's HbbTV view, ARCHITECTURE.md) |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
 | `network` | DHCP or static (ifupdown) | WLAN |
