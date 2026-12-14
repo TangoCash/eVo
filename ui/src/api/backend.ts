@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -51,6 +51,9 @@ export interface Backend {
 	addTimer(t: { type: Timer['type']; channelId: string; eventId?: string; start: number; end: number; title: string; repeat: Timer['repeat'] }): Promise<Timer>;
 	deleteTimer(id: string): Promise<void>;
 	recordNow(): Promise<void>;
+	/** pause live TV (timeshift); end it: back to live */
+	startTimeshift(): Promise<TimeshiftState>;
+	stopTimeshift(): Promise<void>;
 
 	// neutrino's lists and settings into evo's own files
 	neutrinoImportInfo(): Promise<NeutrinoImportInfo>;

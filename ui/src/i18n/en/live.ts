@@ -54,6 +54,12 @@ const en: Record<string, string> = {
 	'Wiedergabe': 'Playback',
 	'Live-Stream': 'Live stream',
 	'◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende': '◀ ▶ 15 s / 30 s · ▲ ▼ 5 min · Play: pause · Stop / Back: end',
+	'◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: zu Live': '◀ ▶ 15 s / 30 s · ▲ ▼ 5 min · Play: pause · Stop / Back: to live',
+	'Timeshift · {name}': 'Timeshift · {name}',
+	'{t} hinter Live': '{t} behind live',
+	'Zurück zu Live': 'Back to live',
+	'Timeshift ist nicht verfügbar': 'Timeshift is not available',
+	'Timeshift gibt es in der Vorschau nicht': 'No timeshift in the preview',
 
 	// ChannelList
 	'Keine Anbieter-Listen – sie kommen mit dem Suchlauf (bouquets.xml)': 'No provider lists – they come with the channel scan (bouquets.xml)',

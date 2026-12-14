@@ -18,7 +18,7 @@ namespace services {
 struct PlayRequest {
 	/** file path or http(s)/… address */
 	std::string url;
-	/** "recording" | "media" | "iptv": what the interface shows */
+	/** "recording" | "media" | "iptv" | "timeshift": what the interface shows */
 	std::string kind = "media";
 	std::string title;
 	/** for kind "iptv": the channel (as GET /channels/{id} gives it) */
@@ -29,6 +29,12 @@ struct PlayRequest {
 	int64_t startSeconds = 0;
 	/** who asked (recording id, path): given back in the status */
 	std::string ref;
+	/** a file still being written (timeshift), since this Unix time:
+	 *  libeplayer3 waits at its end for more, the duration is the time
+	 *  since, the position counts from the first picture */
+	int64_t growingSince = 0;
+	/** pause once the first picture is there (timeshift: live TV stands still) */
+	bool startPaused = false;
 };
 
 struct PlaybackStatus {
@@ -46,7 +52,7 @@ public:
 	virtual void stopPlayback() = 0;
 	virtual PlaybackStatus status() = 0;
 	/** what plays, shaped like GET /current: state "recording" | "media" |
-	 *  "iptv", channel (iptv) or null, audio tracks, playback {kind, title,
+	 *  "iptv" | "timeshift", channel (iptv, timeshift) or null, audio tracks, playback {kind, title,
 	 *  ref, paused, position, duration} in seconds */
 	virtual Json::Value currentJson() = 0;
 	/** audio track (index as in currentJson's audio.tracks) */

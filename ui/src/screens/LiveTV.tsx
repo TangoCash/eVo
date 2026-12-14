@@ -12,6 +12,7 @@
  *   green            audio track            yellow         switch source
  *   blue             quick menu (guide, recordings, media, IPTV, favourites, settings)
  *   REC              record (to the programme's end)
+ *   PLAY/PAUSE       timeshift: live TV stands still, then plays delayed
  *
  *   PIP (⏮)           picture in picture on/off   PIP swap (⏭)   swap it with live TV
  *
@@ -127,6 +128,20 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 
 	const seek = (sec: number) => {
 		const label = `${sec < 0 ? '−' : '+'}${Math.abs(sec) >= 60 ? t('{n} Min.', { n: Math.abs(sec) / 60 }) : `${Math.abs(sec)} s`}`;
+		// timeshift: forward up to live TV ends it (back to live), as neutrino
+		if (playback?.kind === 'timeshift' && sec > 0) {
+			api.playback()
+				.then((p) => {
+					if ((p.position ?? 0) + sec >= (p.duration ?? 0) - 5) {
+						app.toast(t('Zurück zu Live'));
+						return api.stopPlayback();
+					}
+					showPbar(label);
+					return api.seek(sec).then(() => undefined);
+				})
+				.catch((e) => app.toast(e.message, 'error'));
+			return;
+		}
 		showPbar(label);
 		api.seek(sec).catch((e) => app.toast(e.message, 'error'));
 	};
@@ -278,6 +293,12 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 			case 'pipSwap':
 				if (!app.has('pip')) return app.toast(t('Bild im Bild ist nicht verfügbar')), true;
 				app.swapPip();
+				return true;
+			case 'playPause':
+				// timeshift: the picture stands still, the channel goes on into a buffer
+				if (!app.has('recordings')) return app.toast(t('Timeshift ist nicht verfügbar')), true;
+				setBanner('off');
+				api.startTimeshift().catch((e) => app.toast(e.message, 'error'));
 				return true;
 			case 'record':
 				if (!app.has('recordings')) return app.toast(t('Aufnahmen sind nicht verfügbar')), true;

@@ -82,6 +82,13 @@
 	flex: none;
 	width: 6rem;
 	text-align: right;
+	white-space: nowrap;
+}
+
+/* timeshift: "−0:56 hinter Live" */
+.pbar__left--wide {
+	width: auto;
+	min-width: 6rem;
 }
 
 .pbar__keys {

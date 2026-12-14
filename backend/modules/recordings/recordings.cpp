@@ -18,6 +18,16 @@
 // Playing goes through the player module (service "playback"); where it
 // stopped comes back with its "playback" event and is the resume position.
 //
+// Timeshift (POST /timeshift, PAUSE on live TV): the live channel is
+// recorded like a recording (its tuner shared, the softcam on its demux)
+// into "<timeshiftDir>/timeshift.ts" (default "<dir>/.timeshift") and
+// played from there as it grows (kind "timeshift", libeplayer3's
+// progressive mode), standing still on the first picture: live TV pauses.
+// Play goes on delayed, the seek keys move within what is recorded. When
+// that playback ends — STOP/BACK, a zap (live TV takes the decoders back)
+// — the recording ends and the file is deleted. GET /timeshift {active,
+// channelId, start, seconds}; DELETE /timeshift ends it.
+//
 // Locking: m_ guards the lists and is never held while calling another
 // module (dvb, player), whose events may come back into this module.
 #include "module.h"
@@ -292,6 +302,7 @@ public:
 		}
 		for (auto &id : ids)
 			stopRecording(id, "", false);
+		stopTimeshift();
 	}
 
 private:
@@ -524,28 +535,7 @@ private:
 		// scrambled: the softcam descrambles it on the recording's demux
 		if (!a->pmt.caids.empty()) {
 			a->ca = true;
-			Json::Value e;
-			e["id"] = r.id;
-			e["active"] = true;
-			e["channelId"] = c.id;
-			e["name"] = c.name + " (Aufnahme)";
-			e["adapter"] = a->lease.adapter;
-			e["demux"] = a->lease.demux;
-			e["pmtPid"] = a->pmtPid;
-			e["sid"] = c.sid;
-			e["onid"] = c.tp.onid;
-			e["tsid"] = c.tp.tsid;
-			e["sat"] = c.tp.isSat();
-			e["cable"] = c.tp.delivery == evo::services::Transponder::Delivery::DvbC;
-			e["orbitalPosition"] = c.tp.orbitalPosition;
-			static const char *hx = "0123456789abcdef";
-			std::string h;
-			for (uint8_t b : pmtSec) {
-				h += hx[b >> 4];
-				h += hx[b & 15];
-			}
-			e["section"] = h;
-			ctx_->events().publish("ca-service", e);
+			publishCaService(r.id, c, *a, pmtSec, c.name + " (Aufnahme)");
 		}
 		writeInfo(r);
 		writeNeutrinoXml(r, *a);
@@ -558,6 +548,175 @@ private:
 		recId = r.id;
 		ctx_->events().publish("recordings", Json::Value(Json::objectValue));
 		return true;
+	}
+
+	/* -------------------------------------------------------- timeshift */
+
+	std::string timeshiftDir()
+	{
+		std::lock_guard<std::mutex> l(m_);
+		std::string d = settings_.get("timeshiftDir", "").asString();
+		return d.empty() ? dir_ + "/.timeshift" : d;
+	}
+
+	/** the live channel recorded into the buffer and played from there,
+	 *  paused; false + reason */
+	bool startTimeshift(std::string &err)
+	{
+		std::lock_guard<std::mutex> op(tsOp_);
+		{
+			std::lock_guard<std::mutex> l(tsm_);
+			if (ts_)
+				return true; // runs already
+		}
+		std::string ch;
+		{
+			std::lock_guard<std::mutex> l(cm_);
+			ch = liveChannel_;
+		}
+		Channel c;
+		if (ch.empty() || !channels_->find(ch, c)) {
+			err = "Es läuft kein Sender";
+			return false;
+		}
+		if (c.source == "iptv") {
+			err = "Timeshift gibt es für IPTV-Sender noch nicht";
+			return false;
+		}
+		if (!tuners_) {
+			err = "Ohne das Modul dvb kein Timeshift";
+			return false;
+		}
+		const std::string dir = timeshiftDir();
+		if (!isDir(dir) && mkdir(dir.c_str(), 0755) != 0) {
+			err = "Timeshift-Verzeichnis " + dir + " fehlt (Festplatte?)";
+			return false;
+		}
+		struct statvfs v;
+		if (statvfs(dir.c_str(), &v) == 0 && (uint64_t)v.f_bavail * v.f_frsize < (1ull << 30)) {
+			err = "Kein Platz für Timeshift auf " + dir;
+			return false;
+		}
+		auto a = std::make_unique<Active>();
+		if (!tuners_->leaseRecording(c.tp, a->lease, err))
+			return false;
+		std::vector<uint8_t> pmtSec;
+		if (!evo::rec::readService(a->lease.adapter, a->lease.demux, c.sid, a->pmtPid, a->pmt, pmtSec, err)) {
+			tuners_->releaseRecording(a->lease);
+			return false;
+		}
+		const std::string path = dir + "/timeshift.ts";
+		unlink(path.c_str());
+		a->rec = std::make_unique<evo::rec::TsRecorder>();
+		if (!a->rec->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), path, err)) {
+			tuners_->releaseRecording(a->lease);
+			return false;
+		}
+		const int64_t since = now();
+		a->recId = "timeshift";
+		if (!a->pmt.caids.empty()) {
+			a->ca = true;
+			publishCaService("timeshift", c, *a, pmtSec, c.name + " (Timeshift)");
+		}
+		// some data first: libeplayer3 probes the file's start
+		for (int i = 0; i < 40 && a->rec->running() && a->rec->bytes() < (512u << 10); i++)
+			usleep(100000);
+		evo::services::PlayRequest p;
+		p.url = path;
+		p.kind = "timeshift";
+		p.title = c.name;
+		p.ref = "timeshift";
+		p.growingSince = since;
+		p.startPaused = true;
+		p.channel["id"] = c.id;
+		p.channel["name"] = c.name;
+		p.channel["source"] = c.source;
+		p.channel["radio"] = c.radio;
+		p.channel["number"] = c.number;
+		{
+			std::lock_guard<std::mutex> l(tsm_);
+			ts_ = std::move(a);
+			tsChannel_ = c.id;
+			tsPath_ = path;
+			tsSince_ = since;
+		}
+		if (!playback_->play(p, err)) {
+			stopTimeshift();
+			return false;
+		}
+		ctx_->log().info("Timeshift: " + c.name + " → " + path);
+		return true;
+	}
+
+	/** ends the buffer's recording and deletes it (the playback has ended
+	 *  or is stopped here) */
+	void stopTimeshift()
+	{
+		std::unique_ptr<Active> a;
+		std::string path;
+		{
+			std::lock_guard<std::mutex> l(tsm_);
+			a = std::move(ts_);
+			path = tsPath_;
+			tsChannel_.clear();
+			tsSince_ = 0;
+		}
+		if (!a)
+			return;
+		auto st = playback_->status();
+		if (st.active && st.kind == "timeshift")
+			playback_->stopPlayback(); // its event comes back here: nothing left then
+		a->rec->stop();
+		if (a->ca) {
+			Json::Value e;
+			e["id"] = "timeshift";
+			e["active"] = false;
+			ctx_->events().publish("ca-service", e);
+		}
+		if (tuners_)
+			tuners_->releaseRecording(a->lease);
+		unlink(path.c_str());
+		ctx_->log().info("Timeshift beendet (" + std::to_string(a->rec->bytes() >> 20) + " MB)");
+	}
+
+	Json::Value timeshiftJson()
+	{
+		std::lock_guard<std::mutex> l(tsm_);
+		Json::Value j;
+		j["active"] = ts_ != nullptr;
+		if (ts_) {
+			j["channelId"] = tsChannel_;
+			j["start"] = (Json::Int64)tsSince_;
+			j["seconds"] = (Json::Int64)(now() - tsSince_);
+		}
+		return j;
+	}
+
+	/** a service on a demux of its own to the CA modules (event "ca-service") */
+	void publishCaService(const std::string &id, const Channel &c, const Active &a, const std::vector<uint8_t> &pmtSec, const std::string &name)
+	{
+		Json::Value e;
+		e["id"] = id;
+		e["active"] = true;
+		e["channelId"] = c.id;
+		e["name"] = name;
+		e["adapter"] = a.lease.adapter;
+		e["demux"] = a.lease.demux;
+		e["pmtPid"] = a.pmtPid;
+		e["sid"] = c.sid;
+		e["onid"] = c.tp.onid;
+		e["tsid"] = c.tp.tsid;
+		e["sat"] = c.tp.isSat();
+		e["cable"] = c.tp.delivery == evo::services::Transponder::Delivery::DvbC;
+		e["orbitalPosition"] = c.tp.orbitalPosition;
+		static const char *hx = "0123456789abcdef";
+		std::string h;
+		for (uint8_t b : pmtSec) {
+			h += hx[b >> 4];
+			h += hx[b & 15];
+		}
+		e["section"] = h;
+		ctx_->events().publish("ca-service", e);
 	}
 
 	/** ends a running recording; `failure` when it ends by an error */
@@ -746,6 +905,11 @@ private:
 
 	void onPlayback(const Json::Value &e)
 	{
+		// the timeshift's playback ended (stop, zap, error): its recording too
+		if (!e.get("active", false).asBool() && e.get("kind", "").asString() == "timeshift") {
+			stopTimeshift();
+			return;
+		}
 		if (e.get("active", false).asBool() || e.get("kind", "").asString() != "recording")
 			return;
 		std::string id = e.get("ref", "").asString();
@@ -798,6 +962,17 @@ private:
 	void routes(evo::Router &h)
 	{
 		h.add("GET", "/recordings", [this](const Request &) { return Response::json(listJson()); });
+		h.add("GET", "/timeshift", [this](const Request &) { return Response::json(timeshiftJson()); });
+		h.add("POST", "/timeshift", [this](const Request &) {
+			std::string err;
+			if (!startTimeshift(err))
+				return Response::error(409, "timeshift", err);
+			return Response::json(timeshiftJson());
+		});
+		h.add("DELETE", "/timeshift", [this](const Request &) {
+			stopTimeshift();
+			return Response::noContent();
+		});
 		h.add("POST", "/recordings/rescan", [this](const Request &) {
 			scan();
 			ctx_->events().publish("recordings", Json::Value(Json::objectValue));
@@ -808,6 +983,11 @@ private:
 			if (ch.empty()) {
 				std::lock_guard<std::mutex> l(cm_);
 				ch = liveChannel_;
+			}
+			if (ch.empty()) {
+				// in timeshift: the channel it buffers
+				std::lock_guard<std::mutex> l(tsm_);
+				ch = tsChannel_;
 			}
 			if (ch.empty())
 				return Response::error(409, "no-channel", "Es läuft kein Sender");
@@ -1027,6 +1207,11 @@ private:
 
 	std::mutex cm_;
 	std::string liveChannel_;
+	// timeshift: its recording and channel (under tsm_), one start at a time (tsOp_)
+	std::mutex tsm_, tsOp_;
+	std::unique_ptr<Active> ts_;
+	std::string tsChannel_, tsPath_;
+	int64_t tsSince_ = 0;
 };
 
 } // namespace

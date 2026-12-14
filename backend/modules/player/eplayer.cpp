@@ -14,6 +14,7 @@ extern PlaybackHandler_t PlaybackHandler;
 extern ContainerHandler_t ContainerHandler;
 extern ManagerHandler_t ManagerHandler;
 extern int32_t ffmpeg_av_dict_set(const char *key, const char *value, int32_t flags);
+extern void progressive_playback_set(int32_t val);
 }
 #endif
 
@@ -97,10 +98,13 @@ bool EPlayer::available()
 	return true;
 }
 
-bool EPlayer::start(const std::string &url, const std::string &headers, std::string &error)
+bool EPlayer::start(const std::string &url, const std::string &headers, bool growing, std::string &error)
 {
 	if (active_)
 		stop();
+	// a growing file: at its end the read waits for more instead of ending
+	// (libeplayer3's buff_ffmpeg.c read wrapper, as neutrino's timeshift)
+	progressive_playback_set(growing ? 1 : 0);
 	Context_t *p = ctx();
 	std::string file = url;
 	if (!file.empty() && file[0] == '/')
@@ -246,7 +250,7 @@ bool EPlayer::available()
 	return false;
 }
 
-bool EPlayer::start(const std::string &, const std::string &, std::string &error)
+bool EPlayer::start(const std::string &, const std::string &, bool, std::string &error)
 {
 	error = "Ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe";
 	return false;

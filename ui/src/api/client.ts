@@ -93,6 +93,8 @@ export function createClient(base = '', token = ''): Backend {
 		addTimer: (t) => post(b('/api/timers'), t),
 		deleteTimer: (id) => del(b(`/api/timers/${id}`)),
 		recordNow: () => post(b('/api/recordings/now')),
+		startTimeshift: () => post(b('/api/timeshift'), {}),
+		stopTimeshift: () => del(b('/api/timeshift')),
 		neutrinoImportInfo: () => get(b('/api/channels/import')),
 		importFromNeutrino: (part, mode) => post(b(`/api/${part}/import`), { mode }),
 		ait: () => get(b('/api/ait')),

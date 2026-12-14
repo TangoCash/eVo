@@ -761,7 +761,24 @@ timer publishes `zap-request` {channel}, which dvb zaps on its worker.
 Playing goes through service `playback` from the resume position; the
 `playback` end event brings the position back (to the end = seen).
 
-Not yet: recording IPTV channels, timeshift, cutting, following a moved
+Timeshift (PLAY/PAUSE on live TV, `POST /api/timeshift`): the live
+channel is recorded like a recording — `leaseRecording` shares the live
+tuner, the softcam gets it on the recording's demux (`ca-service` id
+"timeshift") — into `<timeshiftDir>/timeshift.ts` (setting, default
+`<dir>/.timeshift`; 1 GB free needed), and once 512 KB are there the
+player plays it with `growingSince`: libeplayer3's progressive mode
+(`progressive_playback_set`, its read wrapper waits at the end of the file
+instead of ending, as neutrino's timeshift), the position from the first
+picture (a TS's PTS is absolute), the duration = the time since the buffer
+began, `startPaused`: it stands still on the first picture. PLAY goes on
+delayed, the seek keys move within the buffer, the bar says how far
+behind live. The playback's end (STOP/BACK, a zap: live TV takes the
+decoders back, an error) ends the recording, frees the tuner and deletes
+the file; dvb plays live again. REC in timeshift records the buffered
+channel.
+
+Not yet: recording IPTV channels, timeshift for IPTV and a buffer that
+drops its oldest part (it grows until stopped), cutting, following a moved
 programme by its event id.
 
 ### Picture in picture: the pip module

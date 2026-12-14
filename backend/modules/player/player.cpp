@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -174,10 +175,12 @@ public:
 			video_.close();
 			audio_.close();
 			audio_.setDeviceAccess(false);
-			ok = ep_.start(r.url, r.headers, error);
+			ok = ep_.start(r.url, r.headers, r.growingSince > 0, error);
 			if (ok) {
 				playing_ = true;
 				req_ = r;
+				ptsBase_ = -1;
+				pausedOnce_ = false;
 				pendingSeek_ = std::max<int64_t>(0, r.startSeconds);
 				startedAt_ = std::chrono::steady_clock::now();
 				audio_.setVolume(volume_);
@@ -215,7 +218,7 @@ public:
 			return j;
 		}
 		PlaybackStatus s = statusLocked();
-		j["state"] = s.kind == "iptv" || s.kind == "recording" ? s.kind : "media";
+		j["state"] = s.kind == "iptv" || s.kind == "recording" || s.kind == "timeshift" ? s.kind : "media";
 		j["channel"] = s.channel.isObject() ? s.channel : Json::Value(Json::nullValue);
 		int cur = 0;
 		auto tracks = ep_.audioTracks(cur);
@@ -272,8 +275,21 @@ private:
 		s.ref = req_.ref;
 		s.url = req_.url;
 		s.channel = req_.channel;
-		ep_.position(s.positionMs, s.durationMs);
+		positionLocked(s.positionMs, s.durationMs);
 		return s;
+	}
+
+	/** libeplayer3's position; for a growing file from its first picture
+	 *  (the PTS of a TS is absolute) and the time it has been written (m_ held) */
+	void positionLocked(int64_t &posMs, int64_t &durMs)
+	{
+		ep_.position(posMs, durMs);
+		if (req_.growingSince <= 0)
+			return;
+		if (ptsBase_ < 0 && posMs > 0)
+			ptsBase_ = posMs;
+		posMs = ptsBase_ < 0 ? 0 : std::max<int64_t>(0, posMs - ptsBase_);
+		durMs = std::max<int64_t>(posMs, ((int64_t)time(nullptr) - req_.growingSince) * 1000);
 	}
 
 	static Json::Value playbackJson(const PlaybackStatus &s)
@@ -325,7 +341,7 @@ private:
 			if (!playing_)
 				return;
 			r = req_;
-			ep_.position(posMs, durMs);
+			positionLocked(posMs, durMs);
 			ep_.stop();
 			playing_ = false;
 			if (r.kind == "hbbtv")
@@ -357,6 +373,15 @@ private:
 					if (pendingSeek_ > 0 && std::chrono::steady_clock::now() - startedAt_ > std::chrono::milliseconds(1000)) {
 						ep_.seek(pendingSeek_, true);
 						pendingSeek_ = 0;
+					}
+					// timeshift: stand still on the first picture
+					if (req_.startPaused && !pausedOnce_) {
+						int64_t pos = 0, dur = 0;
+						ep_.position(pos, dur);
+						if (pos > 0 || std::chrono::steady_clock::now() - startedAt_ > std::chrono::seconds(3)) {
+							ep_.pause();
+							pausedOnce_ = true;
+						}
 					}
 					ended = ep_.ended();
 				}
@@ -584,6 +609,8 @@ private:
 	bool playing_ = false;
 	PlayRequest req_;
 	int64_t pendingSeek_ = 0;
+	int64_t ptsBase_ = -1;    // growing file: the first picture's position
+	bool pausedOnce_ = false; // startPaused done
 	std::chrono::steady_clock::time_point startedAt_;
 	// how the last HbbTV playback ended: "" (stopped, never), ended, error
 	std::string hbbtvEnd_, hbbtvError_;

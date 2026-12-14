@@ -112,6 +112,12 @@
 					},
 					{
 						"keys": [
+							"playPause"
+						],
+						"text": "Timeshift: Bild anhalten, der Sender läuft zeitversetzt weiter"
+					},
+					{
+						"keys": [
 							"volume",
 							"mute"
 						],
@@ -373,7 +379,7 @@
 			},
 			"tv/playback": {
 				"title": "Wiedergabe",
-				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen.",
+				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen. Läuft Timeshift, gilt dasselbe; Stop oder Zurück springt zurück zu Live und verwirft den Puffer.",
 				"keys": [
 					{
 						"keys": [
@@ -2436,6 +2442,12 @@
 					},
 					{
 						"keys": [
+							"playPause"
+						],
+						"text": "timeshift: pause the picture, the channel goes on delayed"
+					},
+					{
+						"keys": [
 							"volume",
 							"mute"
 						],
@@ -2697,7 +2709,7 @@
 			},
 			"tv/playback": {
 				"title": "Playback",
-				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused.",
+				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused. In timeshift the same keys work; Stop or Back return to live and drop the buffer.",
 				"keys": [
 					{
 						"keys": [

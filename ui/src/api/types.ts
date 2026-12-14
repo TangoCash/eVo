@@ -63,12 +63,12 @@ export interface Signal {
 	ber: number;
 }
 
-export type PlayState = 'live' | 'iptv' | 'recording' | 'media' | 'none';
+export type PlayState = 'live' | 'iptv' | 'recording' | 'media' | 'none' | 'timeshift';
 
 /** a file or stream that plays (player module, libeplayer3); seconds */
 export interface PlaybackInfo {
 	active: boolean;
-	kind?: 'recording' | 'media' | 'iptv';
+	kind?: 'recording' | 'media' | 'iptv' | 'timeshift';
 	title?: string;
 	/** recording id or path, as the caller gave it */
 	ref?: string;
@@ -76,6 +76,15 @@ export interface PlaybackInfo {
 	position?: number;
 	/** 0: unknown (live stream) */
 	duration?: number;
+}
+
+/** live TV paused and played delayed from a buffer on the disk */
+export interface TimeshiftState {
+	active: boolean;
+	channelId?: string;
+	/** Unix time the buffer began */
+	start?: number;
+	seconds?: number;
 }
 
 export interface Current {

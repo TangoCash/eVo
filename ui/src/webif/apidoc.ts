@@ -239,6 +239,19 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: 'Recording[]',
 		note: 'Publishes event "recordings".',
 	},
+	'GET /api/timeshift': {
+		summary: 'Timeshift: whether live TV is paused into the buffer.',
+		answer: '{ active, channelId?, start? (Unix s), seconds? }',
+	},
+	'POST /api/timeshift': {
+		summary: 'Pause live TV: the live channel is recorded into <timeshiftDir>/timeshift.ts and played from there (kind "timeshift"), paused on the first picture.',
+		answer: '{ active, channelId, start, seconds }; 409 no channel, IPTV, no disk space',
+		note: 'Play/pause and seek through /api/playback; the playback\'s end (stop, zap) ends the buffer and deletes it.',
+	},
+	'DELETE /api/timeshift': {
+		summary: 'End the timeshift: back to live TV, the buffer deleted.',
+		answer: '204',
+	},
 	'POST /api/recordings/now': {
 		summary: 'Record a channel now.',
 		body: { channel: 'string, optional: channel id (default: the live channel)', minutes: 'number, optional: length' },

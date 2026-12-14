@@ -800,6 +800,8 @@ export function createMock(): Backend {
 			emit({ type: 'timers' });
 			await delay(null);
 		},
+		startTimeshift: () => Promise.reject(new ApiError(409, 'timeshift', 'Timeshift gibt es in der Vorschau nicht')),
+		stopTimeshift: () => delay(undefined),
 		async recordNow() {
 			const ch = channels.find((c) => c.id === currentId)!;
 			const ev = eventsFor(ch.id).find((e) => e.start <= now() && e.start + e.duration > now());

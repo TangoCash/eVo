@@ -3,7 +3,7 @@
  * while it shows; LiveTV shows it after each key and keeps it while paused.
  */
 import { useEffect, useState } from 'react';
-import { Film, HardDrive, Pause, Play, Tv } from 'lucide-react';
+import { Film, HardDrive, History, Pause, Play, Tv } from 'lucide-react';
 import type { PlaybackInfo } from '../api/types';
 import { useApp } from '../lib/store';
 import { Progress } from '../components/display';
@@ -40,13 +40,15 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 
 	const pos = pb.position ?? 0;
 	const dur = pb.duration ?? 0;
-	const Icon = pb.kind === 'recording' ? HardDrive : pb.kind === 'iptv' ? Tv : Film;
+	const Icon = pb.kind === 'recording' ? HardDrive : pb.kind === 'iptv' ? Tv : pb.kind === 'timeshift' ? History : Film;
+	// timeshift: the buffer so far, how far behind live TV
+	const ts = pb.kind === 'timeshift';
 	return (
 		<div className="pbar">
 			<div className="pbar__panel">
 				<div className="pbar__head">
 					<Icon className="pbar__kind" />
-					<span className="pbar__title">{pb.title || t('Wiedergabe')}</span>
+					<span className="pbar__title">{ts ? t('Timeshift · {name}', { name: pb.title ?? '' }) : pb.title || t('Wiedergabe')}</span>
 					{note && <span className="pbar__note">{note}</span>}
 					{pb.paused ? <Pause className="pbar__state" /> : <Play className="pbar__state" />}
 				</div>
@@ -55,12 +57,12 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 						<span className="pbar__time num">{clock(pos)}</span>
 						<Progress value={pos / dur} className="pbar__progress" />
 						<span className="pbar__time num">{clock(dur)}</span>
-						<span className="pbar__left muted num">−{clock(dur - pos)}</span>
+						<span className={`pbar__left muted num ${ts ? 'pbar__left--wide' : ''}`}>{ts ? t('{t} hinter Live', { t: `−${clock(dur - pos)}` }) : `−${clock(dur - pos)}`}</span>
 					</div>
 				) : (
 					<div className="pbar__line muted">{t('Live-Stream')}</div>
 				)}
-				<div className="pbar__keys muted">{t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende')}</div>
+				<div className="pbar__keys muted">{ts ? t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: zu Live') : t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende')}</div>
 			</div>
 		</div>
 	);
