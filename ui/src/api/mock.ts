@@ -581,12 +581,12 @@ export function createMock(): Backend {
 				? [{ id: 'all-radio', name: 'Alle Radiosender', kind: 'all', radio: true, count: bouquetChannels('all-radio').length }]
 				: [
 						{ id: 'fav', name: 'Favoriten', kind: 'favorites', radio: false, count: favorites.length },
-						{ id: 'all-tv', name: 'Alle Sender', kind: 'all', radio: false, count: bouquetChannels('all-tv').length },
 						{ id: 'src-sat', name: 'Satellit', kind: 'provider', source: 'sat', radio: false, count: bouquetChannels('src-sat').length },
 						{ id: 'src-cable', name: 'Kabel', kind: 'provider', source: 'cable', radio: false, count: bouquetChannels('src-cable').length },
 						{ id: 'src-terrestrial', name: 'DVB-T2', kind: 'provider', source: 'terrestrial', radio: false, count: bouquetChannels('src-terrestrial').length },
 						{ id: 'src-iptv', name: 'IPTV', kind: 'iptv', source: 'iptv', radio: false, count: bouquetChannels('src-iptv').length },
 						...userBouquets.map((u) => ({ id: u.id, name: u.name, kind: 'user' as const, radio: false, count: u.ids.length })),
+						{ id: 'all-tv', name: 'Alle Sender', kind: 'all', radio: false, count: bouquetChannels('all-tv').length },
 					];
 			return delay(list);
 		},

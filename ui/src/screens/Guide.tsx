@@ -24,7 +24,7 @@ import { EventDetails } from './EventDetails';
 import { dayLabel, hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
-import { bouquetName, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
+import { bouquetName, groupOf, inGroup, type BouquetGroup, listOf } from '../lib/bouquets';
 import './Guide.css';
 
 const ROW = 4.5; // rem
@@ -81,11 +81,15 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 
 	// lists, then the channels of the chosen one
 	useEffect(() => {
-		api.bouquets(false).then((l) => {
+		api.bouquets(false).then(async (l) => {
 			setBouquets(l);
+			// the list of the channel on air, else favourites, else all
+			const ch = app.current?.channel;
+			const own = ch && !ch.radio ? await listOf(api, ch, l) : undefined;
 			const fav = l.find((b) => b.kind === 'favorites' && b.count > 0);
-			setBouquetId(fav?.id ?? l.find((b) => b.kind === 'all')?.id ?? l[0]?.id);
+			setBouquetId(own?.id ?? fav?.id ?? l.find((b) => b.kind === 'all')?.id ?? l[0]?.id);
 		}, setError);
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- once, with the channel at opening
 	}, [api]);
 
 	useEffect(() => {

@@ -893,10 +893,11 @@ private:
 			Json::Value a(Json::arrayValue);
 			if (!radio)
 				a.append(bouquetJson("fav", "Favoriten", "favorites", false, favorites_.size()));
-			a.append(bouquetJson(radio ? "all-radio" : "all-tv", radio ? "Alle Radiosender" : "Alle Sender", "all", radio, radio ? allRadio_.size() : allTv_.size()));
 			for (const auto &b : bouquets_)
 				if (b.radio == radio)
 					a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size(), b.source));
+			// "all" last: the long list below the own ones (interface and web interface)
+			a.append(bouquetJson(radio ? "all-radio" : "all-tv", radio ? "Alle Radiosender" : "Alle Sender", "all", radio, radio ? allRadio_.size() : allTv_.size()));
 			return Response::json(a);
 		});
 		ctx.http().add("GET", "/bouquets/{id}/channels", [this](const Request &r) {
