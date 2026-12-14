@@ -121,6 +121,28 @@ export interface ThemeInfo {
 }
 
 /** module cec: HDMI-CEC with the television (GET|PUT /settings/cec) */
+/** a picture or sound setting of the box's driver in /proc/stb (module stbproc) */
+export interface StbProcItem {
+	id: string;
+	group: 'video' | 'audio' | 'enhance';
+	/** German, the interface translates it */
+	label: string;
+	kind: 'choice' | 'range';
+	value: string | number;
+	/** what /proc/stb held before the first change (reset goes back to it) */
+	default: string | number;
+	changed: boolean;
+	choices?: { value: string; label: string }[];
+	min?: number;
+	max?: number;
+	step?: number;
+	unit?: string;
+}
+
+export interface StbProcSettings {
+	items: StbProcItem[];
+}
+
 export interface CecSettings {
 	enabled: boolean;
 	/** the television on and to the box's input when the box wakes */

@@ -1065,6 +1065,32 @@ grabber, no CEC television): address 1.0.0.0, logical 4; standby and
 wakeup send Standby / Image View On + Active Source; with volume "tv" the
 box's volume stays. Not checked: a television answering, its keys.
 
+### The box's picture and sound settings: the stbproc module
+modules/stbproc offers the driver's settings in /proc/stb as neutrino and
+enigma2 do (enigma2's AVSwitch and VideoEnhancement for the formats):
+picture (aspect, policy, policy2, zapmode, the HDMI colorimetry /
+colorspace / colordepth / HDR type, deinterlace, preemphasis), sound (ac3,
+ac3plus, dts, aac, aac_transcode, the bitstream and PCM delays as ms × 90
+in hex, 3D surround and its limiter, autovolumelevel) and the picture
+enhancement of vmpeg/0 (pep_*, %08x, brightness and the like shifted by 8,
+then pep_apply). Only entries whose file exists are offered; choices come
+from `<file>_choices` where the driver has it. At every start the module
+writes what neutrino writes at its start (coreapi runVideo / runPsi /
+runAudio through libstb-hal's libarmbox): aspect, policy (libarmbox's
+table, off by one against the enum: video_43mode 1 writes "panscan"),
+zapmode, hdmi_colorimetry, pep brightness / contrast / saturation / hue
+(value << 8) and ac3 / dts — evo's own setting, else neutrino's default
+(neutrino.conf is not read); these are those entries' defaults. Not
+taken over: libstb-hal's hal_api_init (fb/dst_*: the OSD plane, which evo
+draws over NXPL), the SCART colorformat (no SCART on these boxes), the
+volume (lib/decoder). Every other entry the user never changed is not
+written: its value is what the box has now, and a change keeps the value
+it replaced as its default. What the user changed is written again at
+every start (stbproc.json: values, defaults); `null` or `{ "reset": true }`
+writes the defaults back. Picture & sound shows the entries while the module runs and
+then hides the system module's aspect / aspectMode / audioDigital, which
+nothing writes to the driver.
+
 ### Web interface and API access: the webif module
 `http://<box>/` (port 80) is the web interface: `ui/src/webif`, a page of
 its own in the interface's bundle (`build/webif/`), for a PC or phone —

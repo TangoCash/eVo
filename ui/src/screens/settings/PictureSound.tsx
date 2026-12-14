@@ -1,9 +1,9 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
-import type { CecSettings, PipPosition, PipSize, SystemSettings } from '../../api/types';
+import { AudioLines, Captions, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
+import type { CecSettings, PipPosition, PipSize, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
-import { Select, Toggle } from '../../components/controls';
+import { Button, Select, Slider, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { SGroup, SectionLoad, useSettings } from './common';
 
@@ -20,6 +20,8 @@ const AUDIO_LANGS = [
 export function PictureSoundSettings() {
 	const app = useApp();
 	const sys = useSettings<SystemSettings>(() => app.api.systemSettings(), (p) => app.api.setSystemSettings(p), [app.api]);
+	// with the box's own settings (module stbproc) its format and digital sound replace these
+	const proc = app.has('stbproc');
 
 	return (
 		<Group id="set-av" className="sbody">
@@ -43,46 +45,52 @@ export function PictureSoundSettings() {
 								onChange={(resolution) => sys.patch({ resolution })}
 								autoFocus
 							/>
-							<Select
-								id="av-aspect"
-								icon={Ratio}
-								label={t('Fernseher')}
-								value={s.aspect}
-								options={[
-									{ value: '16:9', label: '16:9' },
-									{ value: '4:3', label: '4:3' },
-								]}
-								onChange={(aspect) => sys.patch({ aspect })}
-							/>
-							<Select
-								id="av-mode"
-								icon={Proportions}
-								label={t('Andere Formate')}
-								hint={t('wie Sendungen in einem anderen Format gezeigt werden')}
-								value={s.aspectMode}
-								options={[
-									{ value: 'letterbox', label: t('Ganz zeigen (Balken)') },
-									{ value: 'panscan', label: 'Pan & Scan' },
-									{ value: 'bestfit', label: t('Bestmöglich') },
-									{ value: 'fill', label: t('Bild füllen (verzerrt)') },
-								]}
-								onChange={(aspectMode) => sys.patch({ aspectMode })}
-							/>
+							{!proc && (
+								<>
+									<Select
+										id="av-aspect"
+										icon={Ratio}
+										label={t('Fernseher')}
+										value={s.aspect}
+										options={[
+											{ value: '16:9', label: '16:9' },
+											{ value: '4:3', label: '4:3' },
+										]}
+										onChange={(aspect) => sys.patch({ aspect })}
+									/>
+									<Select
+										id="av-mode"
+										icon={Proportions}
+										label={t('Andere Formate')}
+										hint={t('wie Sendungen in einem anderen Format gezeigt werden')}
+										value={s.aspectMode}
+										options={[
+											{ value: 'letterbox', label: t('Ganz zeigen (Balken)') },
+											{ value: 'panscan', label: 'Pan & Scan' },
+											{ value: 'bestfit', label: t('Bestmöglich') },
+											{ value: 'fill', label: t('Bild füllen (verzerrt)') },
+										]}
+										onChange={(aspectMode) => sys.patch({ aspectMode })}
+									/>
+								</>
+							)}
 						</SGroup>
 
 						<SGroup title={t('Ton')}>
-							<Select
-								id="av-digital"
-								icon={AudioLines}
-								label={t('Digitalton (HDMI, S/PDIF)')}
-								hint={t('Durchreichen: AC3/E-AC3 geht unverändert an den AV-Receiver')}
-								value={s.audioDigital}
-								options={[
-									{ value: 'passthrough', label: t('Durchreichen') },
-									{ value: 'pcm', label: 'PCM (Stereo)' },
-								]}
-								onChange={(audioDigital) => sys.patch({ audioDigital })}
-							/>
+							{!proc && (
+								<Select
+									id="av-digital"
+									icon={AudioLines}
+									label={t('Digitalton (HDMI, S/PDIF)')}
+									hint={t('Durchreichen: AC3/E-AC3 geht unverändert an den AV-Receiver')}
+									value={s.audioDigital}
+									options={[
+										{ value: 'passthrough', label: t('Durchreichen') },
+										{ value: 'pcm', label: 'PCM (Stereo)' },
+									]}
+									onChange={(audioDigital) => sys.patch({ audioDigital })}
+								/>
+							)}
 							<Select id="av-alang" icon={Languages} label={t('Bevorzugte Tonspur')} value={s.audioLanguage} options={AUDIO_LANGS.map((o) => ({ ...o, label: t(o.label) }))} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
 							<Select id="av-sub" icon={Captions} label={t('Untertitel')} value={s.subtitleLanguage} options={[{ value: 'off', label: t('Aus') }, ...AUDIO_LANGS.filter((l) => l.value !== 'orig').map((o) => ({ ...o, label: t(o.label) }))]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
 						</SGroup>
@@ -116,6 +124,8 @@ export function PictureSoundSettings() {
 								/>
 							</SGroup>
 						)}
+
+						{proc && <StbProcGroups />}
 
 						{app.has('cec') && <CecGroup />}
 					</>
@@ -155,5 +165,66 @@ function CecGroup() {
 				</>
 			)}
 		</SGroup>
+	);
+}
+
+/* the box's picture and sound settings in /proc/stb (module stbproc): only
+ * what its driver has; what was never changed stays as the box had it */
+const PROC_GROUPS: [StbProcItem['group'], string][] = [
+	['video', 'Bildausgabe der Box'],
+	['audio', 'Tonausgabe der Box'],
+	['enhance', 'Bildverbesserung'],
+];
+
+function StbProcGroups() {
+	const app = useApp();
+	const st = useSettings<StbProcSettings, Record<string, string | number | null>>(() => app.api.stbProc(), (p) => app.api.setStbProc(p), [app.api]);
+	const d = st.data;
+	if (!d) return null;
+	const set = (id: string, value: string | number) => st.patch({ [id]: value }, { items: d.items.map((i) => (i.id === id ? { ...i, value, changed: true } : i)) });
+	const label = (i: StbProcItem, v: string | number) => i.choices?.find((c) => c.value === v)?.label ?? `${v}${i.unit ?? ''}`;
+	return (
+		<>
+			{PROC_GROUPS.map(([g, title]) => {
+				const items = d.items.filter((i) => i.group === g);
+				if (!items.length) return null;
+				return (
+					<SGroup key={g} title={t(title)}>
+						{items.map((i) =>
+							i.kind === 'choice' ? (
+								<Select
+									key={i.id}
+									id={`av-proc-${i.id}`}
+									icon={SlidersHorizontal}
+									label={t(i.label)}
+									hint={i.changed ? t('Standard der Box: {v}', { v: t(label(i, i.default)) }) : undefined}
+									value={String(i.value)}
+									options={(i.choices ?? []).map((c) => ({ value: c.value, label: t(c.label) }))}
+									onChange={(v) => set(i.id, v)}
+								/>
+							) : (
+								<Slider key={i.id} id={`av-proc-${i.id}`} icon={SlidersHorizontal} label={t(i.label)} value={Number(i.value)} min={i.min ?? 0} max={i.max ?? 100} step={i.step} unit={i.unit ? ` ${i.unit}` : ''} onChange={(v) => set(i.id, v)} />
+							),
+						)}
+					</SGroup>
+				);
+			})}
+			{d.items.some((i) => i.changed) && (
+				<SGroup note={t('Stellt alles zurück: wie neutrino es beim Start setzt, alles andere wie die Box es vor dem ersten Ändern hatte.')}>
+					<Button
+						id="av-proc-reset"
+						icon={RotateCcw}
+						onOk={() =>
+							app.api.setStbProc({ reset: true }).then(
+								(v) => st.set(v),
+								(e) => app.toast(e.message, 'error'),
+							)
+						}
+					>
+						{t('Box-Einstellungen zurücksetzen')}
+					</Button>
+				</SGroup>
+			)}
+		</>
 	);
 }

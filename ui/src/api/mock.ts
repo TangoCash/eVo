@@ -35,7 +35,7 @@ import type {
 	Timer,
 	Tuner,
 	HelpTexts,
-	CecSettings,
+	CecSettings, StbProcItem,
 } from './types';
 
 const MIN = 60;
@@ -291,6 +291,14 @@ const THEMES: ThemeInfo[] = [
 // ?theme=<id> starts the mock in that theme
 let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';
 let sleepAt: number | null = null;
+const stbItems: StbProcItem[] = [
+	{ id: 'aspect', group: 'video', label: 'Bildformat des Fernsehers', kind: 'choice', value: '16:9', default: '16:9', changed: false, choices: [{ value: '16:9', label: '16:9' }, { value: '4:3', label: '4:3' }] },
+	{ id: 'policy', group: 'video', label: '4:3-Sendungen', kind: 'choice', value: 'panscan', default: 'panscan', changed: false, choices: [{ value: 'letterbox', label: 'Balken links und rechts' }, { value: 'panscan', label: 'Pan & Scan (oben/unten beschnitten)' }, { value: 'bestfit', label: 'Auf ganze Fläche strecken' }] },
+	{ id: 'ac3', group: 'audio', label: 'Dolby Digital (AC3)', kind: 'choice', value: 'downmix', default: 'downmix', changed: false, choices: [{ value: 'downmix', label: 'Stereo-Downmix' }, { value: 'passthrough', label: 'Durchreichen (Bitstream)' }] },
+	{ id: 'delay_pcm', group: 'audio', label: 'Tonverzögerung PCM', kind: 'range', value: 0, default: 0, changed: false, min: 0, max: 1000, step: 25, unit: 'ms' },
+	{ id: 'brightness', group: 'enhance', label: 'Helligkeit', kind: 'range', value: 128, default: 128, changed: false, min: 0, max: 256, step: 8 },
+];
+
 let cec: CecSettings = { enabled: true, tvOn: true, tvOff: true, followTv: true, volume: 'box' };
 const themeMods: Record<string, { text: number; titles: number }> = {};
 const themeState = (): ThemeSettings => ({
@@ -439,6 +447,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['weather', 'Wetter', [], [], ['weather']],
 	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
 	['theme', 'Farbschemata', [], [], ['themes']],
+	['stbproc', 'Bild & Ton der Box (/proc/stb)', [], [], ['stbproc']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -640,6 +649,13 @@ export function createMock(): Backend {
 			sleepAt = x.off ? null : (x.at ?? Math.floor(Date.now() / 1000) + (x.minutes ?? 0) * 60);
 			emit({ type: 'sleep', at: sleepAt });
 			return delay({ at: sleepAt });
+		},
+		stbProc: () => delay({ items: stbItems.map((i) => ({ ...i })) }),
+		async setStbProc(c) {
+			for (const i of stbItems)
+				if ('reset' in c || (i.id in c && (c as Record<string, unknown>)[i.id] === null)) Object.assign(i, { value: i.default, changed: false });
+				else if (i.id in c) Object.assign(i, { value: (c as Record<string, string | number>)[i.id], changed: true });
+			return delay({ items: stbItems.map((i) => ({ ...i })) });
 		},
 		cecSettings: () => delay({ ...cec }),
 		async setCec(c) {

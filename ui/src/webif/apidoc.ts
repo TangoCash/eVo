@@ -526,6 +526,19 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'HDMI-CEC state: the box on the bus, the television.',
 		answer: '{ enabled, physicalAddress: "1.0.0.0" | "", logicalAddress: number | null, tv: "on" | "standby" | "unknown", activeSource, audio?: { volume, muted } }',
 	},
+	'GET /api/settings/stbproc': {
+		summary: "The box's picture and sound settings in /proc/stb (module stbproc); only those its driver has.",
+		answer: '{ items: [{ id, group: "video" | "audio" | "enhance", label (German), kind: "choice" | "range", value, default, changed, choices?: [{ value, label }], min?, max?, step?, unit? }] }',
+		note: 'default: what neutrino writes at its start (aspect, policy, zapmode, colorimetry, brightness, contrast, saturation, hue, ac3, dts; neutrino\'s defaults; written at every start, the changed value if there is one), for the rest what /proc/stb held before the first change.',
+	},
+	'PUT /api/settings/stbproc': {
+		summary: 'Change settings in /proc/stb; written at once and again at every start.',
+		body: {
+			'<id>': 'a value of its choices or within min..max; null: back to its default',
+			reset: 'true: every changed entry back to its default',
+		},
+		answer: '{ items } as GET; 400 bad-value, 404 unknown',
+	},
 	'GET /api/settings/cec': {
 		summary: 'HDMI-CEC settings.',
 		answer: 'CecSettings { enabled, tvOn, tvOff, followTv, volume: "box" | "tv" | "amp" }',

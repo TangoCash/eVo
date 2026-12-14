@@ -99,6 +99,8 @@ export function createClient(base = '', token = ''): Backend {
 		hbbtvStop: () => post(b('/api/hbbtv/stop')),
 		help: (lang) => get(b(`/api/help?lang=${encodeURIComponent(lang)}`)),
 		themeSettings: () => get(b('/api/settings/theme')),
+		stbProc: () => get(b('/api/settings/stbproc')),
+		setStbProc: (change) => put(b('/api/settings/stbproc'), change),
 		cecSettings: () => get(b('/api/settings/cec')),
 		setCec: (change) => put(b('/api/settings/cec'), change),
 		cecVolume: (action) => post(b(`/api/cec/volume/${action}`)),

@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings } from './types';
+import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -60,6 +60,9 @@ export interface Backend {
 
 	// colour themes (module theme)
 	themeSettings(): Promise<ThemeSettings>;
+	// picture and sound settings in /proc/stb (module stbproc); null: back to the default
+	stbProc(): Promise<StbProcSettings>;
+	setStbProc(change: Record<string, string | number | null> | { reset: true }): Promise<StbProcSettings>;
 	// HDMI-CEC (module cec)
 	cecSettings(): Promise<CecSettings>;
 	setCec(change: Partial<CecSettings>): Promise<CecSettings>;
