@@ -33,6 +33,8 @@ const Theme kThemes[] = {
 	{"cupertino", "Cupertino", "Schwarz und Systemblau, App-Kacheln wie auf dem Apple TV", {"#000000", "#1c1c1e", "#0a84ff", "#5e5ce6"}},
 	// colours, fonts and layout: what a theme can change with CSS alone
 	{"borg", "Borg", "Grün auf Schwarz, eigenes Layout und Schrift", {"#000000", "#061a0f", "#39ff6a", "#c2ff3d"}},
+	// Victorian engineering: brass, copper, leather, engraved type, gears
+	{"steampunk", "Steampunk", "Messing, Kupfer und Leder, gravierte Schrift und Zahnräder", {"#130d09", "#251a12", "#d6aa60", "#c0703f"}},
 };
 
 // size modifiers in percent

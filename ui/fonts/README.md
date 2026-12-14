@@ -1,4 +1,4 @@
-# Fonts of the theme "Borg"
+# Fonts of the themes "Borg" and "Steampunk"
 
 From https://github.com/TangoCash/fonts-startrek (GPL-3.0, see
 LICENSE-fonts-startrek.txt), as TrueType:
@@ -12,6 +12,21 @@ LICENSE-fonts-startrek.txt), as TrueType:
   (condensed capitals; odd at small sizes). As it is.
 - `borg-glyphs.ttf` — "Borg": the Borg script, not readable as Latin text;
   decoration only (glyph strips next to titles). As it is.
+
+## Steampunk
+
+From Google Fonts (https://github.com/google/fonts), as TrueType:
+
+- `cinzel-decorative-bold.ttf` — "Cinzel Decorative" Bold (SIL OFL 1.1,
+  OFL-cinzeldecorative.txt): large titles, engraved capitals with swashes.
+- `cinzel.ttf` — "Cinzel" (variable weight; OFL, OFL-cinzel.txt): headings,
+  labels, tiles (capitals and small capitals).
+- `libre-baskerville.ttf` — "Libre Baskerville" (variable weight; OFL,
+  OFL-librebaskerville.txt): the text.
+- `special-elite.ttf` — "Special Elite" (Apache 2.0,
+  LICENSE-specialelite.txt): typewriter for the clock, times and numbers.
+
+All as published there.
 
 build.mjs copies this directory to build/fonts/; public/theme-fonts.css
 declares them. The browser downloads a font only when an element uses it,

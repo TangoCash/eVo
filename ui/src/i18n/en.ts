@@ -25,6 +25,7 @@ const own: Record<string, string> = {
 	'Tiefes Petrol, Mint und Himmelblau': 'Deep petrol, mint and sky blue',
 	'Schwarz und Systemblau, App-Kacheln wie auf dem Apple TV': 'Black and system blue, app tiles as on the Apple TV',
 	'Grün auf Schwarz, eigenes Layout und Schrift': 'Green on black, its own layout and font',
+	'Messing, Kupfer und Leder, gravierte Schrift und Zahnräder': 'Brass, copper and leather, engraved lettering and gears',
 };
 
 const en: Record<string, string> = { ...common, ...live, ...screens, ...settings1, ...settings2, ...webif, ...own };

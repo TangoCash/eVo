@@ -897,6 +897,18 @@ on. Fonts the browser rejects silently (OTS "cmap: Failed to parse table",
 seen with several of that collection) are repaired with fontTools (cmap
 rebuilt), Slider among them.
 
+"Steampunk" is Victorian engineering: brass, copper and verdigris on walnut
+and leather, parchment text (the usual steampunk anchors: brass #b5a642 /
+#c69c6d, copper #b87333, sepia, parchment #f5deb3, antique teal; no cold
+blues). Ornaments are CSS only: a gear (an SVG data URI) before the logo, faint gears in the page background, the spinner as a
+turning gear; brass bezels with four rivets (radial gradients) around the
+Home tiles, dialogs, the channel list and the preview; a rule with a rivet
+under section headings; gauges as brass in a dark groove. The focus is a polished
+brass plate with ink instead of the white fill. Fonts from Google Fonts
+(OFL, Special Elite Apache 2.0): Cinzel Decorative for large titles (in a
+brass gradient), Cinzel for headings, labels and tiles, Libre Baskerville
+for the text, Special Elite (typewriter) for the clock and numbers.
+
 ### Language of the interface
 The interface speaks German (default) or English, after the system setting
 `language` (Settings → System → Sprache / Language). Texts stay German in

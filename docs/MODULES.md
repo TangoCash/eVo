@@ -138,7 +138,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
-| `theme` | five themes (eVo, Glut, Nordlicht; Cupertino and Borg also with their own layout, Borg with its own fonts), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
+| `theme` | six themes (eVo, Glut, Nordlicht; Cupertino and Borg also with their own layout, Borg and Steampunk with their own fonts and ornaments), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS) |
 | `help` | HELP explains the place the user is at (40 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | DSMCC object carousels (the applications run in evo-browser's HbbTV view, ARCHITECTURE.md) |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |

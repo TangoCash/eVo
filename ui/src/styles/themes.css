@@ -668,3 +668,355 @@ html[data-theme='cupertino'] .infobar__top {
 html[data-theme='cupertino'] .clist__panel {
 	box-shadow: var(--shadow-2);
 }
+
+/* ======================================================================
+ * Steampunk: Victorian engineering — polished brass and copper, verdigris,
+ * walnut and leather, parchment, engraved capitals and a typewriter.
+ * Palette after the usual steampunk anchors (brass #b5a642 / #c69c6d,
+ * copper #b87333, sepia #704214, parchment #f5deb3, antique teal
+ * #3b9c9b, espresso #2a201b); no cold blues, surfaces with texture,
+ * borders that look forged: brass bezels with rivets, gears as ornament.
+ * Focus is a polished brass plate with ink. Fonts: public/theme-fonts.css,
+ * ui/fonts/README.md.
+ * ====================================================================== */
+html[data-theme='steampunk'] {
+	--c-void: #0b0705;
+	--c-base: #130d09;
+	--c-surface-1: #1c140e;
+	--c-surface-2: #251a12;
+	--c-surface-3: #302217;
+	--c-line: rgba(214, 170, 96, 0.16);
+	--c-line-strong: rgba(214, 170, 96, 0.34);
+
+	--c-glass: rgba(22, 14, 9, 0.82);
+	--c-glass-strong: rgba(17, 11, 7, 0.93);
+	--c-glass-light: rgba(48, 34, 23, 0.68);
+
+	/* parchment and sepia ink */
+	--c-text: #f1e3c6;
+	--c-text-2: #cdb58d;
+	--c-text-3: #95805f;
+	--c-text-inverse: #1d120a;
+
+	/* brass, copper; verdigris for "good" */
+	--c-accent: #d6aa60;
+	--c-accent-strong: #f1d59a;
+	--c-accent-soft: rgba(214, 170, 96, 0.16);
+	--c-accent-2: #c0703f;
+	--c-accent-line: rgba(214, 170, 96, 0.55);
+	--c-accent-deep: #7a4a1c;
+	--c-tint: #2e1f14;
+	--c-tint-2: #352418;
+	--c-ok: #6fb7a0;
+	--c-warn: #e8a94a;
+
+	/* metals */
+	--sp-brass: linear-gradient(180deg, #f6e2ac 0%, #dcb36a 38%, #b98a3e 62%, #d9b26c 100%);
+	--sp-brass-dark: linear-gradient(180deg, #8a6a33 0%, #5e4420 100%);
+	--sp-copper: linear-gradient(180deg, #e3a06d 0%, #b8693d 55%, #8c4a26 100%);
+	--sp-rivet: radial-gradient(circle at 35% 35%, #fff2c9 0, #d9b26c 0.09rem, #7a5a24 0.2rem, rgba(0, 0, 0, 0.5) 0.26rem, transparent 0.3rem);
+	--sp-bezel: inset 0 0 0 1px rgba(255, 228, 170, 0.28), inset 0 0 0 0.1875rem #6b4e22, inset 0 0 0 0.25rem rgba(0, 0, 0, 0.55), inset 0 0.5rem 1.25rem rgba(0, 0, 0, 0.45);
+	/* a gear (8 teeth), as an image: brass and in shadow */
+	--sp-gear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23d6aa60' fill-rule='evenodd' d='M43 3h14l2 12a36 36 0 0 1 9 4l10-7 10 10-7 10a36 36 0 0 1 4 9l12 2v14l-12 2a36 36 0 0 1-4 9l7 10-10 10-10-7a36 36 0 0 1-9 4l-2 12H43l-2-12a36 36 0 0 1-9-4l-10 7-10-10 7-10a36 36 0 0 1-4-9L3 57V43l12-2a36 36 0 0 1 4-9l-7-10 10-10 10 7a36 36 0 0 1 9-4zM50 32a18 18 0 1 0 0 36a18 18 0 1 0 0-36z'/%3E%3C/svg%3E");
+	--sp-gear-shade: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23d6aa60' fill-opacity='0.035' fill-rule='evenodd' d='M43 3h14l2 12a36 36 0 0 1 9 4l10-7 10 10-7 10a36 36 0 0 1 4 9l12 2v14l-12 2a36 36 0 0 1-4 9l7 10-10 10-10-7a36 36 0 0 1-9 4l-2 12H43l-2-12a36 36 0 0 1-9-4l-10 7-10-10 7-10a36 36 0 0 1-4-9L3 57V43l12-2a36 36 0 0 1 4-9l-7-10 10-10 10 7a36 36 0 0 1 9-4zM50 32a18 18 0 1 0 0 36a18 18 0 1 0 0-36z'/%3E%3C/svg%3E");
+
+	--g-accent: linear-gradient(90deg, #f1d59a 0%, var(--c-accent) 45%, var(--c-accent-2) 100%);
+	--g-progress: linear-gradient(90deg, #8c4a26 0%, #c0703f 35%, #d6aa60 75%, #f6e2ac 100%);
+	--g-title: linear-gradient(180deg, #fff3cf 0%, #e9c785 45%, #b98a3e 70%, #e2bf7c 100%);
+	/* walnut and leather in lamplight, two gears in the shadows */
+	--g-page:
+		var(--sp-gear-shade) right -9rem bottom -11rem / 34rem no-repeat,
+		var(--sp-gear-shade) right 20rem bottom -6rem / 16rem no-repeat,
+		var(--sp-gear-shade) left -5rem top 30% / 14rem no-repeat,
+		radial-gradient(ellipse 90% 70% at 50% 18%, #2c1d12 0%, #160e09 62%, #0b0705 100%);
+	--c-page-shade: #0d0806;
+
+	--r-sm: 0.25rem;
+	--r-md: 0.375rem;
+	--r-lg: 0.5rem;
+	--r-xl: 0.75rem;
+
+	/* Baskerville is wide: the small steps a touch smaller */
+	--f-xs-base: 0.78rem;
+	--f-sm-base: 0.9rem;
+	--f-md-base: 1.075rem;
+
+	--font: 'evo Baskerville', 'DejaVu Serif', serif;
+	--font-num: 'evo Special Elite', 'DejaVu Sans Mono', monospace;
+	--font-display: 'evo Cinzel Decorative', 'evo Cinzel', serif;
+	--font-caps: 'evo Cinzel', 'evo Baskerville', serif;
+
+	--shadow-focus: 0 0 0 0.1875rem #e9c785, 0 0.75rem 2rem rgba(0, 0, 0, 0.6);
+}
+
+/* ------------------------------------------------ type */
+
+/* engraved titles: brass lettering */
+html[data-theme='steampunk'] .home__logo,
+html[data-theme='steampunk'] .phead__title h1,
+html[data-theme='steampunk'] .settings__title,
+html[data-theme='steampunk'] .dialog__title,
+html[data-theme='steampunk'] .home__now-title,
+html[data-theme='steampunk'] .infobar__name,
+html[data-theme='steampunk'] .clist__title {
+	font-family: var(--font-display);
+	font-weight: 700;
+	letter-spacing: 0.02em;
+}
+
+html[data-theme='steampunk'] .home__logo,
+html[data-theme='steampunk'] .phead__title h1,
+html[data-theme='steampunk'] .settings__title {
+	background: var(--g-title);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	text-shadow: none;
+	filter: drop-shadow(0 0.125rem 0 rgba(0, 0, 0, 0.7));
+}
+
+/* headings and labels in Cinzel's capitals */
+html[data-theme='steampunk'] .sgroup__title,
+html[data-theme='steampunk'] .eyebrow,
+html[data-theme='steampunk'] .tile__label,
+html[data-theme='steampunk'] .srail__label,
+html[data-theme='steampunk'] .phead__tab,
+html[data-theme='steampunk'] .btn,
+html[data-theme='steampunk'] .badge {
+	font-family: var(--font-caps);
+	letter-spacing: 0.06em;
+}
+
+html[data-theme='steampunk'] .sgroup__title,
+html[data-theme='steampunk'] .eyebrow {
+	color: var(--c-accent);
+	font-weight: 700;
+}
+
+/* a rule with a rivet after section headings, as on engraved plates */
+html[data-theme='steampunk'] .sgroup__title::after {
+	content: '';
+	display: block;
+	width: 12rem;
+	height: 0.625rem;
+	margin-top: 0.25rem;
+	background:
+		var(--sp-rivet) 0 50% / 0.625rem 0.625rem no-repeat,
+		linear-gradient(90deg, var(--c-accent-line), transparent) 0.875rem 50% / 100% 1px no-repeat;
+}
+
+/* the typewriter: clock, times, numbers */
+html[data-theme='steampunk'] .clock__time,
+html[data-theme='steampunk'] .num,
+html[data-theme='steampunk'] .infobar__num,
+html[data-theme='steampunk'] .slider__value {
+	font-family: var(--font-num);
+	font-weight: 400;
+	letter-spacing: 0;
+}
+
+html[data-theme='steampunk'] .clock__time {
+	color: var(--c-accent-strong);
+}
+
+/* ------------------------------------------------ shared building blocks */
+
+/* polished brass for whatever has the focus */
+html[data-theme='steampunk'] .row:focus,
+html[data-theme='steampunk'] .srail:focus,
+html[data-theme='steampunk'] .btn:focus,
+html[data-theme='steampunk'] .picker__item:focus,
+html[data-theme='steampunk'] .chip:focus,
+html[data-theme='steampunk'] .fcard:focus,
+html[data-theme='steampunk'] .favcard:focus,
+html[data-theme='steampunk'] .phead__tab:focus,
+html[data-theme='steampunk'] .mm__item:focus,
+html[data-theme='steampunk'] .kb__key:focus,
+html[data-theme='steampunk'] .plcard:focus,
+html[data-theme='steampunk'] .clist__bq--hot,
+html[data-theme='steampunk'] .vlist--focused .crow--sel,
+html[data-theme='steampunk'] .vlist--focused .favadd__row--sel,
+html[data-theme='steampunk'] .grid--focused .gev--sel,
+html[data-theme='steampunk'] .vlist--focused .sres--sel,
+html[data-theme='steampunk'] .vlist--focused .ichrow--sel,
+html[data-theme='steampunk'] .vlist--focused .rrow--sel,
+html[data-theme='steampunk'] .vlist--focused .mrow--sel {
+	background: var(--sp-brass);
+	color: var(--c-text-inverse);
+	box-shadow: inset 0 0 0 1px rgba(255, 244, 210, 0.7), 0 0 0 0.125rem #5e4420, 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
+}
+
+/* badges on the brass: dark enamel, readable */
+html[data-theme='steampunk'] .row:focus .badge,
+html[data-theme='steampunk'] .vlist--focused .crow--sel .badge,
+html[data-theme='steampunk'] .vlist--focused .rrow--sel .badge {
+	background: rgba(29, 18, 10, 0.85);
+	color: #f1e3c6;
+}
+
+html[data-theme='steampunk'] .btn--primary {
+	background: var(--sp-copper);
+	color: #fff3e0;
+}
+
+html[data-theme='steampunk'] .btn--danger:focus {
+	background: linear-gradient(180deg, #e07a5f 0%, #9b2d20 100%);
+	color: #fff3e0;
+}
+
+/* gauges: brass in a dark groove */
+html[data-theme='steampunk'] .progress {
+	background: #0b0705;
+	box-shadow: inset 0 1px 0.125rem rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(214, 170, 96, 0.35);
+}
+
+/* enamel badges */
+html[data-theme='steampunk'] .badge {
+	box-shadow: inset 0 0 0 1px rgba(214, 170, 96, 0.45);
+}
+
+/* the spinner is a turning gear */
+html[data-theme='steampunk'] .spinner {
+	border: none;
+	border-radius: 0;
+	background: var(--sp-gear) center / contain no-repeat;
+}
+
+/* dialogs and the panels over the picture: brass-framed plates */
+html[data-theme='steampunk'] .dialog,
+html[data-theme='steampunk'] .clist__panel {
+	box-shadow: var(--sp-bezel), 0 1.5rem 4rem rgba(0, 0, 0, 0.7);
+	background:
+		var(--sp-rivet) 0.6rem 0.6rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.6rem) 0.6rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.6rem calc(100% - 0.6rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.6rem) calc(100% - 0.6rem) / 0.6rem 0.6rem no-repeat,
+		linear-gradient(180deg, #2a1d13 0%, #1a110b 100%);
+}
+
+/* the infobar: a brass rail along its top */
+html[data-theme='steampunk'] .infobar__panel {
+	border-top: 0.1875rem solid transparent;
+	border-image: linear-gradient(90deg, transparent, #b98a3e 10%, #f6e2ac 50%, #b98a3e 90%, transparent) 1;
+}
+
+/* ------------------------------------------------------------------ home */
+
+/* the logo with a gear */
+html[data-theme='steampunk'] .home__brand {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+html[data-theme='steampunk'] .home__brand::before {
+	content: '';
+	width: 2.75rem;
+	height: 2.75rem;
+	background: var(--sp-gear) center / contain no-repeat;
+	filter: drop-shadow(0 0.125rem 0.125rem rgba(0, 0, 0, 0.7));
+}
+
+html[data-theme='steampunk'] .home__logo {
+	font-size: var(--f-2xl);
+	letter-spacing: 0.08em;
+}
+
+/* the tiles: leather plates in a brass bezel, four rivets */
+html[data-theme='steampunk'] .tile {
+	--plate: linear-gradient(180deg, #3a2819 0%, #22170f 100%);
+	background:
+		var(--sp-rivet) 0.55rem 0.55rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.55rem) 0.55rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.55rem calc(100% - 0.55rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.55rem) calc(100% - 0.55rem) / 0.6rem 0.6rem no-repeat,
+		var(--plate);
+	box-shadow: var(--sp-bezel), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.5);
+	padding: var(--s-5) var(--s-5) var(--s-4);
+}
+
+html[data-theme='steampunk'] .tile__icon {
+	color: var(--c-accent);
+	filter: drop-shadow(0 0.0625rem 0 rgba(0, 0, 0, 0.8));
+}
+
+html[data-theme='steampunk'] .tile__label {
+	font-weight: 700;
+	color: var(--c-text);
+}
+
+/* each tile its own material, as instruments on a panel */
+html[data-theme='steampunk'] [data-nav-id='tile-live'] {
+	--plate: linear-gradient(180deg, #3d2a1a 0%, #20150d 100%);
+}
+html[data-theme='steampunk'] [data-nav-id='tile-iptv'] {
+	--plate: linear-gradient(180deg, #23423d 0%, #12251f 100%);
+}
+html[data-theme='steampunk'] [data-nav-id='tile-guide'] {
+	--plate: linear-gradient(180deg, #4a3016 0%, #2a1a0b 100%);
+}
+html[data-theme='steampunk'] [data-nav-id='tile-recordings'] {
+	--plate: linear-gradient(180deg, #4b1d17 0%, #2a0f0b 100%);
+}
+html[data-theme='steampunk'] [data-nav-id='tile-media'] {
+	--plate: linear-gradient(180deg, #2f2a3d 0%, #1a1622 100%);
+}
+html[data-theme='steampunk'] [data-nav-id='tile-favorites'] {
+	--plate: linear-gradient(180deg, #4a1f2a 0%, #2a1016 100%);
+}
+
+/* focused: the plate turns to polished brass */
+html[data-theme='steampunk'] .tile:focus {
+	background:
+		var(--sp-rivet) 0.55rem 0.55rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.55rem) 0.55rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.55rem calc(100% - 0.55rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.55rem) calc(100% - 0.55rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-brass);
+	color: var(--c-text-inverse);
+	box-shadow: inset 0 0 0 1px rgba(255, 244, 210, 0.8), 0 0 0 0.1875rem #5e4420, 0 1rem 2rem rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='steampunk'] .tile:focus .tile__icon,
+html[data-theme='steampunk'] .tile:focus .tile__label {
+	color: var(--c-text-inverse);
+	filter: none;
+}
+
+html[data-theme='steampunk'] .tile:focus .tile__hint {
+	color: rgba(29, 18, 10, 0.7);
+}
+
+/* the picture in a brass frame with rivets */
+html[data-theme='steampunk'] .home__preview::before {
+	content: '';
+	position: absolute;
+	top: -0.625rem;
+	right: -0.625rem;
+	bottom: -0.625rem;
+	left: -0.625rem;
+	z-index: 1;
+	pointer-events: none;
+	border-radius: var(--r-xl);
+	border: 0.625rem solid transparent;
+	background:
+		var(--sp-rivet) 0 0 / 0.6rem 0.6rem no-repeat border-box,
+		var(--sp-rivet) 100% 0 / 0.6rem 0.6rem no-repeat border-box,
+		var(--sp-rivet) 0 100% / 0.6rem 0.6rem no-repeat border-box,
+		var(--sp-rivet) 100% 100% / 0.6rem 0.6rem no-repeat border-box,
+		var(--sp-brass-dark) border-box;
+	-webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.6);
+}
+
+html[data-theme='steampunk'] .home__preview:focus::after {
+	box-shadow: 0 0 0 0.25rem #e9c785, 0 0 2.5rem rgba(233, 199, 133, 0.35);
+}
+
+/* the programme on air beside it: a parchment ledger line */
+html[data-theme='steampunk'] .home__now {
+	padding-left: var(--s-5);
+	border-left: 1px solid var(--c-line-strong);
+}
