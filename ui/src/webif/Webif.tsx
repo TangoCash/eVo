@@ -3,16 +3,18 @@
  * no focus navigation of the TV interface. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, type Backend } from '../api/backend';
-import type { Bouquet, Channel, Current, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
-import { bouquetName } from '../lib/bouquets';
+import type { Channel, Current, ThemeChange, ThemeSettings, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
 import { bytes, dayLabel, hhmm, minutes, progress, shortDate } from '../lib/format';
 import { setLang, t } from '../lib/i18n';
 import { ApiHelp } from './ApiHelp';
+import { GuidePane } from './Guide';
+import { BouquetSelect, useBouquets } from './picker';
 
-type Tab = 'remote' | 'channels' | 'timers' | 'recordings' | 'box' | 'api';
+type Tab = 'remote' | 'channels' | 'guide' | 'timers' | 'recordings' | 'box' | 'api';
 const TABS: { id: Tab; label: string }[] = [
 	{ id: 'remote', label: 'Fernbedienung' },
 	{ id: 'channels', label: 'Sender' },
+	{ id: 'guide', label: 'Programm' },
 	{ id: 'timers', label: 'Timer' },
 	{ id: 'recordings', label: 'Aufnahmen' },
 	{ id: 'box', label: 'Box' },
@@ -159,6 +161,7 @@ export function Webif({ api, base }: Props) {
 			<main className="wi-main">
 				{tab === 'remote' && <RemotePane api={api} base={base} fail={fail} />}
 				{tab === 'channels' && <ChannelsPane api={api} current={current} notify={notify} fail={fail} onZap={setCurrent} />}
+				{tab === 'guide' && <GuidePane api={api} current={current} notify={notify} fail={fail} onZap={setCurrent} />}
 				{tab === 'timers' && <TimersPane api={api} notify={notify} fail={fail} />}
 				{tab === 'recordings' && <RecordingsPane api={api} notify={notify} fail={fail} />}
 				{tab === 'box' && <BoxPane api={api} base={base} current={current} user={user ?? null} notify={notify} fail={fail} />}
@@ -363,24 +366,14 @@ function ChannelsPane({
 	fail: (e: unknown) => void;
 	onZap: (c: Current) => void;
 }) {
-	const [radio, setRadio] = useState(false);
-	const [bouquets, setBouquets] = useState<Bouquet[]>([]);
-	const [bouquet, setBouquet] = useState('');
+	const list = useBouquets(api, fail);
+	const { bouquet } = list;
 	const [channels, setChannels] = useState<Channel[]>([]);
 	const [now, setNow] = useState<Record<string, NowNext>>({});
 	const [filter, setFilter] = useState('');
 	const [sel, setSel] = useState<Channel | null>(null);
 	const [events, setEvents] = useState<EpgEvent[] | null>(null);
 	const [timers, setTimers] = useState<Timer[]>([]);
-
-	useEffect(() => {
-		api.bouquets(radio)
-			.then((b) => {
-				setBouquets(b);
-				setBouquet((cur) => (b.some((x) => x.id === cur) ? cur : (b.find((x) => x.count > 0)?.id ?? '')));
-			})
-			.catch(fail);
-	}, [api, radio, fail]);
 
 	useEffect(() => {
 		if (!bouquet) return setChannels([]);
@@ -449,17 +442,7 @@ function ChannelsPane({
 		<div className="wi-channels">
 			<section className="wi-list">
 				<div className="wi-row">
-					<select value={radio ? 'radio' : 'tv'} onChange={(e) => setRadio(e.target.value === 'radio')}>
-						<option value="tv">TV</option>
-						<option value="radio">Radio</option>
-					</select>
-					<select value={bouquet} onChange={(e) => setBouquet(e.target.value)} className="grow">
-						{bouquets.map((b) => (
-							<option key={b.id} value={b.id}>
-								{bouquetName(b)} ({b.count})
-							</option>
-						))}
-					</select>
+					<BouquetSelect list={list} />
 				</div>
 				<input className="wi-input" placeholder={t('Sender suchen')} value={filter} onChange={(e) => setFilter(e.target.value)} />
 				<ul className="wi-chlist">
@@ -543,7 +526,7 @@ function ChannelsPane({
 	);
 }
 
-const PROBLEM: Record<NonNullable<Current['problem']>, string> = {
+export const PROBLEM: Record<NonNullable<Current['problem']>, string> = {
 	// as LiveTV.tsx
 	'no-signal': 'Kein Signal',
 	scrambled: 'Sender verschlüsselt',
@@ -802,6 +785,7 @@ function BoxPane({
 					<button onClick={send}>{t('Senden')}</button>
 				</div>
 			</section>
+			<ThemeCard api={api} notify={notify} fail={fail} />
 			<AccessCard base={base} user={user} notify={notify} fail={fail} />
 			<section className="wi-card">
 				<h2>{t('Ein/Aus')}</h2>
@@ -890,6 +874,52 @@ interface ApiToken {
 	name: string;
 	created: number;
 	hint: string;
+}
+
+/* the interface's colour theme and its sizes (module theme) */
+function ThemeCard({ api, notify, fail }: { api: Backend; notify: (s: string) => void; fail: (e: unknown) => void }) {
+	const [ts, setTs] = useState<ThemeSettings | null>(null);
+	const load = useCallback(() => api.themeSettings().then(setTs).catch(() => setTs(null)), [api]);
+	useEffect(() => {
+		load();
+		// changed on the TV or elsewhere
+		return api.subscribe((e) => e.type === 'theme' && load());
+	}, [api, load]);
+	if (!ts) return null;
+	const change = (c: ThemeChange, done?: string) =>
+		api.setTheme(c)
+			.then((n) => {
+				setTs(n);
+				if (done) notify(done);
+			})
+			.catch(fail);
+	const { min, max, step } = ts.limits;
+	const size = (label: string, key: 'text' | 'titles') => (
+		<label className="wi-size">
+			<span>{t(label)}</span>
+			<input type="range" min={min} max={max} step={step} value={ts[key]} onChange={(e) => setTs({ ...ts, [key]: Number(e.target.value) })} onPointerUp={() => change({ [key]: ts[key] })} onKeyUp={() => change({ [key]: ts[key] })} />
+			<span className="dim">{ts[key]} %</span>
+		</label>
+	);
+	return (
+		<section className="wi-card">
+			<h2>{t('Farbschema')}</h2>
+			<div className="wi-themes">
+				{ts.themes.map((th) => (
+					<button key={th.id} className={'wi-theme' + (th.id === ts.theme ? ' on' : '')} title={t(th.hint)} onClick={() => th.id !== ts.theme && change({ theme: th.id }, t('Farbschema: {name}', { name: th.title }))}>
+						<span className="wi-theme__sw">
+							{th.colors.map((c) => (
+								<i key={c} style={{ background: c }} />
+							))}
+						</span>
+						{th.title}
+					</button>
+				))}
+			</div>
+			{size('Text', 'text')}
+			{size('Überschriften', 'titles')}
+		</section>
+	);
 }
 
 /* copying on an http page: a selected text field and execCommand */

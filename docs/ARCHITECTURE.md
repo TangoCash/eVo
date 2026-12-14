@@ -1038,8 +1038,11 @@ its own in the interface's bundle (`build/webif/`), for a PC or phone —
 remote with the screen (module webif: `POST /api/webif/key` writes the key
 into the remote's input device, so evo-browser takes it like a real press;
 `GET /api/webif/screenshot` is evo-grab's PNG), channels with EPG (zap,
-record), timers, recordings, the box (status, tuners, a message to the TV,
-power), access (tokens, password) and the API help (every route from
+record; TV, Radio or the provider lists), the programme guide (a grid of a
+list's channels, 4 hours, starting with the list of the channel on air:
+the first own list with it, else its provider's, else all), timers,
+recordings, the box (status, tuners, a message to the TV, colour scheme
+and sizes, power), access (tokens, password) and the API help (every route from
 `GET /api/routes`, described in `webif/apidoc.ts` — keep that in step
 with the routes).
 

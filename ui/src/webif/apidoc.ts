@@ -84,7 +84,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: '{ source: "sat" | "cable" | "terrestrial" | "iptv", channels, available }[]',
 	},
 	'GET /api/bouquets': {
-		summary: 'Channel lists: favourites (TV only), all channels, then the user/provider/IPTV lists.',
+		summary: 'Channel lists: favourites (TV only), the user/provider/IPTV lists, all channels last.',
 		query: { radio: '"true": radio lists, else TV' },
 		answer: 'Bouquet[]',
 	},

@@ -93,6 +93,10 @@ const en: Record<string, string> = {
 	'(nicht beschrieben)': '(undocumented)',
 	'JSON-Body': 'JSON body',
 	'Antwort': 'Answer',
+	'Farbschema: {name}': 'Colour scheme: {name}',
+	'Programm': 'Guide',
+	'lädt …': 'loading …',
+	'Weitere Sender ({n} von {total})': 'More channels ({n} of {total})',
 	'{name}: {problem}': '{name}: {problem}',
 	'Über Port 80 nur:': 'On port 80 only:',
 };
