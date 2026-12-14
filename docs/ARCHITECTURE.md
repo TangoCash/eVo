@@ -474,11 +474,21 @@ two exceptions: the satellite names come from neutrino's
 (see "Channel logos"). `GET /api/channels/import` tells when evo last took the
 lists and whether neutrino's are newer.
 
-The interface shows the lists in two groups, as neutrino keeps them
+Live TV has three modes, each with its own lists (`GET
+/api/bouquets?mode=tv|radio|iptv`): TV and radio (DVB, "all-tv",
+"all-radio") and IPTV (the playlists' groups, kind `iptv`, and "all-iptv"
+with TV and radio streams). The mode is the one of the channel that plays:
+OK opens its list, CH±/up/down zap within it (dvb's neighbour falls back to
+the mode's all list), digits look up the number there, the guide starts in
+it. RADIO switches the list between TV and radio, TV between TV and IPTV;
+the IPTV tile of the home screen opens the IPTV list (`toTv('iptv')`), the
+playlists are managed under Einstellungen → Empfang.
+
+The TV and radio lists come in two groups, as neutrino keeps them
 (`ui/src/lib/bouquets.ts`): **Favoriten** — evo's favourites, the user's
 lists from `ubouquets.xml` (neutrino's favourites, kind `user`) and all
 channels — and **Anbieter** — the provider lists of the scan from
-`bouquets.xml` (kind `provider`, 170 and more) and the IPTV groups. The
+`bouquets.xml` (kind `provider`, 170 and more). IPTV's lists are one group. The
 channel list opens on the favourites; yellow switches its rail to the other
 group (each group remembers the list last shown). It opens where it was
 left: the last list, and in it the channel the highlight was on (else the

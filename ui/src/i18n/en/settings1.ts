@@ -140,8 +140,8 @@ const en: Record<string, string> = {
 	'Sender sortieren und löschen': 'Sort and delete channels',
 	'in der Senderliste: OK im TV-Bild, dann Rot für den Bearbeiten-Modus': 'in the channel list: OK while watching TV, then red for edit mode',
 	'TV-Listen': 'TV lists',
-	'Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) und den IPTV-Playlists – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen.':
-		'Plus {n} provider lists from the scan (bouquets.xml) and the IPTV playlists – yellow in the channel list; they cannot be renamed.',
+	'Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen im IPTV-Modus (TV-Taste).':
+		'Plus {n} provider lists from the scan (bouquets.xml) – yellow in the channel list; they cannot be renamed. The IPTV playlists\' lists are in the IPTV mode (TV key).',
 	'OK zum Umbenennen': 'OK to rename',
 	'Radio-Listen': 'Radio lists',
 

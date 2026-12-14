@@ -40,7 +40,7 @@ export function ChannelSettings() {
 				{(list) => (
 					<SGroup
 						title={t('TV-Listen')}
-						note={t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) und den IPTV-Playlists – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen.', { n: inGroup(list, 'provider').length })}
+						note={t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen im IPTV-Modus (TV-Taste).', { n: inGroup(list, 'provider').length })}
 					>
 						{inGroup(list, 'favorites').map((b) =>
 							b.kind === 'user' ? (

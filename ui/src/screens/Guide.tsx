@@ -24,7 +24,7 @@ import { EventDetails } from './EventDetails';
 import { dayLabel, hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
-import { bouquetName, groupOf, inGroup, type BouquetGroup, listOf, offered } from '../lib/bouquets';
+import { bouquetName, groupOf, inGroup, type BouquetGroup, listOf, modeOf, offered } from '../lib/bouquets';
 import './Guide.css';
 
 const ROW = 4.5; // rem
@@ -81,11 +81,13 @@ export function Guide({ channelId, search }: { channelId?: string; search?: bool
 
 	// lists, then the channels of the chosen one
 	useEffect(() => {
-		api.bouquets(false).then(async (all) => {
+		// the lists of the mode on air (IPTV, else TV)
+		const ch = app.current?.channel;
+		const mode = modeOf(ch) === 'iptv' ? 'iptv' : 'tv';
+		api.bouquets(mode).then(async (all) => {
 			const l = offered(all);
 			setBouquets(l);
 			// the list of the channel on air, else favourites, else all
-			const ch = app.current?.channel;
 			const own = ch && !ch.radio ? await listOf(api, ch, l) : undefined;
 			const fav = l.find((b) => b.kind === 'favorites' && b.count > 0);
 			setBouquetId(own?.id ?? fav?.id ?? l.find((b) => b.kind === 'all')?.id ?? l[0]?.id);

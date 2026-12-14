@@ -1,13 +1,14 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
 
 	// channels
 	sources(): Promise<{ source: Source; channels: number; available: boolean }[]>;
-	bouquets(radio: boolean): Promise<Bouquet[]>;
+	/** the lists of a mode (true/false: radio/TV, as before) */
+	bouquets(mode: ListMode | boolean): Promise<Bouquet[]>;
 	channels(bouquetId: string): Promise<Channel[]>;
 	channel(id: string): Promise<Channel>;
 	logoUrl(ch: Channel): string | undefined;

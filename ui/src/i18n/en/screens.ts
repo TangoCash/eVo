@@ -25,6 +25,7 @@ const en: Record<string, string> = {
 	'Einstellungen': 'Settings',
 	'Vollbild': 'full screen',
 	'Playlists': 'playlists',
+	'Sender der Playlists': 'channels of the playlists',
 	'EPG': 'EPG',
 	'und Timer': 'and timers',
 	'Filme & Musik': 'films & music',

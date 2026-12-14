@@ -19,6 +19,7 @@ const own: Record<string, string> = {
 	'Siehe auch': 'See also',
 	// evod's own list names (lib/bouquets.ts bouquetName)
 	'Alle Radiosender': 'All radio channels',
+	'Alle IPTV-Sender': 'All IPTV channels',
 	// theme hints from the theme module
 	'Anthrazit und Eisblau': 'Anthracite and ice blue',
 	'Warmes Dunkel, Bernstein und Koralle': 'Warm dark, amber and coral',

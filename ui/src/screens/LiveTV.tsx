@@ -4,6 +4,10 @@
  *   OK / LEFT        channel list          CH± / UP DOWN   zap
  *   INFO             banner, twice: details, three times: TMDB 0–9           zap by number
  *   BACK             previous channel       FAV / RADIO    list of those
+ *   TV               the IPTV list (in IPTV: the TV list)
+ *
+ * Three modes (lib/bouquets.ts): TV, radio, IPTV — the one of the channel
+ * that plays; the list, zapping and the numbers stay in it.
  *   red              HbbTV (the channel's start application)
  *   green            audio track            yellow         switch source
  *   blue             quick menu (guide, recordings, media, IPTV, favourites, settings)
@@ -17,7 +21,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
-import type { Channel, PipState } from '../api/types';
+import type { Channel, ListMode, PipState } from '../api/types';
 import { useApp, type Screen } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
 import { Layer } from '../components/Nav';
@@ -27,13 +31,14 @@ import { t } from '../lib/i18n';
 import { ChannelInfo } from './ChannelInfo';
 import { ChannelList } from './ChannelList';
 import { PlaybackBar } from './PlaybackBar';
+import { modeOf } from '../lib/bouquets';
 import './LiveTV.css';
 
-export function LiveTV({ active }: { active: boolean }) {
+export function LiveTV({ active, request }: { active: boolean; request?: { list?: ListMode } }) {
 	const app = useApp();
 	const { api, current, nowNext, settings, infobarTick, favorites, pip } = app;
 	const [banner, setBanner] = useState<'off' | 'on' | 'expanded' | 'meta'>('off');
-	const [list, setList] = useState<null | { radio: boolean; bouquet?: string }>(null);
+	const [list, setList] = useState<null | { mode: ListMode; bouquet?: string }>(null);
 	const [digits, setDigits] = useState('');
 	const [audioPicker, setAudioPicker] = useState(false);
 	const [sourcePicker, setSourcePicker] = useState(false);
@@ -56,6 +61,12 @@ export function LiveTV({ active }: { active: boolean }) {
 		const timer = window.setTimeout(() => setPipLabel(false), 5000);
 		return () => window.clearTimeout(timer);
 	}, [pip?.active, pip?.channel?.id]);
+
+	// asked to open a mode's list (the IPTV tile of Home)
+	useEffect(() => {
+		if (active && request?.list) setList({ mode: request.list });
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [request]);
 
 	// remember the channel before the current one, for BACK
 	useEffect(() => {
@@ -165,10 +176,9 @@ export function LiveTV({ active }: { active: boolean }) {
 		window.clearTimeout(digitTimer.current);
 		setDigits('');
 		const n = Number(text);
-		const radio = !!current?.channel?.radio;
 		const source = current?.channel?.source;
-		// the number in the list the current channel is from, else any
-		api.bouquets(radio)
+		// the number in the list of the mode, the current channel's source first
+		api.bouquets(modeOf(current?.channel))
 			.then(async (bq) => {
 				const all = bq.find((b) => b.kind === 'all') ?? bq[0];
 				const chans = await api.channels(all.id);
@@ -193,15 +203,21 @@ export function LiveTV({ active }: { active: boolean }) {
 			case 'ok':
 			case 'left':
 				setBanner('off');
-				setList({ radio: !!current?.channel?.radio });
+				setList({ mode: modeOf(current?.channel) });
 				return true;
 			case 'fav':
 				setBanner('off');
-				setList({ radio: false, bouquet: 'fav' });
+				setList({ mode: 'tv', bouquet: 'fav' });
 				return true;
 			case 'radio':
 				setBanner('off');
-				setList({ radio: !current?.channel?.radio });
+				setList({ mode: modeOf(current?.channel) === 'radio' ? 'tv' : 'radio' });
+				return true;
+			case 'tv':
+				// TV ↔ IPTV (without IPTV: as everywhere, back to the picture)
+				if (!app.has('iptv')) return;
+				setBanner('off');
+				setList({ mode: modeOf(current?.channel) === 'iptv' ? 'tv' : 'iptv' });
 				return true;
 			case 'up':
 			case 'chUp':
@@ -293,7 +309,7 @@ export function LiveTV({ active }: { active: boolean }) {
 	const iptv = current?.channel?.source === 'iptv';
 
 	return (
-		<Layer priority={active ? 1 : -1} className="livetv" help={playback ? 'tv/playback' : banner !== 'off' ? 'tv/banner' : ch?.radio ? 'tv/radio' : 'tv'}>
+		<Layer priority={active ? 1 : -1} className="livetv" help={playback ? 'tv/playback' : banner !== 'off' ? 'tv/banner' : ch?.radio ? 'tv/radio' : iptv ? 'tv/iptv' : 'tv'}>
 			{ch?.radio && (
 				<div className="livetv__radio">
 					<ChannelLogo channel={ch} size="xl" />
@@ -343,7 +359,7 @@ export function LiveTV({ active }: { active: boolean }) {
 				</div>
 			)}
 
-			{active && list && <ChannelList key={list.radio ? 'radio' : 'tv'} radio={list.radio} initialBouquet={list.bouquet} onClose={() => setList(null)} onRadio={() => setList({ radio: !list.radio })} />}
+			{active && list && <ChannelList key={list.mode} mode={list.mode} initialBouquet={list.bouquet} onClose={() => setList(null)} onMode={(mode) => setList({ mode })} />}
 
 			{audioPicker && current?.audio && (
 				<Picker
@@ -374,7 +390,8 @@ export function LiveTV({ active }: { active: boolean }) {
 						const q = QUICK.find((x) => x.id === id);
 						if (q?.id === 'fav') {
 							if (current?.channel) app.toggleFavorite(current.channel);
-						} else if (q?.to) app.go(q.to);
+						} else if (q?.list) setList({ mode: q.list });
+						else if (q?.to) app.go(q.to);
 					}}
 				/>
 			)}
@@ -390,7 +407,7 @@ export function LiveTV({ active }: { active: boolean }) {
 					onClose={() => setSourcePicker(false)}
 					onPick={(b) => {
 						setSourcePicker(false);
-						setList({ radio: false, bouquet: b });
+						setList(b === 'src-iptv' ? { mode: 'iptv' } : { mode: 'tv', bouquet: b });
 					}}
 				/>
 			)}
@@ -400,11 +417,11 @@ export function LiveTV({ active }: { active: boolean }) {
 
 /* BLUE in TV: where one goes from here most (the tiles of Home), and the
  * channel into or out of the favourites */
-const QUICK: { id: string; label: string; to?: Screen; needs?: string[] }[] = [
+const QUICK: { id: string; label: string; to?: Screen; list?: ListMode; needs?: string[] }[] = [
 	{ id: 'guide', label: 'TV-Programm', to: { name: 'guide' }, needs: ['epg'] },
 	{ id: 'recordings', label: 'Aufnahmen', to: { name: 'recordings', tab: 'recordings' }, needs: ['recordings'] },
 	{ id: 'media', label: 'Mediathek', to: { name: 'recordings', tab: 'media' }, needs: ['media'] },
-	{ id: 'iptv', label: 'IPTV', to: { name: 'iptv' }, needs: ['iptv'] },
+	{ id: 'iptv', label: 'IPTV', list: 'iptv', needs: ['iptv'] },
 	{ id: 'favorites', label: 'Favoriten', to: { name: 'favorites' }, needs: ['favorites'] },
 	{ id: 'fav', label: '', needs: ['favorites'] },
 	{ id: 'settings', label: 'Einstellungen', to: { name: 'settings' } },

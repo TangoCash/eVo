@@ -192,9 +192,11 @@ function bouquetChannels(id: string): Channel[] {
 		case 'fav':
 			return byId(favorites);
 		case 'all-tv':
-			return channels.filter((c) => !c.radio);
+			return channels.filter((c) => !c.radio && c.source !== 'iptv');
 		case 'all-radio':
-			return channels.filter((c) => c.radio);
+			return channels.filter((c) => c.radio && c.source !== 'iptv');
+		case 'all-iptv':
+			return channels.filter((c) => c.source === 'iptv');
 		case 'src-sat':
 			return channels.filter((c) => c.source === 'sat' && !c.radio);
 		case 'src-cable':
@@ -589,15 +591,20 @@ export function createMock(): Backend {
 					available: source !== 'cable' || true,
 				})),
 			),
-		bouquets(radio) {
-			const list: Bouquet[] = radio
+		bouquets(m) {
+			const mode = typeof m === 'boolean' ? (m ? 'radio' : 'tv') : m;
+			if (mode === 'iptv')
+				return delay<Bouquet[]>([
+					{ id: 'src-iptv', name: 'IPTV', kind: 'iptv', source: 'iptv', radio: false, count: bouquetChannels('src-iptv').length },
+					{ id: 'all-iptv', name: 'Alle IPTV-Sender', kind: 'all', source: 'iptv', radio: false, count: bouquetChannels('all-iptv').length },
+				]);
+			const list: Bouquet[] = mode === 'radio'
 				? [{ id: 'all-radio', name: 'Alle Radiosender', kind: 'all', radio: true, count: bouquetChannels('all-radio').length }]
 				: [
 						{ id: 'fav', name: 'Favoriten', kind: 'favorites', radio: false, count: favorites.length },
 						{ id: 'src-sat', name: 'Satellit', kind: 'provider', source: 'sat', radio: false, count: bouquetChannels('src-sat').length },
 						{ id: 'src-cable', name: 'Kabel', kind: 'provider', source: 'cable', radio: false, count: bouquetChannels('src-cable').length },
 						{ id: 'src-terrestrial', name: 'DVB-T2', kind: 'provider', source: 'terrestrial', radio: false, count: bouquetChannels('src-terrestrial').length },
-						{ id: 'src-iptv', name: 'IPTV', kind: 'iptv', source: 'iptv', radio: false, count: bouquetChannels('src-iptv').length },
 						...userBouquets.map((u) => ({ id: u.id, name: u.name, kind: 'user' as const, radio: false, count: u.ids.length })),
 						{ id: 'all-tv', name: 'Alle Sender', kind: 'all', radio: false, count: bouquetChannels('all-tv').length },
 					];

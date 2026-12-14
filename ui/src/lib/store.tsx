@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
 import { getLang, setLang, t, type Lang } from './i18n';
-import type { AitApp, AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings, Weather } from '../api/types';
+import type { AitApp, AitState, CaInfo, Channel, Current, ListMode, Modules, NowNext, PipState, SystemSettings, Weather } from '../api/types';
 
 export type Screen =
-	| { name: 'tv' }
+	/** list: live TV opens the channel list of that mode (IPTV from Home) */
+	| { name: 'tv'; list?: ListMode }
 	| { name: 'home' }
 	| { name: 'guide'; channelId?: string; search?: boolean }
 	| { name: 'recordings'; tab?: 'recordings' | 'timers' | 'media' }
@@ -56,7 +57,7 @@ interface AppState {
 
 	go(s: Screen): void;
 	back(): void;
-	toTv(): void;
+	toTv(list?: ListMode): void;
 	zap(ch: Channel | string): Promise<void>;
 	zapStep(step: number): Promise<void>;
 	showInfobar(): void;
@@ -396,7 +397,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			weather,
 			go: (s) => setStack((st) => (st[st.length - 1].name === s.name ? [...st.slice(0, -1), s] : [...st, s])),
 			back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
-			toTv: () => setStack([{ name: 'tv' }]),
+			toTv: (list?: ListMode) => setStack([{ name: 'tv', list }]),
 			zap,
 			zapStep,
 			showInfobar: () => setInfobarTick((t) => t + 1),

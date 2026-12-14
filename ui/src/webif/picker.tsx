@@ -1,13 +1,13 @@
 /* The web interface's list choice (channels, programme guide): TV and
  * Radio show the own lists (favourites, all, user bouquets), Provider the
- * providers' lists of both. */
+ * providers' lists of both, IPTV the playlists' groups. */
 import { useEffect, useRef, useState } from 'react';
 import type { Backend } from '../api/backend';
 import type { Bouquet, Channel } from '../api/types';
-import { bouquetName, groupOf, listOf, offered } from '../lib/bouquets';
+import { bouquetName, groupOf, listOf, modeOf, offered } from '../lib/bouquets';
 import { t } from '../lib/i18n';
 
-export type ListMode = 'tv' | 'radio' | 'provider';
+export type ListMode = 'tv' | 'radio' | 'iptv' | 'provider';
 
 /** start: a channel whose list to begin with (the one on air), used once,
  *  when it is known and nothing was chosen yet */
@@ -29,11 +29,12 @@ export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Ch
 	useEffect(() => {
 		if (decided.current || !start) return;
 		decided.current = true;
-		api.bouquets(start.radio)
+		const m = modeOf(start);
+		api.bouquets(m)
 			.then((l) => listOf(api, start, l))
 			.then((b) => {
 				if (!b) return;
-				setModeState(groupOf(b) === 'provider' ? 'provider' : start.radio ? 'radio' : 'tv');
+				setModeState(groupOf(b) === 'provider' ? 'provider' : m);
 				setBouquetState(b.id);
 			})
 			.catch(() => {});
@@ -44,7 +45,7 @@ export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Ch
 		const load =
 			mode === 'provider'
 				? Promise.all([api.bouquets(false), api.bouquets(true)]).then(([tv, radio]) => [...tv, ...radio].filter((b) => groupOf(b) === 'provider'))
-				: api.bouquets(mode === 'radio').then((l) => offered(l).filter((b) => groupOf(b) !== 'provider'));
+				: api.bouquets(mode).then((l) => offered(l).filter((b) => groupOf(b) !== 'provider'));
 		load.then((b) => {
 			if (gone) return; // a later choice of mode
 			setBouquets(b);
@@ -64,6 +65,7 @@ export function BouquetSelect({ list }: { list: ReturnType<typeof useBouquets> }
 			<select value={mode} onChange={(e) => setMode(e.target.value as ListMode)}>
 				<option value="tv">TV</option>
 				<option value="radio">Radio</option>
+				<option value="iptv">IPTV</option>
 				<option value="provider">{t('Anbieter')}</option>
 			</select>
 			<select value={bouquet} onChange={(e) => setBouquet(e.target.value)} className="grow">

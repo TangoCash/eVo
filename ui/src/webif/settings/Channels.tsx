@@ -33,7 +33,7 @@ export function ChannelsSection(p: SP) {
 		<>
 			<FavoritesCard p={p} allId={all?.id} onChanged={tv.reload} />
 
-			<Card title={t('TV-Listen')} note={tv.data ? t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) und den IPTV-Playlists – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen.', { n: inGroup(tv.data, 'provider').length }) : undefined}>
+			<Card title={t('TV-Listen')} note={tv.data ? t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen im IPTV-Modus (TV-Taste).', { n: inGroup(tv.data, 'provider').length }) : undefined}>
 				{!tv.data ? (
 					<Loading data={tv.data} />
 				) : (

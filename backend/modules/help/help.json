@@ -64,6 +64,12 @@
 					},
 					{
 						"keys": [
+							"tv"
+						],
+						"text": "IPTV-Senderliste (IPTV-Modus)"
+					},
+					{
+						"keys": [
 							"red"
 						],
 						"text": "HbbTV-Angebot des Senders, MENU beendet es"
@@ -290,6 +296,81 @@
 					}
 				]
 			},
+			"tv/iptv": {
+				"title": "IPTV",
+				"text": "Ein Sender aus einer IPTV-Playlist läuft. IPTV ist ein eigener Modus neben TV und Radio: Senderliste, Umschalten und Sendernummern bleiben bei den Sendern der Playlists. Das Programm kommt aus dem XMLTV der Playlist.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "Senderliste der IPTV-Sender"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "nächster / vorheriger IPTV-Sender"
+					},
+					{
+						"keys": [
+							"chUp",
+							"chDown"
+						],
+						"text": "nächster / vorheriger IPTV-Sender"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "IPTV-Sender über seine Nummer"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zum zuletzt gesehenen Sender"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "Infoleiste, mehrmals drücken für mehr"
+					},
+					{
+						"keys": [
+							"tv"
+						],
+						"text": "zurück zur TV-Senderliste"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "Senderliste der Radiosender"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm der IPTV-Sender"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
 			"tv/playback": {
 				"title": "Wiedergabe",
 				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen.",
@@ -436,6 +517,12 @@
 							"radio"
 						],
 						"text": "zwischen TV- und Radioliste wechseln"
+					},
+					{
+						"keys": [
+							"tv"
+						],
+						"text": "zwischen TV- und IPTV-Liste wechseln"
 					},
 					{
 						"keys": [
@@ -2265,6 +2352,12 @@
 					},
 					{
 						"keys": [
+							"tv"
+						],
+						"text": "IPTV channel list (IPTV mode)"
+					},
+					{
+						"keys": [
 							"red"
 						],
 						"text": "the channel's HbbTV application, MENU quits it"
@@ -2491,6 +2584,81 @@
 					}
 				]
 			},
+			"tv/iptv": {
+				"title": "IPTV",
+				"text": "A channel from an IPTV playlist is playing. IPTV is a mode of its own beside TV and radio: channel list, zapping and channel numbers stay with the playlists' channels. The programme guide comes from the playlist's XMLTV.",
+				"keys": [
+					{
+						"keys": [
+							"ok",
+							"left"
+						],
+						"text": "channel list of the IPTV channels"
+					},
+					{
+						"keys": [
+							"up",
+							"down"
+						],
+						"text": "next / previous IPTV channel"
+					},
+					{
+						"keys": [
+							"chUp",
+							"chDown"
+						],
+						"text": "next / previous IPTV channel"
+					},
+					{
+						"keys": [
+							"digits"
+						],
+						"text": "IPTV channel by its number"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "to the channel watched last"
+					},
+					{
+						"keys": [
+							"info"
+						],
+						"text": "Info bar, press repeatedly for more"
+					},
+					{
+						"keys": [
+							"tv"
+						],
+						"text": "back to the TV channel list"
+					},
+					{
+						"keys": [
+							"radio"
+						],
+						"text": "channel list of the radio channels"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide of the IPTV channels"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
 			"tv/playback": {
 				"title": "Playback",
 				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused.",
@@ -2637,6 +2805,12 @@
 							"radio"
 						],
 						"text": "switch between TV and radio list"
+					},
+					{
+						"keys": [
+							"tv"
+						],
+						"text": "switch between TV and IPTV list"
 					},
 					{
 						"keys": [

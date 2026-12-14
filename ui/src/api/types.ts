@@ -22,6 +22,9 @@ export interface Channel {
 	url?: string;
 }
 
+/** live TV's modes: DVB TV, DVB radio, the IPTV playlists */
+export type ListMode = 'tv' | 'radio' | 'iptv';
+
 export type BouquetKind = 'favorites' | 'user' | 'provider' | 'iptv' | 'all';
 
 export interface Bouquet {

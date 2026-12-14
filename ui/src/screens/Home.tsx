@@ -17,14 +17,14 @@ interface Tile {
 	label: string;
 	hint: string;
 	icon: LucideIcon;
-	to: Screen | 'tv';
+	to: Screen | 'tv' | 'iptv';
 	/** shown when a running module offers one of these (docs/MODULES.md) */
 	needs?: string[];
 }
 
 const TILES: Tile[] = [
 	{ id: 'live', label: 'Live-TV', hint: 'Vollbild', icon: Tv, to: 'tv', needs: ['live-tv', 'iptv'] },
-	{ id: 'iptv', label: 'IPTV', hint: 'Playlists', icon: Globe, to: { name: 'iptv' }, needs: ['iptv'] },
+	{ id: 'iptv', label: 'IPTV', hint: 'Sender der Playlists', icon: Globe, to: 'iptv', needs: ['iptv'] },
 	{ id: 'guide', label: 'TV-Programm', hint: 'EPG', icon: CalendarDays, to: { name: 'guide' }, needs: ['epg'] },
 	{ id: 'recordings', label: 'Aufnahmen', hint: 'und Timer', icon: Disc3, to: { name: 'recordings', tab: 'recordings' }, needs: ['recordings'] },
 	{ id: 'media', label: 'Mediathek', hint: 'Filme & Musik', icon: Clapperboard, to: { name: 'recordings', tab: 'media' }, needs: ['media'] },
@@ -69,7 +69,7 @@ export function Home() {
 		}
 	});
 
-	const open = (to: Tile['to']) => (to === 'tv' ? app.toTv() : app.go(to));
+	const open = (to: Tile['to']) => (to === 'tv' ? app.toTv() : to === 'iptv' ? app.toTv('iptv') : app.go(to));
 	const ch = current?.channel;
 	const now = nowNext?.now;
 	const next = nowNext?.next;

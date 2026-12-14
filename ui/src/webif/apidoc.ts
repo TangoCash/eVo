@@ -84,14 +84,14 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: '{ source: "sat" | "cable" | "terrestrial" | "iptv", channels, available }[]',
 	},
 	'GET /api/bouquets': {
-		summary: 'Channel lists: favourites (TV only), the user/provider/IPTV lists, all channels last.',
-		query: { radio: '"true": radio lists, else TV' },
+		summary: 'Channel lists of a mode: TV — favourites, user and provider lists, "all-tv" last; radio — the radio lists, "all-radio"; IPTV — the playlists\' groups, "all-iptv".',
+		query: { mode: 'tv (default) | radio | iptv', radio: '"true": the same as mode=radio (older clients)' },
 		answer: 'Bouquet[]',
 	},
 	'GET /api/bouquets/{id}/channels': {
 		summary: 'Channels of a list.',
 		answer: 'Channel[]; 404 unknown list',
-		note: 'id from GET /api/bouquets; "all-tv" and "all-radio" are the complete lists.',
+		note: 'id from GET /api/bouquets; "all-tv", "all-radio" (DVB) and "all-iptv" (TV and radio streams) are the complete lists.',
 	},
 	'GET /api/channels/{id}': {
 		summary: 'One channel.',

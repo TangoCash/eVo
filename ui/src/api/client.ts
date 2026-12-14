@@ -56,7 +56,7 @@ export function createClient(base = '', token = ''): Backend {
 	return {
 		kind: 'evod',
 		sources: () => get(b('/api/sources')),
-		bouquets: (radio) => get(b(`/api/bouquets?${q({ radio })}`)),
+		bouquets: (mode) => get(b(`/api/bouquets?${q({ mode: typeof mode === 'boolean' ? (mode ? 'radio' : 'tv') : mode })}`)),
 		channels: (id) => get(b(`/api/bouquets/${encodeURIComponent(id)}/channels`)),
 		channel: (id) => get(b(`/api/channels/${id}`)),
 		logoUrl: (ch: Channel) => (ch.logo ? b(`/api/channels/${ch.id}/logo`) : undefined),

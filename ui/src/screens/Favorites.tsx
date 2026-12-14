@@ -187,7 +187,8 @@ export function Favorites() {
 /* the full TV list with checkmarks; OK toggles, green takes them */
 function AddChannels({ have, onAdd, onClose }: { have: Set<string>; onAdd: (c: Channel[]) => void; onClose: () => void }) {
 	const { api } = useApp();
-	const all = useAsync(() => api.channels('all-tv'), [api]);
+	// TV and the IPTV channels
+	const all = useAsync(() => Promise.all([api.channels('all-tv'), api.channels('all-iptv').catch(() => [] as Channel[])]).then(([tv, iptv]) => [...tv, ...iptv]), [api]);
 	const [picked, setPicked] = useState<Channel[]>([]);
 	const [index, setIndex] = useState(0);
 	const items = useMemo(() => (all.data ?? []).filter((c) => !have.has(c.id)), [all.data, have]);

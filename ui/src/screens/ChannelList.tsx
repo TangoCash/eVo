@@ -1,11 +1,12 @@
 /* Channel list overlay over live TV: lists on the left, channels in the
- * middle, the highlighted channel's programme on the right. The rail shows
- * one group of lists (lib/bouquets.ts): the favourites (evo's, neutrino's
+ * middle, the highlighted channel's programme on the right. It shows the
+ * lists of one mode (TV, radio, IPTV; RADIO and TV switch it), the rail
+ * one group of them (lib/bouquets.ts): the favourites (evo's, neutrino's
  * ubouquets.xml, all channels) or, on yellow, the provider lists. */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Cable, FolderHeart, Globe, GripVertical, Heart, LayoutList, Lock, Radio as RadioIcon, Satellite, Search, Star, TowerControl, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Bouquet, Channel, EpgEvent, NowNext } from '../api/types';
+import type { Bouquet, Channel, EpgEvent, ListMode, NowNext } from '../api/types';
 import { useApp } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
 import { focusById } from '../nav/spatial';
@@ -45,19 +46,20 @@ function firstOf(l: Bouquet[], g: BouquetGroup): string | undefined {
 
 const editable = (b?: Bouquet) => !!b && (b.kind === 'favorites' || b.kind === 'user');
 
+// per mode: the list last shown
 let lastBouquet: Record<string, string> = {};
-// per TV/radio and group: the list last shown there
+// per mode and group: the list last shown there
 let lastInGroup: Record<string, string> = {};
 // per list: the channel the highlight was on when the list was left — it
 // opens there again (else on the channel that plays)
 let lastChannel: Record<string, string> = {};
 
-export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio: boolean; initialBouquet?: string; onClose: () => void; onRadio?: () => void }) {
+export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: ListMode; initialBouquet?: string; onClose: () => void; onMode?: (mode: ListMode) => void }) {
 	const app = useApp();
 	const { api, current, favorites } = app;
 	const ts = useNow(30000) / 1000;
 	const [bouquets, setBouquets] = useState<Bouquet[]>();
-	const [bouquetId, setBouquetId] = useState<string | undefined>(initialBouquet ?? lastBouquet[radio ? 'r' : 't']);
+	const [bouquetId, setBouquetId] = useState<string | undefined>(initialBouquet ?? lastBouquet[mode]);
 	const [channels, setChannels] = useState<Channel[]>();
 	const [error, setError] = useState<Error>();
 	const [index, setIndex] = useState(0);
@@ -72,7 +74,7 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 	const digits = useRef<{ text: string; timer?: number }>({ text: '' });
 
 	useEffect(() => {
-		api.bouquets(radio).then(
+		api.bouquets(mode).then(
 			(all) => {
 				const l = offered(all);
 				setBouquets(l);
@@ -86,7 +88,7 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 			},
 			setError,
 		);
-	}, [api, radio]);
+	}, [api, mode]);
 
 	const loadChannels = (id: string, keepIndex = false) => {
 		api.channels(id).then(
@@ -105,9 +107,9 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 
 	useEffect(() => {
 		if (!bouquetId) return;
-		lastBouquet[radio ? 'r' : 't'] = bouquetId;
+		lastBouquet[mode] = bouquetId;
 		const b = bouquets?.find((x) => x.id === bouquetId);
-		if (b) lastInGroup[(radio ? 'r' : 't') + groupOf(b)] = bouquetId;
+		if (b) lastInGroup[mode + groupOf(b)] = bouquetId;
 		setChannels(undefined);
 		setFilter('');
 		setEditing(false);
@@ -178,8 +180,9 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 	// yellow: the other group, with the list last shown there
 	const switchGroup = () => {
 		if (!bouquets) return;
+		if (mode === 'iptv') return; // one group
 		if (!hasProviders) return app.toast(t('Keine Anbieter-Listen – sie kommen mit dem Suchlauf (bouquets.xml)'));
-		const last = lastInGroup[(radio ? 'r' : 't') + other];
+		const last = lastInGroup[mode + other];
 		setGroup(other);
 		setBouquetId(last && bouquets.some((b) => b.id === last) ? last : firstOf(bouquets, other));
 	};
@@ -247,7 +250,12 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 				return true;
 			case 'radio':
 				// the list of the other kind (TV ↔ radio), as on live TV
-				if (!editing) onRadio?.();
+				if (!editing) onMode?.(mode === 'radio' ? 'tv' : 'radio');
+				return true;
+			case 'tv':
+				// TV ↔ IPTV
+				if (!app.has('iptv')) return;
+				if (!editing) onMode?.(mode === 'iptv' ? 'tv' : 'iptv');
 				return true;
 		}
 	});
@@ -255,7 +263,7 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 	return (
 		<Layer priority={10} className="clist" help={moving ? 'clist/move' : editing ? 'clist/edit' : railFocus ? 'clist/rail' : 'clist'}>
 			<div className={`clist__panel ${railFocus ? 'clist__panel--rail' : ''}`}>
-				<BouquetRail key={group} title={`${radio ? 'Radio · ' : ''}${t(GROUP_LABEL[group])}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
+				<BouquetRail key={group} title={mode === 'iptv' ? 'IPTV' : `${mode === 'radio' ? 'Radio · ' : ''}${t(GROUP_LABEL[group])}`} bouquets={bouquets && rail} bouquetId={bouquetId} onPick={pickBouquet} onFocusChange={setRailFocus} />
 
 				<div className="clist__main">
 					<div className="clist__head">

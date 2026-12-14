@@ -12,9 +12,12 @@
 // Offers service "channels".
 //
 // Other modules contribute channels and lists (setExternal: the iptv
-// module's playlists); they follow the DVB ones in "all", and the lists
-// "src-sat", "src-cable", "src-terrestrial", "src-iptv" hold each source's
-// TV channels. GET /channels/{id}/logo sends a channel's logo file (IPTV:
+// module's playlists). They are a mode of their own beside TV and radio:
+// GET /bouquets?mode=tv|radio|iptv (radio=true still means radio) — TV and
+// radio list the DVB lists and "all-tv"/"all-radio", IPTV the playlists'
+// groups and "all-iptv" (TV and radio streams). The lists "src-sat",
+// "src-cable", "src-terrestrial", "src-iptv" hold each source's TV
+// channels. GET /channels/{id}/logo sends a channel's logo file (IPTV:
 // cached by the iptv module; the others, and IPTV channels without one,
 // from the logos module when it runs).
 #include "module.h"
@@ -232,7 +235,7 @@ public:
 		if (b && std::find(b->channels.begin(), b->channels.end(), id) != b->channels.end())
 			list = &b->channels;
 		else
-			list = cur != channels_.end() && cur->second.radio ? &allRadio_ : &allTv_;
+			list = cur == channels_.end() ? &allTv_ : cur->second.source == "iptv" ? &allIptv_ : cur->second.radio ? &allRadio_ : &allTv_;
 		if (list->empty())
 			return false;
 		auto pos = std::find(list->begin(), list->end(), id);
@@ -247,7 +250,7 @@ public:
 	{
 		std::lock_guard<std::mutex> l(m_);
 		const auto *fav = findBouquet("fav");
-		const auto &list = fav && !fav->channels.empty() ? fav->channels : allTv_;
+		const auto &list = fav && !fav->channels.empty() ? fav->channels : !allTv_.empty() ? allTv_ : allIptv_;
 		if (list.empty())
 			return false;
 		out = channels_.at(list[0]);
@@ -728,12 +731,13 @@ private:
 		bouquets_ = dvbBouquets_;
 		allTv_ = dvbTv_;
 		allRadio_ = dvbRadio_;
+		allIptv_.clear();
 		for (const auto &o : external_) {
 			for (const auto &c : o.second.first) {
 				if (channels_.count(c.id))
 					continue;
 				channels_[c.id] = c;
-				(c.radio ? allRadio_ : allTv_).push_back(c.id);
+				allIptv_.push_back(c.id);
 			}
 			for (const auto &eb : o.second.second) {
 				Bouquet b;
@@ -757,8 +761,8 @@ private:
 			b.name = s == std::string("sat") ? "Satellit" : s == std::string("cable") ? "Kabel" : s == std::string("terrestrial") ? "DVB-T2" : "IPTV";
 			b.kind = "all";
 			b.source = s;
-			for (const auto &id : allTv_)
-				if (channels_[id].source == s)
+			for (const auto &id : s == std::string("iptv") ? allIptv_ : allTv_)
+				if (channels_[id].source == s && !channels_[id].radio)
 					b.channels.push_back(id);
 			srcBouquets_.push_back(b);
 		}
@@ -888,13 +892,21 @@ private:
 		});
 		ctx.http().add("GET", "/bouquets", [this](const Request &r) {
 			std::lock_guard<std::mutex> l(m_);
-			auto q = r.query.find("radio");
-			bool radio = q != r.query.end() && q->second == "true";
+			auto q = r.query.find("radio"), m = r.query.find("mode");
+			const std::string mode = m != r.query.end() ? m->second : q != r.query.end() && q->second == "true" ? "radio" : "tv";
 			Json::Value a(Json::arrayValue);
+			if (mode == "iptv") {
+				for (const auto &b : bouquets_)
+					if (b.kind == "iptv")
+						a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size(), b.source));
+				a.append(bouquetJson("all-iptv", "Alle IPTV-Sender", "all", false, allIptv_.size(), "iptv"));
+				return Response::json(a);
+			}
+			const bool radio = mode == "radio";
 			if (!radio)
 				a.append(bouquetJson("fav", "Favoriten", "favorites", false, favorites_.size()));
 			for (const auto &b : bouquets_)
-				if (b.radio == radio)
+				if (b.radio == radio && b.kind != "iptv")
 					a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size(), b.source));
 			// "all" last: the long list below the own ones (interface and web interface)
 			a.append(bouquetJson(radio ? "all-radio" : "all-tv", radio ? "Alle Radiosender" : "Alle Sender", "all", radio, radio ? allRadio_.size() : allTv_.size()));
@@ -907,6 +919,8 @@ private:
 				return Response::json(listJson(allTv_));
 			if (id == "all-radio")
 				return Response::json(listJson(allRadio_));
+			if (id == "all-iptv")
+				return Response::json(listJson(allIptv_));
 			const Bouquet *b = findBouquet(id);
 			if (!b)
 				return Response::error(404, "no-such-bouquet", "Unbekannte Liste: " + id);
@@ -999,7 +1013,7 @@ private:
 	// what the lists show: the DVB ones (from the files) and external_
 	std::map<std::string, Channel> channels_;
 	std::vector<Bouquet> bouquets_, srcBouquets_;
-	std::vector<std::string> allTv_, allRadio_, favorites_;
+	std::vector<std::string> allTv_, allRadio_, allIptv_, favorites_;
 	std::map<std::string, Channel> dvbChannels_;
 	std::vector<Bouquet> dvbBouquets_;
 	std::vector<std::string> dvbTv_, dvbRadio_;
