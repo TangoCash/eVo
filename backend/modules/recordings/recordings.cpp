@@ -335,14 +335,15 @@ private:
 	void scan()
 	{
 		std::map<std::string, Rec> found;
-		DIR *d = opendir(dir_.c_str());
+		const std::string dir = this->dir();
+		DIR *d = opendir(dir.c_str());
 		if (d) {
 			while (struct dirent *e = readdir(d)) {
 				std::string n = e->d_name;
 				if (n.size() < 4 || n.compare(n.size() - 3, 3, ".ts") != 0)
 					continue;
 				Rec r;
-				r.path = dir_ + "/" + n;
+				r.path = dir + "/" + n;
 				r.id = idOf(n);
 				readInfo(r);
 				found[r.id] = r;
@@ -472,13 +473,14 @@ private:
 			err = "Ohne das Modul dvb keine Aufnahme";
 			return false;
 		}
-		if (!isDir(dir_) && mkdir(dir_.c_str(), 0755) != 0) {
-			err = "Aufnahmeverzeichnis " + dir_ + " fehlt";
+		const std::string dir = this->dir();
+		if (!isDir(dir) && mkdir(dir.c_str(), 0755) != 0) {
+			err = "Aufnahmeverzeichnis " + dir + " fehlt";
 			return false;
 		}
 		struct statvfs v;
-		if (statvfs(dir_.c_str(), &v) == 0 && (uint64_t)v.f_bavail * v.f_frsize < (500ull << 20)) {
-			err = "Kein Platz auf " + dir_;
+		if (statvfs(dir.c_str(), &v) == 0 && (uint64_t)v.f_bavail * v.f_frsize < (500ull << 20)) {
+			err = "Kein Platz auf " + dir;
 			return false;
 		}
 		Rec r;
@@ -508,7 +510,7 @@ private:
 		localtime_r(&t0, &tm);
 		strftime(ts, sizeof ts, "%Y%m%d_%H%M%S", &tm);
 		std::string name = fileSafe(c.name, 40) + "_" + fileSafe(r.title) + "_" + ts + ".ts";
-		r.path = dir_ + "/" + name;
+		r.path = dir + "/" + name;
 		r.id = idOf(name);
 		r.recording = true;
 		a->rec = std::make_unique<evo::rec::TsRecorder>();
@@ -957,39 +959,52 @@ private:
 			Json::Value j;
 			j["mode"] = mode;
 			j["dir"] = false;
-			if (!d.empty() && d != dir_ && (mode == "overwrite" || !isDir(dir_))) {
-				dir_ = d;
-				settings_["dir"] = d;
-				ctx_->settings().save(settings_);
-				scan();
-				ctx_->events().publish("recordings", Json::Value(Json::objectValue));
+			std::string cur = dir();
+			if (!d.empty() && d != cur && (mode == "overwrite" || !isDir(cur))) {
+				setDir(d);
 				j["dir"] = d;
 			}
 			return Response::json(j);
 		});
 		h.add("GET", "/settings/recordings", [this](const Request &) {
 			Json::Value j;
-			j["dir"] = dir_;
+			std::string d = dir();
+			j["dir"] = d;
 			struct statvfs v;
-			if (statvfs(dir_.c_str(), &v) == 0) {
+			if (statvfs(d.c_str(), &v) == 0) {
 				j["free"] = (Json::Int64)((uint64_t)v.f_bavail * v.f_frsize);
 				j["total"] = (Json::Int64)((uint64_t)v.f_blocks * v.f_frsize);
 			}
 			return Response::json(j);
 		});
 		h.add("PUT", "/settings/recordings", [this](const Request &r) {
-			std::string d = r.body.get("dir", dir_).asString();
+			std::string d = r.body.get("dir", dir()).asString();
 			while (d.size() > 1 && d.back() == '/')
 				d.pop_back();
 			if (!isDir(d))
 				return Response::error(400, "no-dir", d + " ist kein Verzeichnis");
+			setDir(d);
+			return Response::noContent();
+		});
+	}
+
+	/* dir_ changes from HTTP threads while the timer thread records: read
+	 * and set it through these */
+	std::string dir() const
+	{
+		std::lock_guard<std::mutex> l(dirM_);
+		return dir_;
+	}
+	void setDir(const std::string &d)
+	{
+		{
+			std::lock_guard<std::mutex> l(dirM_);
 			dir_ = d;
 			settings_["dir"] = d;
 			ctx_->settings().save(settings_);
-			scan();
-			ctx_->events().publish("recordings", Json::Value(Json::objectValue));
-			return Response::noContent();
-		});
+		}
+		scan();
+		ctx_->events().publish("recordings", Json::Value(Json::objectValue));
 	}
 
 	evo::Context *ctx_ = nullptr;
@@ -999,6 +1014,7 @@ private:
 	evo::services::Guide *guide_ = nullptr;
 	Json::Value settings_;
 	std::string dir_, timersPath_;
+	mutable std::mutex dirM_;
 	std::vector<evo::Events::Token> tokens_;
 
 	std::mutex m_; // recs_, active_, timers_
