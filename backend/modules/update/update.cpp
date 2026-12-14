@@ -4,8 +4,10 @@
 //   <address of the .bin> <version string> <md5> <description…>
 // (make/flash-updates.mk, u-update-bin); an evo package is one whose file
 // name has "-evo" (package/evo/evo-update.mk: "<image>-evo.bin", type A,
-// version string A<major><minor><YYYYMMDDHHMM>). Newer than the installed
-// /usr/share/evo/version (YYYYMMDDHHMM of the build) = available.
+// version string A<major><minor><YYYYMMDDHHMM>, the description "evo
+// YY.MM.build [...] Addon"). Newer than the installed /usr/share/evo/version
+// ("YY.MM.build YYYYMMDDHHMM": evo's version, the date of the build; an older
+// one holds the date alone) by the date = available; shown is the version.
 //
 // Checked a minute after the start, then every 12 hours and on
 // POST /update/check. Event "update" {available, version, description}
@@ -68,6 +70,30 @@ std::string pretty(const std::string &d)
 	return d.size() == 12 ? d.substr(0, 4) + "-" + d.substr(4, 2) + "-" + d.substr(6, 2) + " " + d.substr(8, 2) + ":" + d.substr(10, 2) : d;
 }
 
+/** the first word that is a version "YY.MM.build" ("26.12.3"), or "" */
+std::string versionIn(const std::string &text)
+{
+	std::istringstream in(text);
+	for (std::string w; in >> w;) {
+		size_t a = w.find('.'), b = w.find('.', a + 1);
+		if (a != 2 || b != 5 || b + 1 >= w.size() || w.find('.', b + 1) != std::string::npos)
+			continue;
+		bool digits = true;
+		for (size_t i = 0; i < w.size(); i++)
+			if (i != a && i != b && !isdigit((unsigned char)w[i]))
+				digits = false;
+		if (digits)
+			return w;
+	}
+	return "";
+}
+
+/** what to show of a version file's line or an offer: the version, else the date */
+std::string shown(const std::string &version, const std::string &date)
+{
+	return !version.empty() ? version : pretty(date);
+}
+
 /** a shell argument in single quotes */
 std::string q(const std::string &s)
 {
@@ -111,7 +137,7 @@ bool get(const std::string &url, std::string &out, std::string &err, const evo::
 }
 
 struct Offer {
-	std::string url, date, md5, desc;
+	std::string url, date, md5, desc, version;
 };
 
 class UpdateModule : public evo::Module {
@@ -130,7 +156,7 @@ public:
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
-		installed_ = dateOf(readLine(kVersionFile));
+		readInstalled();
 		token_ = ctx.events().subscribe("update-install", [this](const Json::Value &) { ask(true); });
 		ctx.http().add("GET", "/update", [this](const Request &) { return Response::json(statusJson()); });
 		ctx.http().add("POST", "/update/check", [this](const Request &) {
@@ -177,10 +203,10 @@ private:
 		Json::Value j;
 		j["available"] = !offer_.url.empty();
 		if (!offer_.url.empty()) {
-			j["version"] = pretty(offer_.date);
+			j["version"] = shown(offer_.version, offer_.date);
 			j["description"] = offer_.desc;
 		}
-		j["installed"] = installed_.empty() ? "unbekannt" : pretty(installed_);
+		j["installed"] = installed_.empty() ? "unbekannt" : shown(installedVersion_, installed_);
 		j["state"] = state_;
 		if (!error_.empty())
 			j["error"] = error_;
@@ -248,6 +274,7 @@ private:
 				if (file.find("-evo") == std::string::npos || file.size() < 4 || file.compare(file.size() - 4, 4, ".bin") != 0)
 					continue;
 				x.date = dateOf(vs);
+				x.version = versionIn(x.desc);
 				if (!x.date.empty() && x.md5.size() == 32 && x.date > best.date)
 					best = x;
 			}
@@ -330,9 +357,11 @@ private:
 		}
 		{
 			std::lock_guard<std::mutex> l(m_);
-			installed_ = dateOf(readLine(kVersionFile));
-			if (installed_.empty())
+			readInstalled();
+			if (installed_.empty()) {
 				installed_ = o.date;
+				installedVersion_ = o.version;
+			}
 			offer_ = Offer();
 			state_ = "installed";
 		}
@@ -381,7 +410,14 @@ private:
 	bool running_ = false, checkWanted_ = false, installWanted_ = false;
 	std::thread thread_;
 	Offer offer_;
-	std::string installed_, state_ = "idle", error_;
+	std::string installed_, installedVersion_, state_ = "idle", error_;
+
+	void readInstalled()
+	{
+		std::string l = readLine(kVersionFile);
+		installed_ = dateOf(l);
+		installedVersion_ = versionIn(l);
+	}
 };
 
 } // namespace

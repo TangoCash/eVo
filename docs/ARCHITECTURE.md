@@ -1027,9 +1027,14 @@ the interface, evo-browser, evo-grab, start_evo and the neutrino plugin
 into `<image>-evo.bin` (`u-update-bin`, type A; `temp_inst/inst` +
 `ctrl/`) and adds its line to the box model's list
 (`update-<boxtype>-<model>.txt`: address, version string
-`A<major><minor><YYYYMMDDHHMM>`, md5, description); the package carries
-`/usr/share/evo/version` with the same date (the evo package writes the
-build date there too, `GET /api/system` shows it as `version`). The module
+`A<major><minor><YYYYMMDDHHMM>`, md5, description "evo YY.MM.build
+[...] Addon"); the package carries `/usr/share/evo/version` with the same
+date. evo's version is YY.MM.build — the build counted per month by the
+evo package (`local/evo-build` of the buildsystem, from 1 in a new month);
+`/usr/share/evo/version` holds "YY.MM.build YYYYMMDDHHMM" (an older one
+the date alone), `GET /api/system` shows "evo YY.MM.build" as `version`,
+the update module the version of the installed and the offered package
+(from the description; else the date). The module
 reads the lists of neutrino's `/var/etc/update.urls` and its setting
 `lists` (http(s), or a path / `file://` read directly — the image's
 libcurl has no file protocol), takes the newest package with "-evo" in its

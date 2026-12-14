@@ -560,9 +560,15 @@ private:
 		Json::Value j;
 		std::string model = readLine("/proc/stb/info/model");
 		j["model"] = model.empty() ? "unbekannt" : model;
-		std::string v = readLine("/usr/share/evo/version"); // YYYYMMDDHHMM of the build
-		j["version"] = v.size() >= 12 ? "evo " + v.substr(0, 4) + "-" + v.substr(4, 2) + "-" + v.substr(6, 2) + " " + v.substr(8, 2) + ":" + v.substr(10, 2)
-					      : "evo 0.1";
+		// "YY.MM.build YYYYMMDDHHMM" (the version, the date of the build); an
+		// older build has the date alone
+		std::string v = readLine("/usr/share/evo/version");
+		std::string first = v.substr(0, v.find(' '));
+		if (first.size() >= 7 && first[2] == '.' && first[5] == '.')
+			j["version"] = "evo " + first;
+		else
+			j["version"] = v.size() >= 12 ? "evo " + v.substr(0, 4) + "-" + v.substr(4, 2) + "-" + v.substr(6, 2) + " " + v.substr(8, 2) + ":" + v.substr(10, 2)
+						      : "evo 0.1";
 		j["uptime"] = (Json::Int64)atof(readLine("/proc/uptime").c_str());
 		j["cpuLoad"] = atof(readLine("/proc/loadavg").c_str());
 		long total = 0, avail = 0;
