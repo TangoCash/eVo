@@ -66,6 +66,12 @@
 						"keys": [
 							"red"
 						],
+						"text": "HbbTV-Angebot des Senders, MENU beendet es"
+					},
+					{
+						"keys": [
+							"green"
+						],
 						"text": "Tonspur wählen"
 					},
 					{
@@ -78,7 +84,7 @@
 						"keys": [
 							"blue"
 						],
-						"text": "Sender zu den Favoriten / entfernen"
+						"text": "Schnellauswahl: TV-Programm, Aufnahmen, Mediathek, IPTV, Favoriten, Einstellungen, Sender zu den Favoriten"
 					},
 					{
 						"keys": [
@@ -164,6 +170,12 @@
 						"keys": [
 							"red"
 						],
+						"text": "HbbTV"
+					},
+					{
+						"keys": [
+							"green"
+						],
 						"text": "Tonspur"
 					},
 					{
@@ -176,7 +188,7 @@
 						"keys": [
 							"blue"
 						],
-						"text": "Favorit an / aus"
+						"text": "Schnellauswahl"
 					},
 					{
 						"keys": [
@@ -2248,6 +2260,12 @@
 						"keys": [
 							"red"
 						],
+						"text": "the channel's HbbTV application, MENU quits it"
+					},
+					{
+						"keys": [
+							"green"
+						],
 						"text": "choose the audio track"
 					},
 					{
@@ -2260,7 +2278,7 @@
 						"keys": [
 							"blue"
 						],
-						"text": "add channel to / remove from favourites"
+						"text": "quick menu: TV guide, recordings, media library, IPTV, favourites, settings, channel to the favourites"
 					},
 					{
 						"keys": [
@@ -2346,6 +2364,12 @@
 						"keys": [
 							"red"
 						],
+						"text": "HbbTV"
+					},
+					{
+						"keys": [
+							"green"
+						],
 						"text": "audio track"
 					},
 					{
@@ -2358,7 +2382,7 @@
 						"keys": [
 							"blue"
 						],
-						"text": "favourite on / off"
+						"text": "quick menu"
 					},
 					{
 						"keys": [

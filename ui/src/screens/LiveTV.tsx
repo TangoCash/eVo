@@ -4,8 +4,10 @@
  *   OK / LEFT        channel list          CH± / UP DOWN   zap
  *   INFO             banner, twice: details, three times: TMDB 0–9           zap by number
  *   BACK             previous channel       FAV / RADIO    list of those
- *   red / green      audio / subtitles      yellow         switch source
- *   blue             favourite on/off       REC            record (to the programme's end)
+ *   red              HbbTV (the channel's start application)
+ *   green            audio track            yellow         switch source
+ *   blue             quick menu (guide, recordings, media, IPTV, favourites, settings)
+ *   REC              record (to the programme's end)
  *
  *   PIP (⏮)           picture in picture on/off   PIP swap (⏭)   swap it with live TV
  *
@@ -16,7 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
 import type { Channel, PipState } from '../api/types';
-import { useApp } from '../lib/store';
+import { useApp, type Screen } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
 import { Layer } from '../components/Nav';
 import { ChannelLogo } from '../components/display';
@@ -35,6 +37,7 @@ export function LiveTV({ active }: { active: boolean }) {
 	const [digits, setDigits] = useState('');
 	const [audioPicker, setAudioPicker] = useState(false);
 	const [sourcePicker, setSourcePicker] = useState(false);
+	const [quickPicker, setQuickPicker] = useState(false);
 	const previous = useRef<{ last?: string; now?: string }>({});
 	// a zap made from inside the open channel list: its notice may show
 	const [zappedInList, setZappedInList] = useState(false);
@@ -232,18 +235,25 @@ export function LiveTV({ active }: { active: boolean }) {
 				digitTimer.current = window.setTimeout(() => commitDigits(text), settings.zapDigitsSeconds * 1000);
 				return true;
 			}
-			case 'red':
+			case 'red': {
+				// the start application, else the first one offered
+				const apps = current?.hbbtv ?? [];
+				const start = apps.find((a) => a.control === 'autostart') ?? apps[0];
+				if (!start) return app.toast(t('Kein HbbTV-Angebot auf diesem Sender')), true;
+				setBanner('off');
+				app.startHbbtv(start);
+				return true;
+			}
+			case 'green':
 				if (current?.audio?.tracks.length) setAudioPicker(true);
 				else app.toast(t('Keine weiteren Tonspuren'));
-				return true;
-			case 'green':
-				app.toast(current?.subtitles?.tracks.length ? t('Untertitel folgen in einer späteren Version') : t('Keine Untertitel verfügbar'));
 				return true;
 			case 'yellow':
 				setSourcePicker(true);
 				return true;
 			case 'blue':
-				if (current?.channel) app.toggleFavorite(current.channel);
+				setBanner('off');
+				setQuickPicker(true);
 				return true;
 			case 'pip':
 				if (!app.has('pip')) return app.toast(t('Bild im Bild ist nicht verfügbar')), true;
@@ -293,7 +303,7 @@ export function LiveTV({ active }: { active: boolean }) {
 				</div>
 			)}
 
-			{problem && active && !audioPicker && !sourcePicker && (!list || zappedInList) && (
+			{problem && active && !audioPicker && !sourcePicker && !quickPicker && (!list || zappedInList) && (
 				<div className={`livetv__problem ${list ? 'livetv__problem--side' : ''}`}>
 					{/* stream-error: an IPTV address does not answer, or a DVB
 					    service is not in the PAT / has no PMT (part-time channels) */}
@@ -351,6 +361,23 @@ export function LiveTV({ active }: { active: boolean }) {
 					}}
 				/>
 			)}
+			{quickPicker && (
+				<Picker
+					title={t('Schnellauswahl')}
+					options={QUICK.filter((q) => !q.needs || app.has(...q.needs)).map((q) => ({
+						value: q.id,
+						label: q.id === 'fav' ? (ch && favorites.has(ch.id) ? t('Sender aus den Favoriten') : t('Sender zu den Favoriten')) : t(q.label),
+					}))}
+					onClose={() => setQuickPicker(false)}
+					onPick={(id) => {
+						setQuickPicker(false);
+						const q = QUICK.find((x) => x.id === id);
+						if (q?.id === 'fav') {
+							if (current?.channel) app.toggleFavorite(current.channel);
+						} else if (q?.to) app.go(q.to);
+					}}
+				/>
+			)}
 			{sourcePicker && (
 				<Picker
 					title={t('Empfangsart')}
@@ -370,6 +397,18 @@ export function LiveTV({ active }: { active: boolean }) {
 		</Layer>
 	);
 }
+
+/* BLUE in TV: where one goes from here most (the tiles of Home), and the
+ * channel into or out of the favourites */
+const QUICK: { id: string; label: string; to?: Screen; needs?: string[] }[] = [
+	{ id: 'guide', label: 'TV-Programm', to: { name: 'guide' }, needs: ['epg'] },
+	{ id: 'recordings', label: 'Aufnahmen', to: { name: 'recordings', tab: 'recordings' }, needs: ['recordings'] },
+	{ id: 'media', label: 'Mediathek', to: { name: 'recordings', tab: 'media' }, needs: ['media'] },
+	{ id: 'iptv', label: 'IPTV', to: { name: 'iptv' }, needs: ['iptv'] },
+	{ id: 'favorites', label: 'Favoriten', to: { name: 'favorites' }, needs: ['favorites'] },
+	{ id: 'fav', label: '', needs: ['favorites'] },
+	{ id: 'settings', label: 'Einstellungen', to: { name: 'settings' } },
+];
 
 /* The PIP itself is the second video plane under this page; the page only
  * draws a frame around its window and the channel's name. */
