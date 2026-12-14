@@ -915,7 +915,7 @@ function copyByCommand(text: string): boolean {
 function AccessCard({ base, user, notify, fail }: { base: string; user: string | null; notify: (s: string) => void; fail: (e: unknown) => void }) {
 	const [tokens, setTokens] = useState<ApiToken[]>([]);
 	const [name, setName] = useState('');
-	const [made, setMade] = useState<{ name: string; token: string } | null>(null);
+	const [made, setMade] = useState<{ id: string; name: string; token: string } | null>(null);
 	const [pw, setPw] = useState({ a: '', b: '' });
 
 	const load = useCallback(() => call<ApiToken[]>(base, 'GET', '/api/tokens').then(setTokens).catch(() => {}), [base]);
@@ -928,7 +928,7 @@ function AccessCard({ base, user, notify, fail }: { base: string; user: string |
 		if (!n) return;
 		call<ApiToken & { token: string }>(base, 'POST', '/api/tokens', { name: n })
 			.then((tk) => {
-				setMade({ name: tk.name, token: tk.token });
+				setMade({ id: tk.id, name: tk.name, token: tk.token });
 				setName('');
 				load();
 			})
@@ -939,6 +939,8 @@ function AccessCard({ base, user, notify, fail }: { base: string; user: string |
 		call(base, 'DELETE', `/api/tokens/${tk.id}`)
 			.then(() => {
 				notify(t('Token widerrufen'));
+				// its one-time display goes with it
+				setMade((m) => (m && m.id === tk.id ? null : m));
 				load();
 			})
 			.catch(fail);
