@@ -25,9 +25,10 @@ const useMock = params.get('mock') === '1' || (devServer && !box);
 const api = useMock ? createMock() : createClient(box ?? '');
 
 /* evo-desktop: a desktop browser (full effects, mouse). evo-box: the box's
-   Qt WebEngine, where every frame is painted by a Cortex-A15 — the lighter
-   effects of styles/base.css ("box profile"); ?full turns it off to compare */
-if (!/QtWebEngine/.test(navigator.userAgent)) document.body.classList.add('evo-desktop');
+   browser (evo-browser, Qt WebEngine or WPE WebKit; the local tests pose as
+   QtWebEngine), on a Cortex-A15 — the lighter effects of styles/base.css
+   ("box profile"); ?full turns it off to compare */
+if (!/QtWebEngine|evo-browser\//.test(navigator.userAgent)) document.body.classList.add('evo-desktop');
 else if (!params.has('full')) document.body.classList.add('evo-box');
 
 createRoot(document.getElementById('root')!).render(<App api={api} />);

@@ -185,6 +185,25 @@ the rail from ~185 to ~26 ms. On the hd51 (`?keylog`, software): opening
 150–210 ms, into the rail ~100 ms, moves in the rail 15–35 ms; with
 `--gpu` opening 37–150 ms after the first (290 ms), into the rail ~85 ms.
 
+### evo-browser-wpe: WPE WebKit instead of Qt WebEngine
+
+`browser-wpe/` is the counterpart of `evo-browser` on WPE WebKit 2.54
+(buildsystem: `wpewebkit` and `wpebackend-nxpl`, Broadcom boxes). It does
+what `browser/` does (input devices grabbed and handed on as `evo-key`,
+`?keylog` console in the output, screenshot FIFO, `--url`, `--size auto`)
+and sends `evo-browser/0.1` in its user agent, which `ui/src/main.tsx`
+takes for the box. WebKit renders with the GPU straight into an NXPL window
+on the graphics plane, at 1080p as well; there is no software fallback to
+pick.
+
+Compared on the hd51 at 1080p50 (cold start, Home, 10x RIGHT/LEFT;
+Qt: software rendering): interactive after 3.0 s instead of 6.2 s, keys
+35-50 ms (Qt 5-53 ms, a few over 120 ms), 98-100 MB PSS of the browser
+processes against 107 MB; libWPEWebKit is 65 MB stripped, with ICU data
+reduced to German and English (14 MB) and the other libraries 86 MB in
+all. It is installed as `/usr/bin/evo-browser-wpe`; start_evo still starts
+the Qt browser.
+
 ### Resolution: 1920x1080 with the video mode
 The box drew the interface on a 1280x720 eglfs surface the nxpl backend
 stretches to the HDMI mode (720p50 then, left by neutrino). evod's system
@@ -997,6 +1016,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
                   CA PMT, HTTP(S) GET (fetch)
   test/           host tests (make test)
 browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
+browser-wpe/ evo-browser-wpe, the same on WPE WebKit (C; package/evo-browser-wpe)
 grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)
 ui/        React + TypeScript app (esbuild)
   src/api/        client.ts (real HTTP), mock.ts (MOCK DATA), types.ts
