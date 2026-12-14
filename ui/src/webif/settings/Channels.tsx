@@ -17,6 +17,7 @@ export function ChannelsSection(p: SP) {
 	const { api } = p;
 	const tv = useLoad(() => api.bouquets(false), [api]);
 	const radio = useLoad(() => api.bouquets(true), [api]);
+	const iptv = useLoad(() => api.bouquets('iptv'), [api]);
 	const [open, setOpen] = useState<Bouquet | null>(null);
 
 	const rename = (b: Bouquet, name: string) => {
@@ -33,7 +34,7 @@ export function ChannelsSection(p: SP) {
 		<>
 			<FavoritesCard p={p} allId={all?.id} onChanged={tv.reload} />
 
-			<Card title={t('TV-Listen')} note={tv.data ? t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen im IPTV-Modus (TV-Taste).', { n: inGroup(tv.data, 'provider').length }) : undefined}>
+			<Card title={t('TV-Listen')} note={tv.data ? t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.', { n: inGroup(tv.data, 'provider').length }) : undefined}>
 				{!tv.data ? (
 					<Loading data={tv.data} />
 				) : (
@@ -61,6 +62,20 @@ export function ChannelsSection(p: SP) {
 					<Loading data={radio.data} />
 				) : (
 					inGroup(radio.data, 'favorites').map((b) => (
+						<Field key={b.id} label={bouquetName(b)} hint={`${t(KIND[b.kind])} · ${count(b.count)}`}>
+							<span />
+						</Field>
+					))
+				)}
+			</Card>
+
+			<Card title={t('IPTV-Listen')} note={t('Eine Liste je Gruppe der Playlists; Playlists hinzufügen, neu laden und löschen unter Empfang.')}>
+				{!iptv.data ? (
+					<Loading data={iptv.data} />
+				) : iptv.data.length === 0 ? (
+					<p className="dim">{t('Keine IPTV-Playlists')}</p>
+				) : (
+					iptv.data.map((b) => (
 						<Field key={b.id} label={bouquetName(b)} hint={`${t(KIND[b.kind])} · ${count(b.count)}`}>
 							<span />
 						</Field>

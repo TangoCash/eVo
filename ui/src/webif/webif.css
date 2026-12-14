@@ -909,8 +909,9 @@ code {
 }
 .wi-field {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 14px;
+	gap: 8px 14px;
 	padding: 7px 0;
 	border-top: 1px solid var(--c-line);
 }
@@ -919,7 +920,7 @@ code {
 	border-top: none;
 }
 .wi-field__label {
-	flex: 1;
+	flex: 1 1 9em;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
@@ -929,13 +930,23 @@ code {
 }
 .wi-field__ctl {
 	flex: none;
-	max-width: 60%;
+	max-width: 100%;
+	margin-left: auto;
 	display: flex;
 	gap: 8px;
 	align-items: center;
 }
 .wi-field__ctl select {
 	max-width: 100%;
+}
+/* a narrow card: the text box gives way, badges and buttons keep their size */
+.wi-field__ctl > input {
+	flex: 0 1 auto;
+	min-width: 6em;
+}
+.wi-field__ctl > button,
+.wi-field__ctl > .wi-badge {
+	flex: none;
 }
 .wi-range {
 	display: flex;

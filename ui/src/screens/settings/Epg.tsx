@@ -54,7 +54,7 @@ export function EpgSettingsSection() {
 						<SGroup title={t('Aktualisierung')}>
 							<Select id="epg-days" icon={CalendarDays} label={t('Tage im Voraus')} value={e.days} options={[1, 3, 7, 10, 14].map((d) => ({ value: d, label: d === 1 ? t('1 Tag') : t('{n} Tage', { n: d }) }))} onChange={(days) => epg.patch({ days })} />
 							<Select id="epg-every" icon={Clock} label={t('Automatisch laden')} value={e.updateHours} options={[3, 6, 12, 24].map((h) => ({ value: h, label: t('alle {n} Stunden', { n: h }) }))} onChange={(updateHours) => epg.patch({ updateHours })} />
-							<Row id="epg-now" icon={RefreshCw} label={t('Jetzt aktualisieren')} hint={e.updated ? t('zuletzt {when}', { when: `${dayLabel(e.updated)} ${hhmm(e.updated)}` }) : t('noch nie')} disabled={refreshing} onOk={refresh} />
+							<Row id="epg-now" icon={RefreshCw} label={t('Jetzt aktualisieren')} hint={e.updated ? t('zuletzt {when}', { when: `${dayLabel(e.updated)} ${hhmm(e.updated)}` }) : e.scan?.total ? t('erster Durchlauf: {n} von {total} Transpondern', { n: e.scan.visited, total: e.scan.total }) : t('noch nie')} disabled={refreshing} onOk={refresh} />
 						</SGroup>
 					</>
 				)}

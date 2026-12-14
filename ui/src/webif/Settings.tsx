@@ -52,6 +52,14 @@ export function SettingsPane({ api, notify, fail }: { api: Backend; notify: (s: 
 	const sections = SECTIONS.filter((s) => !s.needs || has(...s.needs));
 	const fromHash = () => location.hash.split('/')[1];
 	const [cur, setCur] = useState<string>(fromHash() ?? 'av');
+	useEffect(() => {
+		const onHash = () => {
+			const id = fromHash();
+			if (id) setCur(id);
+		};
+		window.addEventListener('hashchange', onHash);
+		return () => window.removeEventListener('hashchange', onHash);
+	}, []);
 	if (!features) return <div className="wi-spin static" />;
 	const sec = sections.find((s) => s.id === cur) ?? sections[0];
 	const go = (id: string) => {

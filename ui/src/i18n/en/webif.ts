@@ -141,5 +141,15 @@ const en: Record<string, string> = {
 	'gespeichert': 'stored',
 	'gilt für das gewählte Farbschema': 'applies to the chosen colour scheme',
 	'{what} entfernen?': 'Remove {what}?',
+	'Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.':
+		'Plus {n} provider lists from the scan (bouquets.xml) – yellow in the channel list; they cannot be renamed. The IPTV playlists\' lists are below.',
+	'IPTV-Listen': 'IPTV lists',
+	'Eine Liste je Gruppe der Playlists; Playlists hinzufügen, neu laden und löschen unter Empfang.': 'One list per playlist group; add, reload and delete playlists under Reception.',
+	'Keine IPTV-Playlists': 'No IPTV playlists',
+	'XMLTV geladen': 'XMLTV loaded',
+	'Fehler: {error}': 'Error: {error}',
+	'{n} Sendungen': '{n} programmes',
+	'geladen': 'loaded',
+	'erster Durchlauf: {n} von {total} Transpondern': 'first pass: {n} of {total} transponders',
 };
 export default en;

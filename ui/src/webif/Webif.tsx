@@ -69,8 +69,16 @@ async function call<T = unknown>(base: string, method: string, path: string, bod
 /** writing on port 80 without the login */
 const needsLogin = (e: unknown) => e instanceof ApiError && e.status === 401 && e.code === 'login';
 
+const tabOfHash = (): Tab => TABS.find((x) => location.hash.split('/')[0] === '#' + x.id)?.id ?? 'remote';
+
 export function Webif({ api, base }: Props) {
-	const [tab, setTab] = useState<Tab>(() => (TABS.find((x) => location.hash.split('/')[0] === '#' + x.id)?.id ?? 'remote'));
+	const [tab, setTab] = useState<Tab>(tabOfHash);
+	// an address typed or a bookmark opened in the same tab
+	useEffect(() => {
+		const onHash = () => setTab(tabOfHash());
+		window.addEventListener('hashchange', onHash);
+		return () => window.removeEventListener('hashchange', onHash);
+	}, []);
 	const [, setLangTick] = useState(0);
 	const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
 	const [current, setCurrent] = useState<Current | null>(null);

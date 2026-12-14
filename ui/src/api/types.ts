@@ -465,7 +465,13 @@ export interface EpgSettings {
 	xmltvUrls: string[];
 	days: number;
 	updateHours: number;
+	/** the end of the last full pass over the transponders */
 	updated?: number;
+	/** the store (read only) */
+	channels?: number;
+	events?: number;
+	/** the background pass (read only) */
+	scan?: { visited: number; total: number; transponder?: string };
 	/** the XMLTV guides loaded (read only) */
 	xmltv?: { url: string; loaded?: number; channels: number; events: number; error?: string }[];
 }

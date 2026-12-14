@@ -8,6 +8,13 @@ import { Card, Field, Loading, SelectField, ToggleField, useSettingsObj, type SP
 
 const ZONES = ['Europe/Berlin', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Amsterdam', 'Europe/Brussels', 'Europe/Paris', 'Europe/London', 'Europe/Warsaw', 'Europe/Istanbul', 'UTC'];
 
+/** the last full pass, else how far the first one is */
+function epgState(e: EpgSettings): string {
+	if (e.updated) return t('zuletzt {when}', { when: `${dayLabel(e.updated)} ${hhmm(e.updated)}` });
+	if (e.scan && e.scan.total > 0) return t('erster Durchlauf: {n} von {total} Transpondern', { n: e.scan.visited, total: e.scan.total });
+	return t('noch nie');
+}
+
 export function EpgSection({ api, notify, fail }: SP) {
 	const epg = useSettingsObj<EpgSettings>(() => api.epgSettings(), (x) => api.setEpgSettings(x), fail, [api]);
 	const sys = useSettingsObj<SystemSettings>(() => api.systemSettings(), (x) => api.setSystemSettings(x), fail, [api]);
@@ -39,13 +46,30 @@ export function EpgSection({ api, notify, fail }: SP) {
 			<Card title={t('Aktualisierung')}>
 				<SelectField label={t('Tage im Voraus')} value={e.days} options={[1, 3, 7, 10, 14].map((d) => ({ value: d, label: d === 1 ? t('1 Tag') : t('{n} Tage', { n: d }) }))} onChange={(days) => epg.patch({ days })} />
 				<SelectField label={t('Automatisch laden')} value={e.updateHours} options={[3, 6, 12, 24].map((h) => ({ value: h, label: t('alle {n} Stunden', { n: h }) }))} onChange={(updateHours) => epg.patch({ updateHours })} />
-				<Field label={t('Jetzt aktualisieren')} hint={e.updated ? t('zuletzt {when}', { when: `${dayLabel(e.updated)} ${hhmm(e.updated)}` }) : t('noch nie')}>
+				<Field label={t('Jetzt aktualisieren')} hint={epgState(e)}>
 					<button disabled={busy} onClick={refresh}>
 						{t('Aktualisieren')}
 					</button>
 				</Field>
 				{sys.data && <SelectField label={t('Zeitzone')} value={sys.data.timezone} options={ZONES.map((z) => ({ value: z, label: z.replace('_', ' ') }))} onChange={(timezone) => sys.patch({ timezone })} />}
 			</Card>
+			{e.sources.xmltv && !!e.xmltv?.length && (
+				<Card title={t('XMLTV geladen')} wide>
+					{e.xmltv.map((x) => (
+						<Field
+							key={x.url}
+							label={<span className="clip">{x.url}</span>}
+							hint={
+								x.error
+									? t('Fehler: {error}', { error: x.error })
+									: `${t('{n} Sender', { n: x.channels })} · ${t('{n} Sendungen', { n: x.events })}${x.loaded ? ' · ' + t('zuletzt {when}', { when: `${dayLabel(x.loaded)} ${hhmm(x.loaded)}` }) : ''}`
+							}
+						>
+							<span className={'wi-badge ' + (x.error ? 'err' : 'ok')}>{x.error ? t('Fehler') : t('geladen')}</span>
+						</Field>
+					))}
+				</Card>
+			)}
 			{e.sources.xmltv && (
 				<Card title={t('XMLTV-Adressen')} wide note={t('Adressen aus Playlists (url-tvg) kommen automatisch dazu. .xml und .xml.gz werden gelesen.')}>
 					<ul className="wi-set-list">
