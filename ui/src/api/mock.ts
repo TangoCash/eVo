@@ -882,6 +882,20 @@ export function createMock(): Backend {
 				{ position: 90, name: 'Eutelsat 9B' },
 				{ position: -8, name: 'Thor 5/6/7' },
 			]),
+		scanRegions: (kind) =>
+			delay(
+				kind === 'cable'
+					? [
+							{ id: 'full', name: 'Alle Kanäle', transponders: 94 },
+							{ id: 'Kabel Deutschland (626/Q256)', name: 'Kabel Deutschland (626/Q256)', transponders: 40 },
+							{ id: 'Unitymedia', name: 'Unitymedia', transponders: 38 },
+						]
+					: [
+							{ id: 'full', name: 'Alle Kanäle', transponders: 57 },
+							{ id: 'Bayern: DVB-T2', name: 'Bayern: DVB-T2', transponders: 9 },
+							{ id: 'Saarland: DVB-T2', name: 'Saarland: DVB-T2', transponders: 6 },
+						],
+			),
 		async startScan() {
 			scan = { running: true, progress: 0, tv: 0, radio: 0, found: [] };
 			const names = channels.filter((c) => c.source === 'sat').map((c) => c.name);

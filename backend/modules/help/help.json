@@ -2035,7 +2035,7 @@
 			},
 			"settings/reception/scan": {
 				"title": "Sendersuchlauf",
-				"text": "Sucht Sender auf den gewählten Satelliten bzw. Frequenzen. Während er läuft, bricht EXIT ihn ab.",
+				"text": "Sucht Sender auf den gewählten Satelliten, im gewählten Kabelnetz oder in der Region (Antenne) – „Alle Kanäle“ geht das ganze Band durch und dauert länger. Während er läuft, bricht EXIT ihn ab.",
 				"keys": [
 					{
 						"keys": [
@@ -4323,7 +4323,7 @@
 			},
 			"settings/reception/scan": {
 				"title": "Channel scan",
-				"text": "Searches for channels on the chosen satellites or frequencies. While it runs, EXIT stops it.",
+				"text": "Searches for channels on the chosen satellites, in the chosen cable network or region (antenna) – “All channels” goes through the whole band and takes longer. While it runs, EXIT cancels it.",
 				"keys": [
 					{
 						"keys": [

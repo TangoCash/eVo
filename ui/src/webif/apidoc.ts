@@ -165,14 +165,20 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Start a channel scan.',
 		body: {
 			tuner: 'number, required: tuner index',
-			kind: '"sat" (default); cable/terrestrial answer 501',
-			satellites: 'number[], required: positions (tenths of degrees) the tuner has an LNB for',
+			kind: '"sat" (default) | "cable" | "terrestrial" (the tuner\'s mode)',
+			satellites: 'number[], sat: positions (tenths of degrees) the tuner has an LNB for',
+			region: 'string, cable/terrestrial: an id of GET /api/scan/regions, default "full" (the whole band)',
 			network: 'boolean, default true: follow the NIT',
 			freeOnly: 'boolean, default false',
 			clear: 'boolean, default false',
 		},
-		answer: 'ScanStatus; 409 scan running / tuner recording or in PiP, 400 bad tuner or no satellite',
+		answer: 'ScanStatus; 409 scan running / tuner recording or in PiP, 400 bad tuner, tuner not set up for the kind, no satellite or unknown region',
 		note: 'Takes the tuner, even from live TV. Progress via event "scan".',
+	},
+	'GET /api/scan/regions': {
+		summary: 'The cable networks (cables.xml) or terrestrial regions (terrestrial.xml) to scan, "full" (every channel of the band) first.',
+		query: { kind: 'cable | terrestrial' },
+		answer: '[{ id, name, transponders }]; 400 other kind',
 	},
 	'DELETE /api/scan': {
 		summary: 'Stop the running scan.',

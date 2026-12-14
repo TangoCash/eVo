@@ -329,6 +329,9 @@ private:
 					tp.delivery = Transponder::Delivery::DvbC;
 				} else {
 					tp.delivery = sys == 5 ? Transponder::Delivery::DvbT2 : Transponder::Delivery::DvbT;
+					// zapit's fe_bandwidth_t: 0 8 MHz, 1 7, 2 6, 3 auto, 4 5 MHz
+					int bw = ts.attribute("bw").as_int(3);
+					tp.bandwidth = bw == 0 ? 8000000 : bw == 1 ? 7000000 : bw == 2 ? 6000000 : bw == 4 ? 5000000 : 0;
 				}
 				tp.modulation = ts.attribute("mod").as_int(-1);
 				tp.fec = ts.attribute("fec").as_int(-1);
@@ -411,6 +414,7 @@ private:
 			tp.modulation = t.get("modulation", -1).asInt();
 			tp.fec = t.get("fec", -1).asInt();
 			tp.inversion = t.get("inversion", 2).asInt();
+			tp.bandwidth = t.get("bandwidth", 0).asUInt();
 			tp.onid = (uint16_t)t.get("onid", 0).asUInt();
 			tp.tsid = (uint16_t)t.get("tsid", 0).asUInt();
 			for (const auto &j : t["channels"]) {
@@ -468,6 +472,8 @@ private:
 				t["modulation"] = tp.modulation;
 				t["fec"] = tp.fec;
 				t["inversion"] = tp.inversion;
+				if (tp.bandwidth)
+					t["bandwidth"] = tp.bandwidth;
 				t["onid"] = tp.onid;
 				t["tsid"] = tp.tsid;
 				t["channels"] = Json::Value(Json::arrayValue);
@@ -692,7 +698,9 @@ private:
 		if (!replace.empty() && !n.chans.empty()) {
 			for (auto it = st.chans.begin(); it != st.chans.end();) {
 				std::string prefix = it->first.substr(0, it->first.find('-'));
-				if (std::find(replace.begin(), replace.end(), prefix) != replace.end() && !n.chans.count(it->first)) {
+				bool scanned = std::find(replace.begin(), replace.end(), prefix) != replace.end() ||
+					       std::find(replace.begin(), replace.end(), it->second.source) != replace.end();
+				if (scanned && !n.chans.count(it->first)) {
 					it = st.chans.erase(it);
 					res.removed++;
 				} else

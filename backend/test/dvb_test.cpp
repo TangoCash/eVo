@@ -223,6 +223,76 @@ static void testScan()
 	}
 	CHECK(satellitesXml(path, 282).empty());
 	unlink(path);
+
+	// NIT with a cable (346 MHz, 6900 kS/s, QAM64, FEC auto) and a
+	// terrestrial delivery descriptor (562 MHz, 8 MHz, 64-QAM)
+	std::vector<uint8_t> nit2 = {0x40, 0, 0, 0x00, 0x02, 0xc1, 0x00, 0x00, 0xf0, 0x00, 0xf0, 38,
+				     0x00, 0x05, 0x00, 0x85, 0xf0, 13,
+				     0x44, 11, 0x03, 0x46, 0x00, 0x00, 0xff, 0xf2, 0x03, 0x00, 0x69, 0x00, 0x00,
+				     0x00, 0x06, 0x22, 0x0a, 0xf0, 13,
+				     0x5a, 11, 0x03, 0x59, 0x8b, 0x40, 0x1f, 0x80, 0x00, 0xff, 0xff, 0xff, 0xff};
+	CHECK(parseNit(section(nit2), ns));
+	CHECK(ns.transponders.size() == 2);
+	if (ns.transponders.size() == 2) {
+		const auto &c = ns.transponders[0];
+		CHECK(c.delivery == evo::services::Transponder::Delivery::DvbC);
+		CHECK(c.frequency == 346000 && c.symbolRate == 6900000 && c.modulation == QAM_64 && c.fec == -1);
+		CHECK(c.tsid == 5 && c.onid == 0x85);
+		CHECK(describe(c) == "DVB-C 346.0 MHz 6900");
+		const auto &t = ns.transponders[1];
+		CHECK(t.delivery == evo::services::Transponder::Delivery::DvbT);
+		CHECK(t.frequency == 562000 && t.bandwidth == 8000000 && t.modulation == QAM_64);
+		CHECK(t.tsid == 6 && t.onid == 0x220a);
+		CHECK(describe(t) == "DVB-T 562.0 MHz (K32)");
+	}
+
+	// cables.xml and terrestrial.xml (enigma2's format)
+	char cpath[] = "/tmp/evo-cab-test-XXXXXX";
+	fd = mkstemp(cpath);
+	const char *cx = "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\n<cables>\n"
+			 "<cable name=\"KMS Muenchen\" satfeed=\"true\" flags=\"9\">\n"
+			 "<transponder frequency=\"113000\" symbol_rate=\"6900000\" fec_inner=\"0\" modulation=\"3\"/>\n"
+			 "<transponder frequency=\"121000\" symbol_rate=\"6900000\" fec_inner=\"0\" modulation=\"5\"/>\n"
+			 "</cable>\n<cable name=\"leer\"/>\n</cables>\n";
+	CHECK(write(fd, cx, strlen(cx)) == (ssize_t)strlen(cx));
+	close(fd);
+	auto cr = regionsXml(cpath, "cable");
+	CHECK(cr.size() == 1);
+	if (cr.size() == 1) {
+		CHECK(cr[0].name == "KMS Muenchen" && cr[0].transponders.size() == 2 && cr[0].bothSystems.size() == 2);
+		CHECK(cr[0].transponders[0].frequency == 113000 && cr[0].transponders[0].modulation == QAM_64);
+		CHECK(cr[0].transponders[1].modulation == QAM_256 && !cr[0].bothSystems[1]);
+	}
+	unlink(cpath);
+	char tpath[] = "/tmp/evo-ter-test-XXXXXX";
+	fd = mkstemp(tpath);
+	const char *tx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<locations>\n"
+			 "<terrestrial name=\"Saarland: DVB-T2\" flags=\"1\" countrycode=\"DEU\" system=\"1\">\n"
+			 "<transponder centre_frequency=\"562000000\" bandwidth=\"0\" constellation=\"2\" inversion=\"2\"/>\n</terrestrial>\n"
+			 "<terrestrial name=\"Berlin: DVB-T/T2\" flags=\"1\">\n"
+			 "<transponder centre_frequency=\"506000000\" system=\"0\" bandwidth=\"1\" constellation=\"1\"/>\n"
+			 "<transponder centre_frequency=\"522000000\" bandwidth=\"3\" constellation=\"3\"/>\n</terrestrial>\n"
+			 "</locations>\n";
+	CHECK(write(fd, tx, strlen(tx)) == (ssize_t)strlen(tx));
+	close(fd);
+	auto tr = regionsXml(tpath, "terrestrial");
+	CHECK(tr.size() == 2);
+	if (tr.size() == 2) {
+		const auto &a = tr[0].transponders[0];
+		CHECK(a.frequency == 562000 && a.bandwidth == 8000000 && a.modulation == QAM_64);
+		CHECK(a.delivery == evo::services::Transponder::Delivery::DvbT2 && !tr[0].bothSystems[0]);
+		CHECK(tr[1].transponders.size() == 2);
+		if (tr[1].transponders.size() == 2) {
+			CHECK(tr[1].transponders[0].delivery == evo::services::Transponder::Delivery::DvbT && tr[1].transponders[0].bandwidth == 7000000);
+			CHECK(tr[1].bothSystems[1] && tr[1].transponders[1].bandwidth == 0 && tr[1].transponders[1].modulation == -1);
+		}
+	}
+	CHECK(regionsXml(tpath, "cable").empty());
+	unlink(tpath);
+	auto fc = fullBand("cable"), ft = fullBand("terrestrial");
+	CHECK(fc.transponders.size() == 94 && fc.transponders.front().frequency == 113000 && fc.transponders.back().frequency == 857000);
+	CHECK(ft.transponders.size() == 8 + 49 && ft.bothSystems.size() == ft.transponders.size() && ft.bothSystems[0]);
+	CHECK(describe(ft.transponders[0]) == "DVB-T2 177.5 MHz (K5)" && describe(ft.transponders.back()) == "DVB-T2 858.0 MHz (K69)");
 }
 
 int main()

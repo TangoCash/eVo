@@ -4,17 +4,25 @@
 // the player module's decoders (service "av"); the event "tuned" tells
 // the epg module which demux to read EIT from.
 //
-// Channel scan (satellite): POST /scan {tuner, kind "sat", satellites,
-// network, freeOnly, clear} takes the tuner (from live TV or the epg module
-// too; not from a recording), tunes every transponder neutrino's
-// satellites.xml lists for those satellites (read where it is) and, with
-// `network`, the ones the NIT names on them; per transponder the SDT (the
+// Channel scan: POST /scan {tuner, kind "sat"|"cable"|"terrestrial",
+// satellites (sat), region (cable/terrestrial: a name of GET
+// /scan/regions?kind, or "full"), network, freeOnly, clear} takes the tuner
+// (from live TV or the epg module too; not from a recording), tunes every
+// transponder neutrino's satellites.xml lists for those satellites — or
+// the cable network of cables.xml / the region of terrestrial.xml (enigma2's
+// files, read where they are; "full": every channel of the band) — and,
+// with `network`, the ones the NIT names (satellite: on those satellites;
+// cable, DVB-T: their delivery descriptors; DVB-T2 only from the lists).
+// Terrestrial transponders without a system try DVB-T2, then DVB-T; the
+// tuner's `antennaPower` puts 5 V on the antenna input. Per transponder the SDT (the
 // services: name, provider, type, free_CA_mode) on a demux of its own
 // (4 + tuner). TV and radio services go to the channels module
 // (ChannelList::applyScan: added or brought up to date, provider lists;
 // `clear` removes the scanned satellites' channels not found again). GET
-// /scan, DELETE /scan (stops; nothing is written), event "scan" {status}
-// = the interface's ScanStatus. Cable and terrestrial: not yet.
+// /scan, DELETE /scan (stops; nothing is written), GET /scan/regions?kind
+// (the networks/regions, "full" first), event "scan" {status}
+// = the interface's ScanStatus. Cable and terrestrial are untested on a
+// box (the hd51 has DVB-S2 tuners only).
 //
 // Settings (dvb.json): tuners keyed "a<adapter>f<frontend>" with the
 // interface's TunerConfig, lastChannel. Tuners without a configuration are
@@ -669,7 +677,7 @@ private:
 	bool tune(Tuner &t, const Transponder &tp, std::string &err)
 	{
 		if (!tp.isSat())
-			return t.fe->tuneTerrestrialOrCable(tp, 3000, err);
+			return t.fe->tuneTerrestrialOrCable(tp, 3000, err, t.config.get("antennaPower", false).asBool());
 		const Json::Value *lnb = evo::dvb::lnbFor(t.config, tp.orbitalPosition);
 		evo::sec::Config c = evo::dvb::secConfig(t.config);
 		evo::sec::Target target = evo::dvb::secTarget(t.config, *lnb);
@@ -1073,27 +1081,50 @@ private:
 		}
 		if (scanThread_.joinable())
 			scanThread_.join();
-		if (b.get("kind", "sat").asString() != "sat")
-			return Response::error(501, "not-supported", "Suchlauf für Kabel und Antenne gibt es noch nicht");
+		const std::string kind = b.get("kind", "sat").asString();
+		if (kind != "sat" && kind != "cable" && kind != "terrestrial")
+			return Response::error(400, "bad-kind", "Unbekannte Empfangsart: " + kind);
 		int i = b.get("tuner", -1).asInt();
 		std::vector<int> positions;
+		evo::dvb::scan::Region region;
+		if (kind != "sat") {
+			std::string want = b.get("region", "full").asString();
+			if (want.empty() || want == "full")
+				region = evo::dvb::scan::fullBand(kind);
+			else {
+				for (auto &r : evo::dvb::scan::regionsXml(regionsPath(kind), kind))
+					if (r.name == want) {
+						region = std::move(r);
+						break;
+					}
+				if (region.transponders.empty())
+					return Response::error(400, "no-region", "Unbekannter Bereich: " + want);
+			}
+		}
 		bool tookLive = false;
 		{
 			std::lock_guard<std::mutex> l(zap_);
 			if (i < 0 || i >= (int)tuners_.size())
 				return Response::error(400, "no-such-tuner", "Unbekannter Tuner");
 			Tuner &t = *tuners_[i];
-			if (!t.fe->isOpen() || t.config.get("mode", "sat").asString() != "sat" || !t.fe->canSat())
+			const std::string mode = t.config.get("mode", "sat").asString();
+			if (kind == "sat" && (!t.fe->isOpen() || mode != "sat" || !t.fe->canSat()))
 				return Response::error(400, "tuner-not-sat", "Der Tuner ist nicht für Satellit eingerichtet");
+			if (kind == "cable" && (!t.fe->isOpen() || mode != "cable" || !t.fe->canCable()))
+				return Response::error(400, "tuner-not-cable", "Der Tuner ist nicht für Kabel eingerichtet");
+			if (kind == "terrestrial" && (!t.fe->isOpen() || mode != "terrestrial" || !t.fe->canTerr()))
+				return Response::error(400, "tuner-not-terrestrial", "Der Tuner ist nicht für Antenne eingerichtet");
 			if (t.recordings > 0)
 				return Response::error(409, "tuner-busy",
 						       t.pips == t.recordings ? "Der Tuner zeigt Bild im Bild" : "Der Tuner nimmt gerade auf");
-			for (const auto &p : b["satellites"])
-				if (p.isInt() && evo::dvb::lnbFor(t.config, p.asInt()) &&
-				    std::find(positions.begin(), positions.end(), p.asInt()) == positions.end())
-					positions.push_back(p.asInt());
-			if (positions.empty())
-				return Response::error(400, "no-satellite", "Kein Satellit gewählt, den der Tuner empfängt");
+			if (kind == "sat") {
+				for (const auto &p : b["satellites"])
+					if (p.isInt() && evo::dvb::lnbFor(t.config, p.asInt()) &&
+					    std::find(positions.begin(), positions.end(), p.asInt()) == positions.end())
+						positions.push_back(p.asInt());
+				if (positions.empty())
+					return Response::error(400, "no-satellite", "Kein Satellit gewählt, den der Tuner empfängt");
+			}
 			tookLive = i == liveTuner_;
 			takeTuner(i);
 			t.state = "scan";
@@ -1109,8 +1140,9 @@ private:
 			scanStatus_["found"] = Json::Value(Json::arrayValue);
 		}
 		bool network = b.get("network", true).asBool(), freeOnly = b.get("freeOnly", false).asBool(), clear = b.get("clear", false).asBool();
-		ctx_->log().info("Suchlauf auf Tuner " + std::to_string(i) + (tookLive ? " (statt Live-TV)" : ""));
-		scanThread_ = std::thread([=] { scanRun(i, positions, network, freeOnly, clear, tookLive); });
+		ctx_->log().info("Suchlauf (" + kind + (kind == "sat" ? "" : ", " + region.name) + ") auf Tuner " + std::to_string(i) +
+				 (tookLive ? " (statt Live-TV)" : ""));
+		scanThread_ = std::thread([=] { scanRun(i, kind, positions, region, network, freeOnly, clear, tookLive); });
 		return Response::json(scanJson());
 	}
 
@@ -1149,7 +1181,15 @@ private:
 		return out;
 	}
 
-	void scanRun(int i, std::vector<int> positions, bool network, bool freeOnly, bool clear, bool tookLive)
+	/** cables.xml / terrestrial.xml (dvb.json: cablesXml, terrestrialXml) */
+	std::string regionsPath(const std::string &kind)
+	{
+		return kind == "cable" ? settings_.get("cablesXml", "/var/tuxbox/config/cables.xml").asString()
+				       : settings_.get("terrestrialXml", "/var/tuxbox/config/terrestrial.xml").asString();
+	}
+
+	void scanRun(int i, std::string kind, std::vector<int> positions, evo::dvb::scan::Region region, bool network, bool freeOnly, bool clear,
+		     bool tookLive)
 	{
 		Tuner &t = *tuners_[i];
 		const int demux = 4 + i;
@@ -1157,17 +1197,27 @@ private:
 		evo::dvb::setDemuxSource(t.dev.adapter, demux, t.dev.frontend, &err);
 		std::string xml = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
 		std::vector<Transponder> queue;
+		std::vector<bool> both; // terrestrial: DVB-T2, then DVB-T
 		auto queued = [&queue](const Transponder &tp) {
-			for (const auto &q : queue)
-				if (q.orbitalPosition == tp.orbitalPosition && q.polarization == tp.polarization &&
-				    (q.frequency > tp.frequency ? q.frequency - tp.frequency : tp.frequency - q.frequency) < 3000)
+			for (const auto &q : queue) {
+				uint32_t df = q.frequency > tp.frequency ? q.frequency - tp.frequency : tp.frequency - q.frequency;
+				if (tp.isSat() ? q.isSat() && q.orbitalPosition == tp.orbitalPosition && q.polarization == tp.polarization && df < 3000
+					       : !q.isSat() && (q.delivery == Transponder::Delivery::DvbC) == (tp.delivery == Transponder::Delivery::DvbC) && df < 2000)
 					return true;
+			}
 			return false;
+		};
+		auto enqueue = [&](const Transponder &tp, bool b) {
+			if (!queued(tp)) {
+				queue.push_back(tp);
+				both.push_back(b);
+			}
 		};
 		for (int pos : positions)
 			for (const auto &tp : evo::dvb::scan::satellitesXml(xml, pos))
-				if (!queued(tp))
-					queue.push_back(tp);
+				enqueue(tp, false);
+		for (size_t k = 0; k < region.transponders.size(); k++)
+			enqueue(region.transponders[k], k < region.bothSystems.size() && region.bothSystems[k]);
 		std::set<uint32_t> doneTs; // onid << 16 | tsid
 		std::set<uint16_t> nitOnids;
 		std::set<std::string> seen; // onid/tsid/sid
@@ -1186,6 +1236,10 @@ private:
 			{
 				std::lock_guard<std::mutex> l(zap_);
 				ok = tune(t, tp, err);
+				if (!ok && both[n] && !scanStop_) {
+					tp.delivery = Transponder::Delivery::DvbT; // no DVB-T2 here: DVB-T?
+					ok = tune(t, tp, err);
+				}
 			}
 			if (!ok)
 				continue;
@@ -1229,10 +1283,13 @@ private:
 						continue;
 					// stored is what locked: a NIT can be older than the
 					// list (Astra's said DVB-S/QPSK for an 8PSK transponder)
-					for (const auto &x : nit.transponders)
-						if (std::find(positions.begin(), positions.end(), x.orbitalPosition) != positions.end() && !queued(x) &&
-						    !doneTs.count((uint32_t)x.onid << 16 | x.tsid))
-							queue.push_back(x);
+					for (const auto &x : nit.transponders) {
+						bool mine = kind == "sat" ? x.isSat() && std::find(positions.begin(), positions.end(), x.orbitalPosition) != positions.end()
+							  : kind == "cable" ? x.delivery == Transponder::Delivery::DvbC
+									    : !x.isSat() && x.delivery != Transponder::Delivery::DvbC;
+						if (mine && !doneTs.count((uint32_t)x.onid << 16 | x.tsid))
+							enqueue(x, false);
+					}
 				}
 			}
 			scanUpdate([&](Json::Value &s) {
@@ -1261,9 +1318,12 @@ private:
 		} else {
 			evo::services::ScanResult r;
 			std::vector<std::string> replace;
-			if (clear)
+			if (clear) {
 				for (int pos : positions)
 					replace.push_back("s" + std::to_string(pos));
+				if (kind != "sat")
+					replace.push_back(kind); // the source's channels
+			}
 			if (!channels_->applyScan(found, replace, r, err))
 				result = err;
 			else
@@ -1413,6 +1473,27 @@ private:
 		});
 		ctx.http().add("GET", "/satellites", [this](const Request &) { return Response::json(satellitesJson()); });
 		ctx.http().add("POST", "/scan", [this](const Request &r) { return scanStart(r.body); });
+		// the cable networks / terrestrial regions to scan, "full" first
+		ctx.http().add("GET", "/scan/regions", [this](const Request &r) {
+			auto k = r.query.find("kind");
+			std::string kind = k == r.query.end() ? "" : k->second;
+			if (kind != "cable" && kind != "terrestrial")
+				return Response::error(400, "bad-kind", "kind=cable oder kind=terrestrial");
+			Json::Value a(Json::arrayValue);
+			Json::Value full;
+			full["id"] = "full";
+			full["name"] = "Alle Kanäle";
+			full["transponders"] = (Json::UInt)evo::dvb::scan::fullBand(kind).transponders.size();
+			a.append(full);
+			for (const auto &g : evo::dvb::scan::regionsXml(regionsPath(kind), kind)) {
+				Json::Value j;
+				j["id"] = g.name;
+				j["name"] = g.name;
+				j["transponders"] = (Json::UInt)g.transponders.size();
+				a.append(j);
+			}
+			return Response::json(a);
+		});
 		ctx.http().add("GET", "/scan", [this](const Request &) {
 			Json::Value s = scanJson();
 			if (s.isNull()) {

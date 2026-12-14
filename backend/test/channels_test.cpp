@@ -166,18 +166,23 @@ int main(int argc, char **argv)
 	CHECK(!exists(data + "/services.xml"));
 	Response r = routes.dispatch(req("GET", "/api/bouquets"));
 	CHECK(r.status == 200);
-	// fav, all-tv, u1 (Favoriten), u2 (Kultur), p1 (ARD); the hidden list not
+	// fav, u1 (Favoriten), u2 (Kultur), p1 (ARD), all-tv last; the hidden list not
 	std::vector<std::string> ids;
 	for (const auto &b : r.body)
 		ids.push_back(b["id"].asString());
-	CHECK((ids == std::vector<std::string>{"fav", "all-tv", "u1-tv", "u2-tv", "p1-tv"}));
-	CHECK(r.body[3]["kind"].asString() == "user" && r.body[4]["kind"].asString() == "provider");
+	CHECK((ids == std::vector<std::string>{"fav", "u1-tv", "u2-tv", "p1-tv", "all-tv"}));
+	CHECK(r.body[2]["kind"].asString() == "user" && r.body[3]["kind"].asString() == "provider");
 	r = routes.dispatch(req("GET", "/api/bouquets/fav/channels"));
 	CHECK(r.body.size() == 1 && r.body[0]["name"].asString() == "ZDF HD");
 	r = routes.dispatch(req("GET", "/api/bouquets/all-tv/channels"));
 	CHECK(r.body.size() == 3 && r.body[0]["name"].asString() == "Das Erste HD");
 	r = routes.dispatch(req("GET", "/api/bouquets?radio=true"));
-	CHECK(r.body.size() == 2 && r.body[1]["id"].asString() == "p1-radio");
+	CHECK(r.body.size() == 2 && r.body[0]["id"].asString() == "p1-radio" && r.body[1]["id"].asString() == "all-radio");
+	r = routes.dispatch(req("GET", "/api/bouquets?mode=radio"));
+	CHECK(r.body.size() == 2 && r.body[0]["id"].asString() == "p1-radio");
+	// no playlists: the IPTV mode has its (empty) all list only
+	r = routes.dispatch(req("GET", "/api/bouquets?mode=iptv"));
+	CHECK(r.body.size() == 1 && r.body[0]["id"].asString() == "all-iptv" && r.body[0]["count"].asInt() == 0);
 	r = routes.dispatch(req("GET", "/api/channels/import"));
 	CHECK(r.body["mode"].asString() == "first" && r.body["channels"].asInt() == 4 && r.body["available"].asBool());
 
@@ -215,7 +220,7 @@ int main(int argc, char **argv)
 	for (const auto &x : r.body)
 		ids.push_back(x["id"].asString());
 	// the hidden list keeps its id (u3), the new one follows it
-	CHECK((ids == std::vector<std::string>{"fav", "all-tv", "u1-tv", "u2-tv", "p1-tv", "u4-tv"}));
+	CHECK((ids == std::vector<std::string>{"fav", "u1-tv", "u2-tv", "p1-tv", "u4-tv", "all-tv"}));
 
 	/* ---- overwrite: neutrino's lists only, evo's favourites as far as left */
 	b["mode"] = "overwrite";

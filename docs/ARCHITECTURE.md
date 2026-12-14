@@ -557,9 +557,10 @@ restart) the screen is still black; an MPEG-2 I-frame for `showiframe`, as
 neutrino's bootlogo.mvi, could fill that — not done.
 
 ### Channel scan: the dvb module
-Satellite only so far (`POST /api/scan {tuner, kind: "sat", satellites,
-network, freeOnly, clear}`, `GET /api/scan`, `DELETE /api/scan`, event
-`scan` {status} — the interface's ScanStatus; Empfang → Sendersuchlauf).
+`POST /api/scan {tuner, kind: "sat"|"cable"|"terrestrial", satellites |
+region, network, freeOnly, clear}`, `GET /api/scan`, `DELETE /api/scan`,
+`GET /api/scan/regions?kind`, event `scan` {status} — the interface's
+ScanStatus; Empfang → Sendersuchlauf.
 The tuner is taken as a recording takes it: from live TV (which zaps back
 afterwards) or from the epg module, not from a recording or picture in
 picture; its state is `scan` and nothing else picks it meanwhile.
@@ -582,7 +583,21 @@ picture; its state is `scan` and nothing else picks it meanwhile.
   named as neutrino names them (`[E019.2] ARD`), so neutrino's lists grow;
   `clear` removes the scanned satellites' channels that were not found
   again (never when nothing was found). Cancelled: nothing is written.
-- Cable and terrestrial: not yet (501).
+- Cable and terrestrial (untested on a box: the hd51 has DVB-S2 tuners
+  only; the parsing is host-tested in `dvb_test`): the tuner's mode must
+  be `cable` / `terrestrial`. `region` is a cable network of neutrino's
+  `cables.xml` or a region of `terrestrial.xml` (enigma2's format, read
+  where they are; on the hd51 38 networks and 105 regions), or "full":
+  cable 113–858 MHz in 8 MHz steps at 6900 kS/s, terrestrial VHF 5–12
+  and UHF 21–69. Terrestrial transponders without a system (region or
+  transponder) are tuned as DVB-T2, then DVB-T; bandwidth as given, else
+  8 MHz on UHF and 7 MHz on VHF; the tuner's `antennaPower` sets 13 V
+  (the 5 V antenna feed, as enigma2). `network` adds the NIT's cable
+  (0x44) and terrestrial (0x5a, DVB-T) delivery descriptors; DVB-T2
+  transponders come from the lists only. The channels keep the
+  `s0-<onid>-<tsid>-<sid>` ids of neutrino's import; `clear` removes the
+  source's channels not found again. The bandwidth is stored with the
+  transponder.
 
 Checked on the hd51 (JESS, tuner B while live TV ran on tuner A): Astra
 19.2E in 200 s, 86 of 112 transponders locked, 846 TV and 125 radio

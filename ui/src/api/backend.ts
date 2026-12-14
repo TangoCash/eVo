@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -97,6 +97,8 @@ export interface Backend {
 	tuners(): Promise<Tuner[]>;
 	setTunerConfig(index: number, c: TunerConfig): Promise<Tuner>;
 	satellites(): Promise<Satellite[]>;
+	/** the cable networks / terrestrial regions to scan, "full" first */
+	scanRegions(kind: 'cable' | 'terrestrial'): Promise<ScanRegion[]>;
 	startScan(r: ScanRequest): Promise<ScanStatus>;
 	scanStatus(): Promise<ScanStatus>;
 	stopScan(): Promise<void>;

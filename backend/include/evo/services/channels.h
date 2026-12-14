@@ -19,6 +19,7 @@ struct Transponder {
 	int modulation = -1;       // linux fe_modulation_t, -1 = auto
 	int fec = -1;              // linux fe_code_rate_t, -1 = auto
 	int inversion = 2;         // INVERSION_AUTO
+	uint32_t bandwidth = 0;    // Hz (terrestrial), 0 = auto
 	uint16_t tsid = 0, onid = 0;
 	bool isSat() const { return delivery == Delivery::DvbS || delivery == Delivery::DvbS2; }
 	bool horizontal() const { return polarization == Pol::H || polarization == Pol::L; }
@@ -83,9 +84,9 @@ public:
 	/** what a channel scan found (DVB; source, tp with onid/tsid, sid,
 	 *  serviceType, name, provider, encrypted — the ids are made here):
 	 *  added or brought up to date (numbers stay), into provider lists by
-	 *  provider name. `replace`: id prefixes ("s192") whose channels not
-	 *  found again are removed, from the lists too. Written to evo's files;
-	 *  false with `err` when that fails */
+	 *  provider name. `replace`: id prefixes ("s192") or sources ("cable",
+	 *  "terrestrial") whose channels not found again are removed, from the
+	 *  lists too. Written to evo's files; false with `err` when that fails */
 	virtual bool applyScan(const std::vector<Channel> &found, const std::vector<std::string> &replace, ScanResult &result,
 			       std::string &err) = 0;
 };

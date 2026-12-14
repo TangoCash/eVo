@@ -388,6 +388,14 @@ export interface ScanRequest {
 	clear?: boolean;
 }
 
+/** a cable network (cables.xml) or terrestrial region (terrestrial.xml);
+ *  id "full": every channel of the band */
+export interface ScanRegion {
+	id: string;
+	name: string;
+	transponders: number;
+}
+
 export interface ScanStatus {
 	running: boolean;
 	progress: number;

@@ -110,6 +110,8 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 	const [req, setReq] = useState<ScanRequest>({ tuner: first?.index ?? 0, kind: kindOf(first), satellites: first?.config.lnbs.map((l) => l.satellite), network: true, freeOnly: false, clear: false, region: 'full' });
 	const [status, setStatus] = useState<ScanStatus | null>(null);
 	const sats = useAsync(() => api.satellites(), [api]);
+	// cable networks / terrestrial regions from the box's lists
+	const regions = useAsync(() => (req.kind === 'sat' ? Promise.resolve([]) : api.scanRegions(req.kind)), [api, req.kind]);
 	const poll = useRef<number>();
 	const tuner = tuners.find((t) => t.index === req.tuner);
 
@@ -177,7 +179,7 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 							options={usable.map((t) => ({ value: t.index, label: t.name }))}
 							onChange={(i) => {
 								const t = tuners.find((x) => x.index === i);
-								setReq((r) => ({ ...r, tuner: i, kind: kindOf(t), satellites: t?.config.lnbs.map((l) => l.satellite) }));
+								setReq((r) => ({ ...r, tuner: i, kind: kindOf(t), satellites: t?.config.lnbs.map((l) => l.satellite), region: kindOf(t) === r.kind ? r.region : 'full' }));
 							}}
 							autoFocus
 						/>
@@ -195,14 +197,9 @@ function ScanDialog({ tuners, onClose }: { tuners: Tuner[]; onClose: () => void 
 						{req.kind !== 'sat' && (
 							<Select
 								id="sc-region"
-								label={t('Bereich')}
+								label={req.kind === 'cable' ? t('Kabelnetz') : t('Region')}
 								value={req.region ?? 'full'}
-								options={[
-									{ value: 'full', label: t('Alle Kanäle') },
-									{ value: 'de', label: t('Deutschland') },
-									{ value: 'at', label: t('Österreich') },
-									{ value: 'ch', label: t('Schweiz') },
-								]}
+								options={(regions.data ?? [{ id: 'full', name: '', transponders: 0 }]).map((g) => ({ value: g.id, label: g.id === 'full' ? t('Alle Kanäle') : g.name }))}
 								onChange={(region) => setReq((r) => ({ ...r, region }))}
 							/>
 						)}

@@ -101,7 +101,32 @@ bool parseNit(const std::vector<uint8_t> &s, NitSection &out)
 			uint8_t tag = s[d], l = s[d + 1];
 			if (d + 2 + l > dend)
 				break;
-			if (tag == 0x43 && l >= 11) {
+			if (tag == 0x44 && l >= 11) { // cable
+				const uint8_t *q = &s[d + 2];
+				Transponder tp;
+				tp.delivery = Transponder::Delivery::DvbC;
+				tp.frequency = bcd(q, 8) / 10; // 100 Hz units
+				tp.modulation = qamFrom(q[6]);
+				tp.symbolRate = bcd(q + 7, 7) * 100;
+				tp.fec = fecFrom(q[10] & 0x0f);
+				tp.tsid = tsid;
+				tp.onid = onid;
+				if (tp.frequency && tp.symbolRate)
+					out.transponders.push_back(tp);
+			} else if (tag == 0x5a && l >= 11) { // terrestrial (DVB-T)
+				const uint8_t *q = &s[d + 2];
+				Transponder tp;
+				tp.delivery = Transponder::Delivery::DvbT;
+				uint32_t f = (uint32_t)q[0] << 24 | q[1] << 16 | q[2] << 8 | q[3]; // 10 Hz units
+				tp.frequency = f / 100;
+				tp.bandwidth = bandwidthFromNit(q[4] >> 5);
+				int con = q[5] >> 6;
+				tp.modulation = con == 0 ? QPSK : con == 1 ? QAM_16 : con == 2 ? QAM_64 : -1;
+				tp.tsid = tsid;
+				tp.onid = onid;
+				if (tp.frequency)
+					out.transponders.push_back(tp);
+			} else if (tag == 0x43 && l >= 11) {
 				const uint8_t *q = &s[d + 2];
 				Transponder tp;
 				tp.frequency = bcd(q, 8) * 10; // 10 kHz units
@@ -151,6 +176,117 @@ std::vector<Transponder> satellitesXml(const std::string &path, int position)
 		break;
 	}
 	return v;
+}
+
+std::vector<Region> regionsXml(const std::string &path, const std::string &kind)
+{
+	std::vector<Region> out;
+	pugi::xml_document doc;
+	if (!doc.load_file(path.c_str()))
+		return out;
+	const bool cable = kind == "cable";
+	for (auto r : doc.child(cable ? "cables" : "locations").children(cable ? "cable" : "terrestrial")) {
+		Region g;
+		g.name = r.attribute("name").as_string();
+		const int regionSys = r.attribute("system").as_int(-1);
+		for (auto t : r.children("transponder")) {
+			Transponder tp;
+			if (cable) {
+				tp.delivery = Transponder::Delivery::DvbC;
+				tp.frequency = t.attribute("frequency").as_uint(); // kHz
+				tp.symbolRate = t.attribute("symbol_rate").as_uint();
+				tp.modulation = qamFrom(t.attribute("modulation").as_int());
+				tp.fec = fecFrom(t.attribute("fec_inner").as_int());
+				if (!tp.frequency || !tp.symbolRate)
+					continue;
+				g.bothSystems.push_back(false);
+			} else {
+				tp.frequency = t.attribute("centre_frequency").as_uint() / 1000; // Hz → kHz
+				if (!tp.frequency)
+					continue;
+				tp.bandwidth = bandwidthFromE2(t.attribute("bandwidth").as_int(3));
+				int con = t.attribute("constellation").as_int(3);
+				tp.modulation = con == 0 ? QPSK : con == 1 ? QAM_16 : con == 2 ? QAM_64 : con == 4 ? QAM_256 : -1;
+				int sys = t.attribute("system").as_int(regionSys);
+				tp.delivery = sys == 0 ? Transponder::Delivery::DvbT : Transponder::Delivery::DvbT2;
+				g.bothSystems.push_back(sys < 0);
+			}
+			tp.inversion = t.attribute("inversion").as_int(2);
+			g.transponders.push_back(tp);
+		}
+		// terrestrial.xml also carries a list of cable frequencies
+		if (!cable && g.name.find("DVB-C") != std::string::npos && g.name.find("DVB-T") == std::string::npos)
+			continue;
+		if (!g.name.empty() && !g.transponders.empty())
+			out.push_back(std::move(g));
+	}
+	return out;
+}
+
+Region fullBand(const std::string &kind)
+{
+	Region g;
+	g.name = "full";
+	if (kind == "cable") {
+		for (uint32_t f = 113000; f <= 858000; f += 8000) {
+			Transponder tp;
+			tp.delivery = Transponder::Delivery::DvbC;
+			tp.frequency = f;
+			tp.symbolRate = 6900000;
+			g.transponders.push_back(tp);
+			g.bothSystems.push_back(false);
+		}
+		return g;
+	}
+	auto add = [&](uint32_t khz, uint32_t bw) {
+		Transponder tp;
+		tp.delivery = Transponder::Delivery::DvbT2;
+		tp.frequency = khz;
+		tp.bandwidth = bw;
+		g.transponders.push_back(tp);
+		g.bothSystems.push_back(true);
+	};
+	for (int ch = 5; ch <= 12; ch++)
+		add(177500 + (ch - 5) * 7000, 7000000);
+	for (int ch = 21; ch <= 69; ch++)
+		add(474000 + (ch - 21) * 8000, 8000000);
+	return g;
+}
+
+int qamFrom(int m)
+{
+	switch (m) {
+	case 1: return QAM_16;
+	case 2: return QAM_32;
+	case 3: return QAM_64;
+	case 4: return QAM_128;
+	case 5: return QAM_256;
+	default: return -1;
+	}
+}
+
+uint32_t bandwidthFromE2(int b)
+{
+	switch (b) {
+	case 0: return 8000000;
+	case 1: return 7000000;
+	case 2: return 6000000;
+	case 4: return 5000000;
+	case 5: return 1712000;
+	case 6: return 10000000;
+	default: return 0;
+	}
+}
+
+uint32_t bandwidthFromNit(int b)
+{
+	switch (b) {
+	case 0: return 8000000;
+	case 1: return 7000000;
+	case 2: return 6000000;
+	case 3: return 5000000;
+	default: return 0;
+	}
 }
 
 int fecFrom(int f)
@@ -206,6 +342,24 @@ bool isTvOrRadio(int st)
 std::string describe(const Transponder &tp)
 {
 	char b[64];
+	if (tp.delivery == Transponder::Delivery::DvbC) {
+		snprintf(b, sizeof b, "DVB-C %u.%u MHz %u", tp.frequency / 1000, tp.frequency % 1000 / 100, tp.symbolRate / 1000);
+		return b;
+	}
+	if (!tp.isSat()) {
+		// UHF/VHF channel numbers (Europe)
+		int ch = 0;
+		if (tp.frequency >= 474000 && tp.frequency <= 858000 && (tp.frequency - 474000) % 8000 == 0)
+			ch = 21 + (int)(tp.frequency - 474000) / 8000;
+		else if (tp.frequency >= 177500 && tp.frequency <= 226500 && (tp.frequency - 177500) % 7000 == 0)
+			ch = 5 + (int)(tp.frequency - 177500) / 7000;
+		const char *sys = tp.delivery == Transponder::Delivery::DvbT2 ? "DVB-T2" : "DVB-T";
+		if (ch)
+			snprintf(b, sizeof b, "%s %u.%u MHz (K%d)", sys, tp.frequency / 1000, tp.frequency % 1000 / 100, ch);
+		else
+			snprintf(b, sizeof b, "%s %u.%u MHz", sys, tp.frequency / 1000, tp.frequency % 1000 / 100);
+		return b;
+	}
 	int pos = tp.orbitalPosition < 0 ? -tp.orbitalPosition : tp.orbitalPosition;
 	snprintf(b, sizeof b, "%d.%d%c %u %s %u", pos / 10, pos % 10, tp.orbitalPosition < 0 ? 'W' : 'E', tp.frequency / 1000,
 		 tp.polarization == Transponder::Pol::V ? "V" : tp.polarization == Transponder::Pol::L ? "L" : tp.polarization == Transponder::Pol::R ? "R" : "H",

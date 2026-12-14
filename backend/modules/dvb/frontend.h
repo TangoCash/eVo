@@ -36,7 +36,9 @@ public:
 	/** runs the SEC steps, then tunes `tuneKHz` (IF or user band) with the
 	 *  transponder's modulation; waits up to timeoutMs for a lock */
 	bool tuneSat(const sec::Plan &plan, const services::Transponder &tp, int timeoutMs, std::string &error);
-	bool tuneTerrestrialOrCable(const services::Transponder &tp, int timeoutMs, std::string &error);
+	/** `antennaPower`: 5 V on the antenna input (active terrestrial
+	 *  antennas; enigma2 sets voltage 13 for it), else off */
+	bool tuneTerrestrialOrCable(const services::Transponder &tp, int timeoutMs, std::string &error, bool antennaPower = false);
 	SignalInfo signal() const;
 	/** what the SEC already sent (plan() leaves out what is set) */
 	sec::State &secState() { return state_; }

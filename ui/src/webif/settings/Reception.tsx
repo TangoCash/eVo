@@ -462,6 +462,8 @@ function ScanModal({ p, tuners, sats, onClose }: { p: SP; tuners: Tuner[]; sats:
 	const kindOf = (x?: Tuner): ScanRequest['kind'] => (x?.config.mode === 'cable' ? 'cable' : x?.config.mode === 'terrestrial' ? 'terrestrial' : 'sat');
 	const [req, setReq] = useState<ScanRequest>({ tuner: first?.index ?? 0, kind: kindOf(first), satellites: first?.config.lnbs.map((l) => l.satellite), network: true, freeOnly: false, clear: false, region: 'full' });
 	const [status, setStatus] = useState<ScanStatus | null>(null);
+	// cable networks / terrestrial regions from the box's lists
+	const regions = useLoad(() => (req.kind === 'sat' ? Promise.resolve([]) : api.scanRegions(req.kind)), [api, req.kind]);
 	const poll = useRef<number>();
 	const tuner = tuners.find((x) => x.index === req.tuner);
 
@@ -525,7 +527,7 @@ function ScanModal({ p, tuners, sats, onClose }: { p: SP; tuners: Tuner[]; sats:
 							options={usable.map((x) => ({ value: x.index, label: x.name }))}
 							onChange={(i) => {
 								const x = tuners.find((y) => y.index === i);
-								setReq((r) => ({ ...r, tuner: i, kind: kindOf(x), satellites: x?.config.lnbs.map((l) => l.satellite) }));
+								setReq((r) => ({ ...r, tuner: i, kind: kindOf(x), satellites: x?.config.lnbs.map((l) => l.satellite), region: kindOf(x) === r.kind ? r.region : 'full' }));
 							}}
 						/>
 						{req.kind === 'sat' &&
@@ -539,14 +541,9 @@ function ScanModal({ p, tuners, sats, onClose }: { p: SP; tuners: Tuner[]; sats:
 							))}
 						{req.kind !== 'sat' && (
 							<SelectField
-								label={t('Bereich')}
+								label={req.kind === 'cable' ? t('Kabelnetz') : t('Region')}
 								value={req.region ?? 'full'}
-								options={[
-									{ value: 'full', label: t('Alle Kanäle') },
-									{ value: 'de', label: t('Deutschland') },
-									{ value: 'at', label: t('Österreich') },
-									{ value: 'ch', label: t('Schweiz') },
-								]}
+								options={(regions.data ?? [{ id: 'full', name: '', transponders: 0 }]).map((g) => ({ value: g.id, label: g.id === 'full' ? t('Alle Kanäle') : `${g.name} (${g.transponders})` }))}
 								onChange={(region) => setReq((r) => ({ ...r, region }))}
 							/>
 						)}

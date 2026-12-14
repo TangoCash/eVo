@@ -80,6 +80,7 @@ static const std::vector<std::string> WEBIF_ROUTES = {
 	"PUT /api/tuners/*",
 	"GET /api/satellites",
 	"GET /api/scan",
+	"GET /api/scan/regions",
 	"POST /api/scan",
 	"DELETE /api/scan",
 	"GET /api/channels/import",

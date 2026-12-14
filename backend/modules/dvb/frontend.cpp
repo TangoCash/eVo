@@ -162,14 +162,21 @@ bool Frontend::tuneSat(const sec::Plan &plan, const services::Transponder &tp, i
 	return true;
 }
 
-bool Frontend::tuneTerrestrialOrCable(const services::Transponder &tp, int timeoutMs, std::string &error)
+bool Frontend::tuneTerrestrialOrCable(const services::Transponder &tp, int timeoutMs, std::string &error, bool antennaPower)
 {
 	if (!open(error))
 		return false;
-	struct dtv_property p[10] = {};
+	bool cable = tp.delivery == services::Transponder::Delivery::DvbC;
+	bool t2 = tp.delivery == services::Transponder::Delivery::DvbT2;
+	if (!cable)
+		::ioctl(fd_, FE_SET_VOLTAGE, antennaPower ? SEC_VOLTAGE_13 : SEC_VOLTAGE_OFF);
+	// drain old events (a lock of the last tune must not count)
+	struct dvb_frontend_event ev;
+	while (::ioctl(fd_, FE_GET_EVENT, &ev) == 0) {
+	}
+	struct dtv_property p[16] = {};
 	unsigned n = 0;
 	p[n++].cmd = DTV_CLEAR;
-	bool cable = tp.delivery == services::Transponder::Delivery::DvbC;
 	p[n].cmd = DTV_DELIVERY_SYSTEM;
 	p[n++].u.data = cable ? SYS_DVBC_ANNEX_A : tp.delivery == services::Transponder::Delivery::DvbT2 ? SYS_DVBT2 : SYS_DVBT;
 	p[n].cmd = DTV_FREQUENCY, p[n++].u.data = tp.frequency * 1000; // Hz
@@ -177,7 +184,18 @@ bool Frontend::tuneTerrestrialOrCable(const services::Transponder &tp, int timeo
 	if (cable) {
 		p[n].cmd = DTV_SYMBOL_RATE, p[n++].u.data = tp.symbolRate;
 		p[n].cmd = DTV_MODULATION, p[n++].u.data = tp.modulation >= 0 ? (unsigned)tp.modulation : (unsigned)QAM_AUTO;
-		p[n].cmd = DTV_INNER_FEC, p[n++].u.data = FEC_AUTO;
+		p[n].cmd = DTV_INNER_FEC, p[n++].u.data = tp.fec >= 0 ? (unsigned)tp.fec : (unsigned)FEC_AUTO;
+	} else {
+		// as enigma2: the bandwidth given, else 8 MHz on UHF, 7 MHz on VHF
+		p[n].cmd = DTV_BANDWIDTH_HZ, p[n++].u.data = tp.bandwidth ? tp.bandwidth : tp.frequency >= 470000 ? 8000000 : 7000000;
+		p[n].cmd = DTV_MODULATION, p[n++].u.data = tp.modulation >= 0 ? (unsigned)tp.modulation : (unsigned)QAM_AUTO;
+		p[n].cmd = DTV_CODE_RATE_HP, p[n++].u.data = FEC_AUTO;
+		p[n].cmd = DTV_CODE_RATE_LP, p[n++].u.data = FEC_AUTO;
+		p[n].cmd = DTV_TRANSMISSION_MODE, p[n++].u.data = TRANSMISSION_MODE_AUTO;
+		p[n].cmd = DTV_GUARD_INTERVAL, p[n++].u.data = GUARD_INTERVAL_AUTO;
+		p[n].cmd = DTV_HIERARCHY, p[n++].u.data = HIERARCHY_AUTO;
+		if (t2)
+			p[n].cmd = DTV_STREAM_ID, p[n++].u.data = NO_STREAM_ID_FILTER;
 	}
 	p[n++].cmd = DTV_TUNE;
 	struct dtv_properties cmd = {n, p};

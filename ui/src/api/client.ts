@@ -121,6 +121,7 @@ export function createClient(base = '', token = ''): Backend {
 		tuners: () => get(b('/api/tuners')),
 		setTunerConfig: (i, c) => put(b(`/api/tuners/${i}`), c),
 		satellites: () => get(b('/api/satellites')),
+		scanRegions: (kind) => get(b(`/api/scan/regions?${q({ kind })}`)),
 		startScan: (r) => post(b('/api/scan'), r),
 		scanStatus: () => get(b('/api/scan')),
 		stopScan: () => del(b('/api/scan')),
