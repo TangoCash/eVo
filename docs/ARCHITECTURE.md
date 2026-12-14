@@ -9,7 +9,7 @@ two DVB-S2 tuners, `/dev/dvb/adapter0`), built by ni-buildsystem.
 ```
  ┌───────────────────────────── box ───────────────────────────────┐
  │                                                                  │
- │  evo-browser (Qt 5.15 WebEngine, eglfs, full screen, transparent)│
+ │  evo-browser (WPE WebKit 2.54, GPU, full screen, transparent)    │
  │    └─ ui/  React + TypeScript single page app  ──────┐           │
  │         remote control → raw key events 'evo-key'    │ HTTP/JSON │
  │                                                      │ + SSE     │
@@ -50,12 +50,14 @@ off. Modules depend on each other only through declared dependencies,
 services and events. The interface reads `GET /api/modules` and shows only
 what the running modules offer. Details: [MODULES.md](MODULES.md).
 
-### Interface: React + TypeScript, rendered by Qt WebEngine
+### Interface: React + TypeScript, rendered by WPE WebKit
 React 18 + TypeScript as asked, bundled by esbuild (no dev server on the box,
 one `app.js` + `app.css`), icons from `lucide-react` (tree-shaken, only used
 icons end up in the bundle).
 
-Qt WebEngine 5.15 is chromium 87. That decides a few things:
+The interface was written for Qt WebEngine 5.15 (chromium 87) first; the
+browser is WPE WebKit 2.54 now (see "evo-browser: WPE WebKit" below), the
+rules from then still hold:
 
 - **No Tailwind.** Tailwind 4 needs Chrome 111 (`oklch()`, `color-mix()`,
   `@property`); Tailwind 3 would work but adds a node build step for little
@@ -104,7 +106,7 @@ picked up) and hands each key event on **raw** as the window event
 1 press / 2 auto-repeat, the device's name, ms since the kernel saw it.
 It knows nothing about what a key means. The interface maps them in one
 table (`ui/src/nav/remote.ts`), so a remote with other codes or another
-behaviour is a UI change, not a Qt build:
+behaviour is a UI change, not a browser build:
 
 | remote (key code)                      | action                    | keyboard (desktop, keys.ts) |
 |----------------------------------------|---------------------------|-----------------------------|
@@ -130,7 +132,11 @@ The UI's focus engine (`ui/src/nav/`) moves focus spatially between elements
 marked `data-nav`, inside the topmost layer (page, overlay, dialog), and
 remembers the last focus of every group. Focus is always drawn (ring + lift).
 
-### evo-browser and rendering on the box
+### Rendering on the box: the Qt WebEngine browser (until December 2026)
+The measurements of this section and the next two were taken with the first
+evo-browser, a Qt WebEngine 5.15 window (chromium); it has been replaced by
+the WPE WebKit one (below), the UI work they led to stays.
+
 Measured on the hd51 (`?keylog`, December 2026): a key reaches the page in
 0–26 ms; what costs is painting. Chromium rasterises in software
 (`--disable-gpu`); a move in the channel list took 800–1000 ms with its
@@ -164,8 +170,9 @@ That work was then cut down:
   visible row. `VirtualList` computes its scroll position during render (no
   second render from an effect) and caches the rem size. The EPG fetch for
   the visible rows waits 300 ms and only runs when the epg module is loaded.
-- **Box profile.** `main.tsx` sets `body.evo-box` when the user agent is
-  QtWebEngine (`?full` turns it off; desktop browsers get `evo-desktop`).
+- **Box profile.** `main.tsx` sets `body.evo-box` when the user agent
+  carries `evo-browser/` (`?full` turns it off; desktop browsers get
+  `evo-desktop`).
   styles/base.css gives the box small shadows, no row transitions or lift on
   the selected row, and no panel animations.
 
@@ -185,13 +192,13 @@ the rail from ~185 to ~26 ms. On the hd51 (`?keylog`, software): opening
 150–210 ms, into the rail ~100 ms, moves in the rail 15–35 ms; with
 `--gpu` opening 37–150 ms after the first (290 ms), into the rail ~85 ms.
 
-### evo-browser-wpe: WPE WebKit instead of Qt WebEngine
+### evo-browser: WPE WebKit instead of Qt WebEngine
 
-`browser-wpe/` is the counterpart of `evo-browser` on WPE WebKit 2.54
+`browser/` is evo-browser on WPE WebKit 2.54 (C)
 (buildsystem: `wpewebkit` and `wpebackend-stb`, the libwpe backend of the
 wpe-browser project: NXPL window on Broadcom boxes, Mali fbdev window on fb0
 on the HiSilicon ones, where the view takes the framebuffer's size). It does
-what `browser/` does (input devices grabbed and handed on as `evo-key`,
+what the Qt browser did (input devices grabbed and handed on as `evo-key`,
 `?keylog` console in the output, screenshot FIFO, `--url`, `--size auto`)
 and sends `evo-browser/0.1` in its user agent, which `ui/src/main.tsx`
 takes for the box. WebKit renders with the GPU straight into an NXPL window
@@ -203,8 +210,8 @@ Qt: software rendering): interactive after 3.0 s instead of 6.2 s, keys
 35-50 ms (Qt 5-53 ms, a few over 120 ms), 98-100 MB PSS of the browser
 processes against 107 MB; libWPEWebKit is 65 MB stripped, with ICU data
 reduced to German and English (14 MB) and the other libraries 86 MB in
-all. It is installed as `/usr/bin/evo-browser-wpe`; start_evo still starts
-the Qt browser.
+all. It replaced the Qt browser (and with it Qt 5 on the box) in December
+2026; `--gpu` is accepted and ignored.
 
 ### Resolution: 1920x1080 with the video mode
 The box drew the interface on a 1280x720 eglfs surface the nxpl backend
@@ -218,9 +225,10 @@ default) picks its surface from the mode: 1920x1080 for 1080i/p and
 2160p (UHD only scaled), else 1280x720. The UI is in rem of the viewport
 width and the video window in page units, so nothing else depends on it.
 
-At 1920x1080 the Broadcom driver's graphics memory does not suffice for
-chromium's GLES rendering (hd51), so evo-browser ignores `--gpu` above 720
-lines and renders in software. What was tried, December 2026:
+At 1920x1080 the Broadcom driver's graphics memory did not suffice for
+chromium's GLES rendering (hd51), so the Qt browser ignored `--gpu` above
+720 lines and rendered in software (WPE WebKit renders 1080p with the GPU).
+What was tried with Qt, December 2026:
 
 - GPU rasterisation without a budget: `GL_OUT_OF_MEMORY` (glTexImage2D),
   `MakeCurrent failed`, the compositor stops — a black screen when Home
@@ -418,7 +426,7 @@ the browser again whenever one ends, and reads an exit action from
 `/tmp/evo.exit-action` as neutrino does: `poweroff`, `reboot`, `restart`, or
 `neutrino` — that removes `/var/etc/.evo` and execs start_neutrino.
 Options in `/var/tuxbox/evo/start.conf` (`EVOD_ARGS`, `EVO_BROWSER_ARGS`,
-default `--gpu`). Configuration lives in `/var/tuxbox/evo/`, never in
+default none). Configuration lives in `/var/tuxbox/evo/`, never in
 neutrino's files. Tested on the hd51: after `reboot -f` evod, its five
 modules and the browser run 30 s after boot.
 
@@ -511,7 +519,7 @@ URL is blocked as cross-origin and the text stayed invisible. The
 interface's index.html carries the same markup, so loading app.js changes
 nothing on screen; the app fades it out once it knows what plays, not
 before 2.5 s after the page began (else it only flashed up), at the latest
-after 8 s. Before the browser's first frame (Qt starting, ~3–5 s after a
+after 8 s. Before the browser's first frame (~3 s after a
 restart) the screen is still black; an MPEG-2 I-frame for `showiframe`, as
 neutrino's bootlogo.mvi, could fill that — not done.
 
@@ -1017,8 +1025,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
                   CA PMT, HTTP(S) GET (fetch)
   test/           host tests (make test)
-browser/   evo-browser (Qt 5 qmake project; package/evo-browser)
-browser-wpe/ evo-browser-wpe, the same on WPE WebKit (C; package/evo-browser-wpe)
+browser/   evo-browser on WPE WebKit (C; package/evo-browser)
 grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)
 ui/        React + TypeScript app (esbuild)
   src/api/        client.ts (real HTTP), mock.ts (MOCK DATA), types.ts
@@ -1040,8 +1047,9 @@ dist/      start_evo (init script), evo.lua/.cfg (neutrino plugin "Zu evo wechse
    LNB), zap, now/next from EIT, video window, volume, SSE events.
 3. **CA** — softcam client (DVBAPI v3, CA PMT, ECM info), softcam
    management; CI modules.
-4. **evo-browser + packages** — own kiosk browser (Qt WebEngine, replaces the
-   HbbTV browser used for the first interface tests), buildsystem packages,
+4. **evo-browser + packages** — own kiosk browser (Qt WebEngine first,
+   replacing the HbbTV browser used for the first interface tests; WPE
+   WebKit since December 2026), buildsystem packages,
    start script; evo boots on the hd51.
 5. **IPTV** — M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title),
    playback via libeplayer3, XMLTV EPG.

@@ -1,17 +1,16 @@
-/* evo-browser-wpe: evo's interface in WPE WebKit, the counterpart of the Qt
- * WebEngine evo-browser (browser/). One transparent web view, rendered by
- * the GPU into a window of the box's driver (wpebackend-stb of the
- * buildsystem: NXPL window on the graphics plane on Broadcom, Mali fbdev
- * window on fb0 on HiSilicon), the video plane below it; the input devices
- * grabbed and handed to the page as 'evo-key' events (as browser/remote.cpp
- * and view.cpp); "screenshot" on the FIFO /tmp/evo-browser.cmd writes
- * /tmp/evo-browser.screen for evo-grab (as browser/screen.cpp).
+/* evo-browser: evo's interface in WPE WebKit. One transparent web view,
+ * rendered by the GPU into a window of the box's driver (wpebackend-stb of
+ * the buildsystem: NXPL window on the graphics plane on Broadcom, Mali
+ * fbdev window on fb0 on HiSilicon), the video plane below it; the input
+ * devices grabbed and handed to the page as 'evo-key' events; "screenshot"
+ * on the FIFO /tmp/evo-browser.cmd writes /tmp/evo-browser.screen for
+ * evo-grab.
  *
- *   evo-browser-wpe [--url URL] [--size WxH|auto]   (--gpu is ignored: always)
+ *   evo-browser [--url URL] [--size WxH|auto]   (--gpu is ignored: always)
  *
  * --size auto (the default): from the HDMI video mode, 1920x1080 for
- * 1080i/p and 2160p, else 1280x720 (as the Qt browser). On Mali the
- * backend takes the framebuffer's size instead.
+ * 1080i/p and 2160p, else 1280x720. On Mali the backend takes the
+ * framebuffer's size instead.
  */
 #include <wpe/webkit.h>
 #include <wpe-stb/wpe-stb.h>
@@ -84,7 +83,7 @@ static void on_process_gone(WebKitWebView *v, WebKitWebProcessTerminationReason 
 	retry_later(500);
 }
 
-/* ---- input (browser/remote.cpp) ------------------------------------ */
+/* ---- input ------------------------------------------------------- */
 
 struct device {
 	int fd;
@@ -197,7 +196,7 @@ static gboolean scan(gpointer d)
 	return G_SOURCE_CONTINUE;
 }
 
-/* ---- screenshot FIFO (browser/screen.cpp) -------------------------- */
+/* ---- screenshot FIFO ---------------------------------------------- */
 
 static void snapshot_done(GObject *o, GAsyncResult *res, gpointer d)
 {
@@ -306,7 +305,7 @@ int main(int argc, char **argv)
 		size_for_video_mode(size, sizeof(size));
 	unsigned w = 1280, h = 720;
 	sscanf(size, "%ux%u", &w, &h);
-	fprintf(stderr, "evo-browser-wpe (WPE %u.%u.%u): %s, surface %ux%u\n", webkit_get_major_version(), webkit_get_minor_version(),
+	fprintf(stderr, "evo-browser (WPE %u.%u.%u): %s, surface %ux%u\n", webkit_get_major_version(), webkit_get_minor_version(),
 		webkit_get_micro_version(), url, w, h);
 
 	wpe_loader_init(WPE_STB_BACKEND_LIBRARY);

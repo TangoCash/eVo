@@ -1,5 +1,6 @@
 // Bundles the interface into build/: index.html, app.js, app.css.
-// Target chrome87: Qt WebEngine 5.15 on the box (see docs/ARCHITECTURE.md).
+// Target chrome80: written for Qt WebEngine 5.15 (chromium 87) first; WPE
+// WebKit 2.54 on the box now takes it as well (see docs/ARCHITECTURE.md).
 import * as esbuild from 'esbuild';
 import { copyFile, mkdir, readdir } from 'node:fs/promises';
 
@@ -23,8 +24,8 @@ const options = {
 	bundle: true,
 	outdir: out,
 	format: 'iife',
-	// Qt WebEngine 5.15 reports chromium 87 but misses some of its CSS
-	// (inset: 0 is ignored on the box); chrome80 makes esbuild lower it
+	// conservative: Qt WebEngine 5.15 missed some of chromium 87's CSS
+	// (inset: 0); chrome80 makes esbuild lower it, WPE takes both
 	target: ['chrome80'],
 	minify: !watch,
 	sourcemap: watch ? 'inline' : false,

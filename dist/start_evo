@@ -9,7 +9,7 @@
 #
 # /var/tuxbox/evo/start.conf (optional, sourced) may set
 #   EVOD_ARGS            extra evod options (default: --listen 0.0.0.0)
-#   EVO_BROWSER_ARGS     evo-browser options (default: --gpu)
+#   EVO_BROWSER_ARGS     evo-browser options (default: none)
 
 . /etc/init.d/globals
 . /etc/init.d/functions
@@ -20,7 +20,7 @@ ACTION_FILE=/tmp/evo.exit-action
 LOG=/tmp/evod.log
 
 EVOD_ARGS="--listen 0.0.0.0"
-EVO_BROWSER_ARGS="--gpu"
+EVO_BROWSER_ARGS=""
 [ -r $EVO_CONFIG/start.conf ] && . $EVO_CONFIG/start.conf
 
 mkdir -p $EVO_CONFIG
@@ -38,15 +38,19 @@ start_browser() {
 
 # evod ends its modules on SIGTERM (unicable: the user band is freed,
 # the EPG cache written): a few seconds
+# The browser's WPE processes (WPEWebProcess draws through the box's
+# graphics driver) go with it: whoever takes the display next (neutrino)
+# must not start while they still hold it.
 stop_all() {
-	killall evo-browser 2> /dev/null
+	killall evo-browser WPEWebProcess WPENetworkProcess 2> /dev/null
 	killall evod 2> /dev/null
 	i=0
-	while pidof evod evo-browser > /dev/null && [ $i -lt 15 ]; do
+	while pidof evod evo-browser WPEWebProcess WPENetworkProcess > /dev/null && [ $i -lt 15 ]; do
 		sleep 1
 		i=$((i + 1))
 	done
-	killall -9 evod evo-browser 2> /dev/null
+	killall -9 evod evo-browser WPEWebProcess WPENetworkProcess 2> /dev/null
+	sleep 1
 }
 
 # the log of the last run stays for a look, the one before is dropped
