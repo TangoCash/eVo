@@ -271,7 +271,7 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 		setLoading(true);
 		setShot(Date.now());
 	}, []);
-	useEffect(refresh, [refresh]);
+	// no screenshot on entering: the logo until a key of the remote or Aktualisieren
 	useEffect(() => {
 		if (!auto) return;
 		const iv = window.setInterval(refresh, 3000);
@@ -310,7 +310,12 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 	return (
 		<div className="wi-remote">
 			<section className="wi-screen">
-				<div className="wi-screen__img">
+				<div className={'wi-screen__img' + (shot ? '' : ' idle')}>
+					{!shot && (
+						<div className="wi-screen__logo">
+							e<span>V</span>o
+						</div>
+					)}
 					{shot > 0 && (
 						<img
 							src={`${base}/api/webif/screenshot?ts=${shot}`}
@@ -326,9 +331,11 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 					<label className="wi-check">
 						<input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> {t('Automatisch (3 s)')}
 					</label>
-					<a className="wi-link" href={`${base}/api/webif/screenshot?ts=${shot}`} download="evo.png">
-						{t('Speichern')}
-					</a>
+					{shot > 0 && (
+						<a className="wi-link" href={`${base}/api/webif/screenshot?ts=${shot}`} download="evo.png">
+							{t('Speichern')}
+						</a>
+					)}
 				</div>
 				<p className="dim small">{t('Tastatur: Pfeile, Enter, Backspace, 0–9, M Menü, I Info, E EPG, F1–F4 Farbtasten, +/− Lautstärke')}</p>
 			</section>

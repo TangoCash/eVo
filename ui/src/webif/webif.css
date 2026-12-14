@@ -224,6 +224,21 @@ h3 {
 	overflow: hidden;
 	margin-bottom: 10px;
 }
+.wi-screen__img.idle {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.wi-screen__logo {
+	font-size: clamp(48px, 9vw, 120px);
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	color: var(--c-text);
+	user-select: none;
+}
+.wi-screen__logo span {
+	color: var(--c-accent);
+}
 .wi-screen__img img {
 	width: 100%;
 	height: 100%;
