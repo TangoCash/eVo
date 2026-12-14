@@ -6,6 +6,9 @@
 }
 
 .infobar__top {
+	display: flex;
+	align-items: center;
+	gap: var(--s-5);
 	position: absolute;
 	top: var(--safe-y);
 	right: var(--safe-x);

@@ -2,7 +2,7 @@
  * TMDB / TheTVDB on the programme that runs now. */
 import { KeyRound, Lock, Radio as RadioIcon, Signal as SignalIcon, Star } from 'lucide-react';
 import type { Current, EpgEvent, NowNext } from '../api/types';
-import { Badge, ChannelLogo, Clock, ColorKeys, Progress, Spinner } from '../components/display';
+import { Badge, ChannelLogo, Clock, ColorKeys, Progress, Spinner, Weather } from '../components/display';
 import { MetaCast, MetaFacts, MetaImage, ProviderMark, useMeta } from '../components/Meta';
 import { hhmm, minutes, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
@@ -21,6 +21,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 	return (
 		<div className={`infobar ${expanded ? 'infobar--expanded' : ''} ${meta && now ? 'infobar--meta' : ''}`}>
 			<div className="infobar__top">
+				<Weather place={false} />
 				<Clock date />
 			</div>
 			<div className="infobar__panel">
@@ -127,7 +128,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 				</div>
 			)}
 
-			<ColorKeys className="infobar__keys" red={t('Tonspur')} green={t('Untertitel')} yellow={t('Quelle')} blue={favorite ? t('Favorit entfernen') : t('Favorit')} />
+			<ColorKeys className="infobar__keys" red={current?.hbbtv?.length ? 'HbbTV' : undefined} green={t('Tonspur')} yellow={t('Quelle')} blue={t('Schnellauswahl')} />
 		</div>
 	);
 }

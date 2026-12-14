@@ -281,6 +281,28 @@
 	margin-top: 0.25rem;
 }
 
+/* ------------------------------------------------------------- weather */
+
+.weather {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-lg);
+	font-weight: 600;
+}
+
+.weather__icon {
+	width: 2rem;
+	height: 2rem;
+	color: var(--c-accent-strong);
+}
+
+.weather__place {
+	font-size: var(--f-sm);
+	font-weight: 400;
+	margin-left: var(--s-1);
+}
+
 /* -------------------------------------------------------------- volume */
 
 .volume {

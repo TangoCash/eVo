@@ -33,26 +33,6 @@
 	gap: var(--s-6);
 }
 
-.home__weather {
-	display: flex;
-	align-items: center;
-	gap: var(--s-2);
-	font-size: var(--f-lg);
-	font-weight: 600;
-}
-
-.home__weather-icon {
-	width: 2rem;
-	height: 2rem;
-	color: var(--c-accent-strong);
-}
-
-.home__weather .dim {
-	font-size: var(--f-sm);
-	font-weight: 400;
-	margin-left: var(--s-1);
-}
-
 /* ---------------------------------------------------------------- hero */
 
 .home__hero {

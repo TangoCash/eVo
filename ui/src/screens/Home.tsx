@@ -1,18 +1,16 @@
 /* Home: live preview, what is on, quick access, favourites. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, Clapperboard, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Disc3, Globe, Heart, Play, Settings as SettingsIcon, Sun, Tv } from 'lucide-react';
+import { CalendarDays, Clapperboard, Disc3, Globe, Heart, Play, Settings as SettingsIcon, Tv } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Channel, NowNext, Weather } from '../api/types';
+import type { Channel, NowNext } from '../api/types';
 import { useApp, type Screen } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
 import { Group, Layer, Nav } from '../components/Nav';
-import { Badge, ChannelLogo, Clock, Progress } from '../components/display';
+import { Badge, ChannelLogo, Clock, Progress, Weather } from '../components/display';
 import { hhmm, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
 import './Home.css';
-
-const WEATHER: Record<Weather['condition'], LucideIcon> = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning, fog: CloudFog };
 
 interface Tile {
 	id: string;
@@ -39,13 +37,10 @@ export function Home() {
 	const { api, current, nowNext } = app;
 	const nowS = useNow(15000) / 1000;
 	const hole = useRef<HTMLDivElement>(null);
-	const [weather, setWeather] = useState<Weather | null>(null);
 	const [favs, setFavs] = useState<Channel[]>([]);
 	const [favEpg, setFavEpg] = useState<Record<string, NowNext>>({});
 
 	useEffect(() => {
-		if (app.has('weather')) api.weather().then(setWeather, () => setWeather(null));
-		else setWeather(null);
 		api.channels('fav').then(
 			(l) => {
 				setFavs(l.slice(0, 12));
@@ -55,15 +50,6 @@ export function Home() {
 		).then((n) => n && setFavEpg(Object.fromEntries(n.map((x) => [x.channelId, x]))), () => undefined);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [api, app.modules]);
-
-	// at boot the weather module answers only after its first fetch
-	useEffect(
-		() =>
-			api.subscribe((e) => {
-				if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
-			}),
-		[api],
-	);
 
 	// scale the picture into the preview while home is open
 	useLayoutEffect(() => {
@@ -95,16 +81,7 @@ export function Home() {
 					<span className="home__logo">evo</span>
 				</div>
 				<div className="home__status">
-					{weather && (
-						<span className="home__weather">
-							{(() => {
-								const W = WEATHER[weather.condition];
-								return <W className="home__weather-icon" strokeWidth={1.6} />;
-							})()}
-							<span className="num">{Math.round(weather.temperature)}°</span>
-							<span className="dim">{weather.location}</span>
-						</span>
-					)}
+					<Weather />
 					<Clock date />
 				</div>
 			</header>

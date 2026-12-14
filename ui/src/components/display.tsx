@@ -1,8 +1,8 @@
 /* Non-interactive building blocks. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, Inbox, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Inbox, Sun, Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Channel } from '../api/types';
+import type { Channel, Weather as WeatherData } from '../api/types';
 import { useApp } from '../lib/store';
 import { hhmm, longDate } from '../lib/format';
 import { useNow } from '../lib/hooks';
@@ -148,6 +148,24 @@ export function Clock({ date }: { date?: boolean }) {
 		<span className="clock">
 			<span className="clock__time num">{hhmm(t / 1000)}</span>
 			{date && <span className="clock__date">{longDate(new Date(t))}</span>}
+		</span>
+	);
+}
+
+/* ------------------------------------------------------------ weather */
+
+const WEATHER_ICON: Record<WeatherData['condition'], LucideIcon> = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow, storm: CloudLightning, fog: CloudFog };
+
+/** the weather module's: icon, temperature, place (Home, the infobar) */
+export function Weather({ place = true }: { place?: boolean }) {
+	const { weather } = useApp();
+	if (!weather) return null;
+	const Icon = WEATHER_ICON[weather.condition];
+	return (
+		<span className="weather">
+			{Icon && <Icon className="weather__icon" strokeWidth={1.6} />}
+			<span className="num">{Math.round(weather.temperature)}°</span>
+			{place && <span className="weather__place dim">{weather.location}</span>}
 		</span>
 	);
 }

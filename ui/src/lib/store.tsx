@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
 import { getLang, setLang, t, type Lang } from './i18n';
-import type { AitApp, AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings } from '../api/types';
+import type { AitApp, AitState, CaInfo, Channel, Current, Modules, NowNext, PipState, SystemSettings, Weather } from '../api/types';
 
 export type Screen =
 	| { name: 'tv' }
@@ -49,6 +49,8 @@ interface AppState {
 	/** an HbbTV application is open: evo-browser shows it in a view of its
 	 *  own above this page, which stays empty meanwhile */
 	hbbtv: boolean;
+	/** the weather (module weather); null without it or before its first answer */
+	weather: Weather | null;
 
 	go(s: Screen): void;
 	back(): void;
@@ -126,6 +128,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [standby, setStandby] = useState(false);
 	const [pip, setPip] = useState<PipState | null>(null);
 	const [hbbtv, setHbbtv] = useState(false);
+	const [weather, setWeather] = useState<Weather | null>(null);
 	const pipActive = useRef(false);
 	const toastId = useRef(0);
 	const zapSeq = useRef(0);
@@ -181,6 +184,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			// after each update of the module (at start its first answer comes late)
+			else if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
 			else if (e.type === 'theme') applyTheme({ theme: e.theme, text: e.text, titles: e.titles });
 			else if (e.type === 'ait') {
 				const { type: _t, ...state } = e;
@@ -211,6 +216,13 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			}
 		});
 	}, [api, loadNowNext, toast]);
+
+	// the weather once the module runs (Home, the infobar)
+	const hasWeather = !modules || modules.features.includes('weather');
+	useEffect(() => {
+		if (hasWeather) api.weather().then(setWeather, () => setWeather(null));
+		else setWeather(null);
+	}, [api, hasWeather]);
 
 	// now/next rolls over when the programme ends
 	useEffect(() => {
@@ -358,6 +370,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			pip,
 			hbbtv,
 			startHbbtv,
+			weather,
 			go: (s) => setStack((st) => (st[st.length - 1].name === s.name ? [...st.slice(0, -1), s] : [...st, s])),
 			back: () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st)),
 			toTv: () => setStack([{ name: 'tv' }]),
@@ -383,7 +396,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			},
 			lang,
 		}),
-		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, toast, loadNowNext],
+		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, weather, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
