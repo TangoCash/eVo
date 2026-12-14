@@ -884,7 +884,6 @@ html[data-theme='steampunk'] .spinner {
 }
 
 /* dialogs and the panels over the picture: brass-framed plates */
-html[data-theme='steampunk'] .dialog,
 html[data-theme='steampunk'] .clist__panel {
 	box-shadow: var(--sp-bezel), 0 1.5rem 4rem rgba(0, 0, 0, 0.7);
 	background:
@@ -2443,4 +2442,42 @@ html[data-theme='steampunk'] .fcard {
 		var(--sp-rivet) calc(100% - 0.4rem) calc(100% - 0.4rem) / 0.55rem 0.55rem no-repeat,
 		linear-gradient(180deg, #2c1f15 0%, #1a110b 100%);
 	box-shadow: var(--sp-bezel);
+}
+
+/* dialogs: the bezel and the rivets as a layer above the content, so a
+   picture that bleeds to the edges (TMDB artwork in the programme details)
+   does not cover them */
+html[data-theme='steampunk'] .dialog {
+	position: relative;
+	background: var(--c-surface-1);
+	box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='steampunk'] .dialog::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 5;
+	pointer-events: none;
+	border-radius: inherit;
+	box-shadow: var(--sp-bezel);
+	background:
+		var(--sp-rivet) 0.6rem 0.6rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.6rem) 0.6rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.6rem calc(100% - 0.6rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.6rem) calc(100% - 0.6rem) / 0.6rem 0.6rem no-repeat;
+}
+
+/* the artwork's shade in walnut, into the dialog's own colour */
+html[data-theme='steampunk'] .evd__shade {
+	background:
+		linear-gradient(180deg, rgba(28, 20, 14, 0.15) 0%, rgba(28, 20, 14, 0.75) 60%, var(--c-surface-1) 100%),
+		linear-gradient(90deg, rgba(28, 20, 14, 0.6) 0%, rgba(28, 20, 14, 0) 70%);
+}
+
+html[data-theme='steampunk'] .recs__shade {
+	background: linear-gradient(180deg, rgba(28, 20, 14, 0.2) 0%, rgba(28, 20, 14, 0.85) 70%, var(--c-surface-1) 100%);
 }
