@@ -80,6 +80,8 @@ export interface Current {
 	state: PlayState;
 	/** a problem with the picture: no signal, scrambled, stream error */
 	problem?: 'no-signal' | 'scrambled' | 'stream-error' | 'no-tuner';
+	/** POST /api/zap: why the channel does not play (with problem) */
+	message?: string;
 	tuner?: number;
 	/** no size before the decoder has a picture (event video follows) */
 	video?: { width?: number; height?: number; fps?: number; codec?: string };

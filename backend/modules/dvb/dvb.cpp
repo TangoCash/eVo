@@ -223,6 +223,7 @@ private:
 	std::mutex scanM_;
 	Json::Value scanStatus_;
 	std::thread scanThread_;
+	std::mutex scanStartM_;
 	std::atomic<bool> scanStop_{false};
 	evo::services::AvOutput *av_ = nullptr;
 	evo::services::ChannelList *channels_ = nullptr;
@@ -1062,6 +1063,9 @@ private:
 	/** POST /scan: checks, takes the tuner, starts the thread */
 	Response scanStart(const Json::Value &b)
 	{
+		// one start at a time: between the running check and the new
+		// thread nobody else may join or start
+		std::lock_guard<std::mutex> starting(scanStartM_);
 		{
 			std::lock_guard<std::mutex> l(scanM_);
 			if (scanStatus_.get("running", false).asBool())
@@ -1310,10 +1314,15 @@ private:
 					return Response::error(404, "no-channel", "Kein Sender");
 			} else
 				return Response::error(400, "bad-request", "channel oder step fehlt");
+			// a channel that does not play is still the current one: 200 with
+			// its problem (the interface shows it), and why as message
 			std::string err;
-			zapTo(c, err);
+			bool ok = zapTo(c, err);
 			std::lock_guard<std::mutex> l(zap_);
-			return Response::json(currentJson());
+			Json::Value j = currentJson();
+			if (!ok && !err.empty())
+				j["message"] = err;
+			return Response::json(j);
 		});
 		ctx.http().add("PUT", "/current/audio", [this](const Request &r) {
 			if (playbackActive()) {

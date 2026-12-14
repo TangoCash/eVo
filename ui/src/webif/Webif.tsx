@@ -359,7 +359,7 @@ function ChannelsPane({
 }: {
 	api: Backend;
 	current: Current | null;
-	notify: (s: string) => void;
+	notify: (s: string, error?: boolean) => void;
 	fail: (e: unknown) => void;
 	onZap: (c: Current) => void;
 }) {
@@ -424,7 +424,8 @@ function ChannelsPane({
 		api.zap(c.id)
 			.then((cur) => {
 				onZap(cur);
-				notify(t('Umgeschaltet auf {name}', { name: c.name }));
+				if (cur.problem) notify(t('{name}: {problem}', { name: c.name, problem: cur.message ?? t(PROBLEM[cur.problem]) }), true);
+				else notify(t('Umgeschaltet auf {name}', { name: c.name }));
 			})
 			.catch(fail);
 
@@ -541,6 +542,14 @@ function ChannelsPane({
 		</div>
 	);
 }
+
+const PROBLEM: Record<NonNullable<Current['problem']>, string> = {
+	// as LiveTV.tsx
+	'no-signal': 'Kein Signal',
+	scrambled: 'Sender verschlüsselt',
+	'stream-error': 'Sender nicht auf Sendung',
+	'no-tuner': 'Kein freier Tuner',
+};
 
 /* ------------------------------------------------- timers, recordings */
 
