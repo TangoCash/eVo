@@ -430,6 +430,8 @@ export interface EpgSettings {
 	days: number;
 	updateHours: number;
 	updated?: number;
+	/** the XMLTV guides loaded (read only) */
+	xmltv?: { url: string; loaded?: number; channels: number; events: number; error?: string }[];
 }
 
 export interface SystemInfo {

@@ -299,8 +299,24 @@ On the hd51 (two unicable tuners, Astra list of 184 transponders): live
 EIT alone gave 1722 events for 44 channels; with the other schedule and
 the second tuner 20,000 events for 628 channels after five minutes, evod
 at 14.5 MB RSS, the cache 7 MB. A pass takes hours: transponders carrying
-another TS's schedule keep the tuner for the full 90 s. XMLTV for IPTV
-comes later.
+another TS's schedule keep the tuner for the full 90 s.
+
+XMLTV (`epg/xmltv.cpp`) fills the guide of IPTV channels. The iptv module
+publishes `iptv-epg` {sources: [{url, playlist, channels: [{id, tvgId,
+name}]}]} — url-tvg/x-tvg-url of the M3U, or the playlist's own `epgUrl`,
+comma-separated ones split — whenever its channels change; the epg module
+asks for it again at start (`iptv-epg-request`, the modules start in any
+order). The addresses in the `xmltvUrls` setting are matched against all
+IPTV channels. A guide is loaded at once when it is new or its channels
+changed (a playlist added), then every `updateHours`, on `POST
+/epg/refresh`, and a failed one again after 30 minutes. The file
+(gzip-compressed or plain, up to 160 MB) is read element by element:
+`<channel>` ids and display names are matched to tvg-id, else the channel
+name (case-insensitive); a guide without `<channel>` elements goes by
+tvg-id alone. A programme becomes an event with id `(start / 60) & 0xffff`
+within `days`. `GET /settings/epg` lists each guide (`xmltv`: url, loaded,
+channels, events, error). On the hd51: an ErsatzTV playlist's guide, 369
+events for all 5 channels.
 
 ### Screenshots: evo-grab
 The page is on an EGL plane no other process can read, so screenshots are
@@ -802,8 +818,8 @@ have (the box's own `curl` fails on HTTPS for that reason). Checked on the
 hd51: a file playlist with ARD's HLS streams and Apple's bipbop test
 stream, zap between them and back to DVB, logos.
 
-Not yet: XMLTV for the EPG (`epgUrl` is kept), recording IPTV channels,
-neutrino's webtv XML lists.
+The playlists' XMLTV guides are loaded by the epg module (see the EPG
+section). Not yet: recording IPTV channels, neutrino's webtv XML lists.
 
 ### Network: the network module
 The interface of the default route (else eth0) as neutrino sets it up:

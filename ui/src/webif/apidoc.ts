@@ -202,12 +202,13 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: 'EpgEvent[] (by start, at most 100)',
 	},
 	'POST /api/epg/refresh': {
-		summary: 'Read the EPG anew (forgets the table versions seen, reopens the filters).',
+		summary: 'Read the EPG anew (forgets the table versions seen, reopens the filters, loads the XMLTV guides again).',
 		answer: '204',
 	},
 	'GET /api/settings/epg': {
 		summary: 'EPG settings.',
-		answer: 'EpgSettings + { background, otherSchedule }',
+		answer: 'EpgSettings + { background, otherSchedule, xmltv: [{ url, loaded?, channels, events, error? }] }',
+		note: 'xmltv: the guides loaded, the playlists\' url-tvg/epgUrl and xmltvUrls.',
 	},
 	'PUT /api/settings/epg': {
 		summary: 'Change EPG settings; fields left out stay.',

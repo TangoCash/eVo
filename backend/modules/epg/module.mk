@@ -1,5 +1,5 @@
-# programme guide from the broadcast (EIT on the live transponder)
-epg_SRCS   := store.cpp epg.cpp
-epg_SHARED := demux eit
-epg_CFLAGS :=
-epg_LIBS   := -lpthread
+# programme guide from the broadcast (EIT on the live transponder) and XMLTV
+epg_SRCS   := store.cpp xmltv.cpp epg.cpp
+epg_SHARED := demux eit fetch
+epg_CFLAGS := $(PUGIXML_CFLAGS)
+epg_LIBS   := $(PUGIXML_LIBS) $(CURL_LIBS) -lz -lpthread

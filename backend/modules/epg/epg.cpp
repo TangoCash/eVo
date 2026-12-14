@@ -15,14 +15,24 @@
 //   lies beyond `days`; the next save writes the cache without it.
 //
 // Only channels of the channel list are kept, `days` ahead. Each section
-// version is taken once. XMLTV (IPTV) comes later.
+// version is taken once.
+//
+// XMLTV (sources.xmltv): the guides the iptv module names for its
+// playlists (event "iptv-epg", asked for with "iptv-epg-request" at start)
+// and the addresses in `xmltvUrls`, matched to the IPTV channels by tvg-id,
+// else by name. A guide is loaded as soon as it or its channels are new,
+// then every `updateHours`, and on POST /epg/refresh.
 //
 // API: GET /epg/now?channels=a,b  [{channelId, now, next}]
 //      GET /epg/channel/{id}?from&to, GET /epg/grid?channels&from&to,
-//      GET /epg/search?q, POST /epg/refresh, GET|PUT /settings/epg
+//      GET /epg/search?q, POST /epg/refresh (EIT and XMLTV again),
+//      GET|PUT /settings/epg
 // Event "epg" {channelIds} (at most every 2 s) when the guide changed.
 #include "module.h"
 #include "store.h"
+#include "xmltv.h"
+
+#include "fetch.h"
 
 #include "demux.h"
 #include "eit.h"
@@ -30,11 +40,13 @@
 #include "evo/services/epg.h"
 #include "evo/services/tuners.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <ctime>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <poll.h>
 #include <cstdlib>
@@ -190,8 +202,8 @@ public:
 	{
 		evo::ModuleInfo i;
 		i.name = "epg";
-		i.title = "TV-Programm (EIT)";
-		i.version = "0.2";
+		i.title = "TV-Programm (EIT, XMLTV)";
+		i.version = "0.3";
 		i.uses = {"channels"};
 		i.features = {"epg"};
 		return i;
@@ -226,12 +238,16 @@ public:
 			gen_++;
 			cv_.notify_all();
 		});
+		iptvToken_ = ctx.events().subscribe("iptv-epg", [this](const Json::Value &e) { iptvSources(e); });
 		routes(ctx.http());
 		ctx.services().provide<evo::services::Guide>("epg", this);
 		running_ = true;
 		live_ = std::thread([this] { runLive(); });
 		bg_ = std::thread([this] { runBackground(); });
 		wd_ = std::thread([this] { runWatchdog(); });
+		xt_ = std::thread([this] { runXmltv(); });
+		// the iptv module may have started first: its sources once more
+		ctx.events().publish("iptv-epg-request", Json::Value(Json::objectValue));
 		return true;
 	}
 
@@ -248,7 +264,10 @@ public:
 			bg_.join();
 		if (wd_.joinable())
 			wd_.join();
+		if (xt_.joinable())
+			xt_.join();
 		if (ctx_) {
+			ctx_->events().unsubscribe(iptvToken_);
 			ctx_->events().unsubscribe(tunedToken_);
 			ctx_->events().unsubscribe(timeToken_);
 			saveCache();
@@ -569,6 +588,237 @@ private:
 				 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count()) + " ms)");
 	}
 
+	/* ------------------------------------------------------------ xmltv */
+
+	struct XmlChannel {
+		std::string id, tvgId, name;
+	};
+	struct XmlState {
+		int64_t at = 0;    // last load (0 = never)
+		std::string sig;   // the channel set it was matched against
+		int channels = 0, events = 0;
+		std::string error;
+	};
+
+	static std::string lower(std::string s)
+	{
+		for (auto &c : s)
+			c = (char)tolower((unsigned char)c);
+		return s;
+	}
+
+	/** event "iptv-epg" of the iptv module (on its thread: only noted here) */
+	void iptvSources(const Json::Value &e)
+	{
+		std::map<std::string, std::vector<XmlChannel>> m;
+		for (const auto &s : e["sources"]) {
+			auto &v = m[s.get("url", "").asString()];
+			for (const auto &c : s["channels"])
+				v.push_back({c.get("id", "").asString(), c.get("tvgId", "").asString(), c.get("name", "").asString()});
+		}
+		m.erase("");
+		{
+			std::lock_guard<std::mutex> l(xm_);
+			xmlSources_ = std::move(m);
+		}
+		std::lock_guard<std::mutex> l(m_);
+		xmlWake_ = true;
+		cv_.notify_all();
+	}
+
+	/** what to load: url → channels; the playlists' guides and `xmltvUrls`
+	 *  (those matched against every IPTV channel) */
+	std::map<std::string, std::vector<XmlChannel>> xmlWanted()
+	{
+		std::map<std::string, std::vector<XmlChannel>> m;
+		{
+			std::lock_guard<std::mutex> l(sm_);
+			if (!settings_.get("sources", Json::Value()).get("xmltv", true).asBool())
+				return m;
+		}
+		std::vector<XmlChannel> all;
+		{
+			std::lock_guard<std::mutex> l(xm_);
+			m = xmlSources_;
+			std::set<std::string> seen;
+			for (const auto &kv : xmlSources_)
+				for (const auto &c : kv.second)
+					if (seen.insert(c.id).second)
+						all.push_back(c);
+		}
+		std::lock_guard<std::mutex> l(sm_);
+		const Json::Value urls = settings_.get("xmltvUrls", Json::Value(Json::arrayValue));
+		for (const auto &u : urls)
+			if (u.isString() && !u.asString().empty()) {
+				auto &v = m[u.asString()];
+				std::set<std::string> have;
+				for (const auto &c : v)
+					have.insert(c.id);
+				for (const auto &c : all)
+					if (!have.count(c.id))
+						v.push_back(c);
+			}
+		return m;
+	}
+
+	static std::string signature(const std::vector<XmlChannel> &v)
+	{
+		uint64_t h = 1469598103934665603ull;
+		for (const auto &c : v)
+			for (const std::string *s : {&c.id, &c.tvgId, &c.name}) {
+				for (unsigned char ch : *s)
+					h = (h ^ ch) * 1099511628211ull;
+				h = (h ^ 0xff) * 1099511628211ull;
+			}
+		return hex((unsigned)(h >> 32)) + hex((unsigned)h) + "/" + std::to_string(v.size());
+	}
+
+	void runXmltv()
+	{
+		// the channel list and the iptv module first
+		if (!sleepFor(std::chrono::seconds(5)))
+			return;
+		for (;;) {
+			bool force;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (!running_)
+					return;
+				force = xmlForce_;
+				xmlForce_ = false;
+			}
+			const int64_t t = now();
+			const int64_t every = (int64_t)std::max(1, setting("updateHours", 24)) * 3600;
+			bool any = false;
+			for (const auto &kv : xmlWanted()) {
+				if (!running_)
+					return;
+				const std::string sig = signature(kv.second);
+				XmlState st;
+				{
+					std::lock_guard<std::mutex> l(xm_);
+					st = xmlLoaded_[kv.first];
+				}
+				// a failed load again after 30 minutes, not on every wake-up
+				const int64_t due = st.error.empty() ? every : std::min<int64_t>(every, 1800);
+				if (!force && st.sig == sig && st.at && t - st.at < due)
+					continue;
+				loadXmltv(kv.first, kv.second, sig);
+				any = true;
+			}
+			if (any)
+				saveCache();
+			// woken by new sources, a setting, a refresh; else a look every 10 min
+			std::unique_lock<std::mutex> l(m_);
+			cv_.wait_for(l, std::chrono::minutes(10), [this] { return !running_ || xmlForce_ || xmlWake_; });
+			xmlWake_ = false;
+		}
+	}
+
+	void loadXmltv(const std::string &url, const std::vector<XmlChannel> &chans, const std::string &sig)
+	{
+		auto t0 = Clock::now();
+		XmlState st;
+		st.sig = sig;
+		st.at = now();
+		std::string data, err;
+		evo::net::FetchOptions o;
+		o.timeoutSeconds = 300;
+		o.maxBytes = 160u << 20;
+		if (!evo::net::fetch(url, data, err, o)) {
+			st.error = err;
+			ctx_->log().warn("XMLTV " + url + ": " + err);
+			std::lock_guard<std::mutex> l(xm_);
+			xmlLoaded_[url] = st;
+			return;
+		}
+		// our channels by tvg-id and by name (lower case)
+		std::unordered_map<std::string, std::vector<std::string>> byTvg, byName;
+		for (const auto &c : chans) {
+			if (!c.tvgId.empty())
+				byTvg[lower(c.tvgId)].push_back(c.id);
+			if (!c.name.empty())
+				byName[lower(c.name)].push_back(c.id);
+		}
+		// XMLTV channel id → ours
+		std::unordered_map<std::string, std::vector<std::string>> map;
+		auto match = [&](const std::string &xmlId, const std::vector<std::string> &names) {
+			std::set<std::string> ids;
+			auto add = [&](const std::unordered_map<std::string, std::vector<std::string>> &m, const std::string &k) {
+				auto it = m.find(lower(k));
+				if (it != m.end())
+					ids.insert(it->second.begin(), it->second.end());
+			};
+			add(byTvg, xmlId);
+			for (const auto &n : names) {
+				add(byName, n);
+				add(byTvg, n); // tvg-id holding the display name
+			}
+			return std::vector<std::string>(ids.begin(), ids.end());
+		};
+		const bool clock = clockOk();
+		const int64_t t = now();
+		const int64_t until = clock ? t + (int64_t)std::max(1, setting("days", 7)) * 86400 : INT64_MAX;
+		std::set<std::string> got;
+		int events = 0;
+		evo::epg::XmltvHandler h;
+		h.channel = [&](const std::string &id, const std::vector<std::string> &names) {
+			auto v = match(id, names);
+			if (!v.empty())
+				map[id] = std::move(v);
+		};
+		h.programme = [&](const evo::epg::XmltvProgramme &p) {
+			if (!running_)
+				return;
+			auto it = map.find(p.channel);
+			if (it == map.end()) {
+				// a guide without <channel> elements
+				auto v = match(p.channel, {});
+				if (v.empty())
+					return;
+				it = map.emplace(p.channel, std::move(v)).first;
+			}
+			const int64_t stop = p.stop > p.start ? p.stop : p.start + 60;
+			if ((clock && stop < t - 3600) || p.start > until)
+				return;
+			Event e;
+			e.eventId = (uint16_t)((p.start / 60) & 0xffff); // unique within 45 days
+			e.start = p.start;
+			e.duration = (int32_t)(stop - p.start);
+			e.title = p.title;
+			e.subtitle = p.subtitle;
+			e.description = p.description;
+			e.rating = p.rating;
+			for (const auto &id : it->second) {
+				e.channelId = id;
+				store_.add(e);
+				got.insert(id);
+				events++;
+			}
+		};
+		evo::epg::readXmltv(std::move(data), h, err);
+		st.channels = (int)got.size();
+		st.events = events;
+		if (!err.empty())
+			st.error = err;
+		else if (got.empty())
+			st.error = "keine Sender zugeordnet";
+		if (events) {
+			dirty_ = true;
+			{
+				std::lock_guard<std::mutex> l(changedM_);
+				changed_.insert(got.begin(), got.end());
+			}
+			flush(); // the live loop flushes only while EIT filters are open
+		}
+		ctx_->log().info("XMLTV " + url + ": " + std::to_string(events) + " Sendungen für " + std::to_string(got.size()) + " von " +
+				 std::to_string(chans.size()) + " Sendern (" +
+				 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count()) + " ms)" +
+				 (st.error.empty() ? "" : ": " + st.error));
+		std::lock_guard<std::mutex> l(xm_);
+		xmlLoaded_[url] = st;
+	}
+
 	/* ----------------------------------------------------------- routes */
 
 	void routes(evo::Router &http)
@@ -623,6 +873,7 @@ private:
 			}
 			std::lock_guard<std::mutex> l(m_);
 			gen_++; // filters opened again
+			xmlForce_ = true; // and the XMLTV guides loaded again
 			cv_.notify_all();
 			return Response::noContent();
 		});
@@ -642,6 +893,12 @@ private:
 					settings_["xmltvUrls"] = r.body["xmltvUrls"];
 				ctx_->settings().save(settings_);
 			}
+			{
+				// a guide switched on or added: load it now
+				std::lock_guard<std::mutex> l(m_);
+				xmlWake_ = true;
+				cv_.notify_all();
+			}
 			return Response::json(settingsJson());
 		});
 	}
@@ -651,8 +908,8 @@ private:
 		std::lock_guard<std::mutex> l(sm_);
 		Json::Value j;
 		j["sources"]["dvb"] = settings_.get("sources", Json::Value()).get("dvb", true).asBool();
-		j["sources"]["xmltv"] = settings_.get("sources", Json::Value()).get("xmltv", false).asBool();
-		j["xmltvUrls"] = settings_.isMember("xmltvUrls") ? settings_["xmltvUrls"] : Json::Value(Json::arrayValue);
+		j["sources"]["xmltv"] = settings_.get("sources", Json::Value()).get("xmltv", true).asBool();
+		j["xmltvUrls"] = settings_.get("xmltvUrls", Json::Value()).isArray() ? settings_["xmltvUrls"] : Json::Value(Json::arrayValue);
 		j["days"] = settings_.get("days", 7).asInt();
 		j["updateHours"] = settings_.get("updateHours", 24).asInt();
 		j["background"] = settings_.get("background", true).asBool();
@@ -665,6 +922,17 @@ private:
 		if (!bgTransponder_.empty()) j["scan"]["transponder"] = bgTransponder_;
 		j["cache"]["path"] = cachePath_;
 		if (lastSave_) j["cache"]["saved"] = (Json::Int64)lastSave_;
+		j["xmltv"] = Json::arrayValue;
+		std::lock_guard<std::mutex> x(xm_);
+		for (const auto &kv : xmlLoaded_) {
+			Json::Value s;
+			s["url"] = kv.first;
+			if (kv.second.at) s["loaded"] = (Json::Int64)kv.second.at;
+			s["channels"] = kv.second.channels;
+			s["events"] = kv.second.events;
+			if (!kv.second.error.empty()) s["error"] = kv.second.error;
+			j["xmltv"].append(s);
+		}
 		return j;
 	}
 
@@ -701,6 +969,14 @@ private:
 	std::unordered_map<uint64_t, uint8_t> seenVersions_;
 	std::mutex changedM_;
 	std::set<std::string> changed_;
+
+	// XMLTV: the sources (under xm_), the thread (woken through m_/cv_)
+	evo::Events::Token iptvToken_ = 0;
+	std::mutex xm_;
+	std::map<std::string, std::vector<XmlChannel>> xmlSources_;
+	std::map<std::string, XmlState> xmlLoaded_;
+	bool xmlForce_ = false, xmlWake_ = false;
+	std::thread xt_;
 };
 
 } // namespace

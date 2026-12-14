@@ -10,6 +10,11 @@
 // on request, at start ("start") or once a day ("daily"); event
 // "playlist" {playlist} when one starts and ends.
 //
+// The programme guide of the playlists (url-tvg of the M3U, or the epgUrl
+// set for a playlist): event "iptv-epg" {sources: [{url, channels: [{id,
+// tvgId, name}]}]} whenever the channels change and when the epg module
+// asks ("iptv-epg-request"); the epg module loads the XMLTV.
+//
 // API: GET/POST /iptv/playlists, PUT/DELETE /iptv/playlists/{id},
 // POST /iptv/playlists/{id}/refresh, GET /iptv/playlists/{id}/channels.
 #include "module.h"
@@ -160,6 +165,7 @@ public:
 			if (!text.empty())
 				apply(p, text);
 		}
+		epgAsk_ = ctx.events().subscribe("iptv-epg-request", [this](const Json::Value &) { publishEpg(); });
 		publishChannels();
 		routes(ctx.http());
 		running_ = true;
@@ -183,6 +189,7 @@ public:
 		cv_.notify_all();
 		if (worker_.joinable())
 			worker_.join();
+		ctx_->events().unsubscribe(epgAsk_);
 	}
 
 private:
@@ -315,6 +322,44 @@ private:
 			}
 		}
 		channels_->setExternal("iptv", all, bqs);
+		publishEpg();
+	}
+
+	/** the playlists' XMLTV addresses and their channels, for the epg module */
+	void publishEpg()
+	{
+		Json::Value e;
+		e["sources"] = Json::arrayValue;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			for (const auto &p : pls_) {
+				std::string urls = p.epgUrl.empty() ? p.m3uEpgUrl : p.epgUrl;
+				if (urls.empty() || p.channels.empty())
+					continue;
+				Json::Value chans(Json::arrayValue);
+				for (const auto &c : p.channels) {
+					Json::Value x;
+					x["id"] = c.id;
+					x["tvgId"] = c.tvgId;
+					x["name"] = c.name;
+					chans.append(x);
+				}
+				// url-tvg may name several, comma-separated
+				std::stringstream ss(urls);
+				for (std::string u; std::getline(ss, u, ',');) {
+					u.erase(0, u.find_first_not_of(" \t"));
+					u.erase(u.find_last_not_of(" \t") + 1);
+					if (u.empty())
+						continue;
+					Json::Value src;
+					src["url"] = u;
+					src["playlist"] = p.id;
+					src["channels"] = chans;
+					e["sources"].append(src);
+				}
+			}
+		}
+		ctx_->events().publish("iptv-epg", e);
 	}
 
 	void publishPlaylist(const std::string &id)
@@ -608,6 +653,7 @@ private:
 	std::condition_variable cv_;
 	std::atomic<bool> running_{false};
 	std::thread worker_;
+	evo::Events::Token epgAsk_ = 0;
 };
 
 } // namespace
