@@ -506,7 +506,7 @@ private:
 				PlayRequest p;
 				p.url = b.get("url", "").asString();
 				if (p.url.compare(0, 7, "http://") != 0 && p.url.compare(0, 8, "https://") != 0)
-					return Response::error(400, "bad-string", "url ist keine http- oder https-Adresse");
+					return Response::error(400, "bad-request", "url ist keine http- oder https-Adresse");
 				p.title = "HbbTV";
 				p.kind = "hbbtv";
 				p.startSeconds = std::max<int64_t>(0, b.get("start", 0).asInt64() / 1000);

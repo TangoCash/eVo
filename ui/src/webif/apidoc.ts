@@ -129,8 +129,8 @@ export const ROUTES: Record<string, RouteDoc> = {
 			step: 'number: +/- n channels (instead of channel)',
 			bouquet: 'string, optional with step: list to step in (default: the last one used)',
 		},
-		answer: 'Current; 404 unknown channel, 400 neither channel nor step',
-		note: 'A failed tune still answers 200; see Current.problem.',
+		answer: 'Current (+ message); 404 unknown channel, 400 neither channel nor step',
+		note: 'A channel that does not play is still the current one: 200 with Current.problem (no-signal, no-tuner, stream-error, scrambled) and why in message.',
 	},
 	'PUT /api/current/audio': {
 		summary: 'Select an audio track of the live channel or of the playback.',
@@ -505,7 +505,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Change the network settings.',
 		body: {
 			interface: 'string, optional (default: the default interface)',
-			dhcp: 'boolean, default true',
+			dhcp: 'boolean, optional: left out, the address settings stay as they are',
 			address: 'static: IPv4, required',
 			netmask: 'static: IPv4, required',
 			gateway: 'static: IPv4, optional',
@@ -513,7 +513,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 			hostname: 'string, optional: letters, digits, - and .',
 		},
 		answer: 'NetworkConfig (the new values); 400 invalid',
-		note: 'Writes /etc/network/interfaces (and resolv.conf, hostname); restarts the interface 1 s after answering. dhcp left out means DHCP.',
+		note: 'Writes /etc/network/interfaces (and resolv.conf, hostname); restarts the interface 1 s after answering when the address settings changed. Without dhcp only the hostname is applied.',
 	},
 
 	/* ----------------------------------------------------------- system */
