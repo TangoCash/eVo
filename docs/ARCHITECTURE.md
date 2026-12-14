@@ -743,6 +743,16 @@ neutrino's `network_nfs_recordingdir` when the module has none, else
 (service `epg`, `Guide::at`); REC in live TV and `POST /recordings/now`
 record to the end of the running programme + 10 min (else two hours).
 
+IPTV channels need no tuner: `StreamRecorder` (`streamrec.cpp`, only in
+the cross build, where FFmpeg is there) opens the channel's URL with
+libavformat (its http headers, reconnect, 15 s read timeout, interrupted on
+stop) and remuxes video, audio and subtitles into the same kind of `.ts`
+(MPEG-TS muxer, no transcoding, DTS kept growing). A lost stream is opened
+again and appended; a minute without data ends the recording as failed.
+REC takes the IPTV channel that plays (the player's `zap` event, state
+`iptv`). Checked on the hd51: ErsatzTV HLS channels recorded (REC and
+`POST /recordings/now`), duration as the wall clock, played back.
+
 Scrambled channels: the recordings module publishes `ca-service`
 `{id, active, adapter, demux, pmtPid, sid, …, section}`; ca-softcam sends it
 to OSCam as LIST_ADD on the recording's demux and ends it with
@@ -777,7 +787,7 @@ decoders back, an error) ends the recording, frees the tuner and deletes
 the file; dvb plays live again. REC in timeshift records the buffered
 channel.
 
-Not yet: recording IPTV channels, timeshift for IPTV and a buffer that
+Not yet: timeshift for IPTV and a buffer that
 drops its oldest part (it grows until stopped), cutting, following a moved
 programme by its event id.
 
@@ -861,7 +871,8 @@ hd51: a file playlist with ARD's HLS streams and Apple's bipbop test
 stream, zap between them and back to DVB, logos.
 
 The playlists' XMLTV guides are loaded by the epg module (see the EPG
-section). Not yet: recording IPTV channels, neutrino's webtv XML lists.
+section); recording them: see the recordings module. Not yet: neutrino's
+webtv XML lists.
 
 ### Network: the network module
 The interface of the default route (else eth0) as neutrino sets it up:

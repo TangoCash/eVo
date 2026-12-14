@@ -33,6 +33,7 @@
 #include "module.h"
 #include "neutrino.h"
 #include "recorder.h"
+#include "streamrec.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
 #include "evo/services/playback.h"
@@ -220,7 +221,7 @@ struct Active {
 	std::string recId, timerId;
 	int64_t end = 0; // stops at; 0 = until stopped
 	evo::services::TunerLease lease;
-	std::unique_ptr<evo::rec::TsRecorder> rec;
+	std::unique_ptr<evo::rec::Recorder> rec; // TsRecorder (DVB) or StreamRecorder (IPTV)
 	evo::dvb::Pmt pmt;
 	uint16_t pmtPid = 0;
 	bool ca = false; // handed to the CA modules (event "ca-service")
@@ -269,7 +270,9 @@ public:
 		tokens_.push_back(ctx.events().subscribe("zap", [this](const Json::Value &e) {
 			std::lock_guard<std::mutex> l(cm_);
 			const Json::Value &c = e["current"];
-			liveChannel_ = c.get("state", "").asString() == "live" ? c["channel"].get("id", "").asString() : "";
+			// live TV and IPTV channels: REC records what runs
+			const std::string st = c.get("state", "").asString();
+			liveChannel_ = (st == "live" || st == "iptv") && c["channel"].isObject() ? c["channel"].get("id", "").asString() : "";
 		}));
 		tokens_.push_back(ctx.events().subscribe("playback", [this](const Json::Value &e) { onPlayback(e); }));
 		routes(ctx.http());
@@ -476,11 +479,12 @@ private:
 			err = "Unbekannter Sender";
 			return false;
 		}
-		if (c.source == "iptv") {
-			err = "IPTV-Aufnahmen gibt es noch nicht";
+		const bool iptv = c.source == "iptv";
+		if (iptv && c.url.empty()) {
+			err = "Sender ohne Adresse";
 			return false;
 		}
-		if (!tuners_) {
+		if (!iptv && !tuners_) {
 			err = "Ohne das Modul dvb keine Aufnahme";
 			return false;
 		}
@@ -508,12 +512,14 @@ private:
 		r.title = title.empty() ? c.name : title;
 
 		auto a = std::make_unique<Active>();
-		if (!tuners_->leaseRecording(c.tp, a->lease, err))
-			return false;
 		std::vector<uint8_t> pmtSec;
-		if (!evo::rec::readService(a->lease.adapter, a->lease.demux, c.sid, a->pmtPid, a->pmt, pmtSec, err)) {
-			tuners_->releaseRecording(a->lease);
-			return false;
+		if (!iptv) {
+			if (!tuners_->leaseRecording(c.tp, a->lease, err))
+				return false;
+			if (!evo::rec::readService(a->lease.adapter, a->lease.demux, c.sid, a->pmtPid, a->pmt, pmtSec, err)) {
+				tuners_->releaseRecording(a->lease);
+				return false;
+			}
 		}
 		char ts[32];
 		time_t t0 = (time_t)r.start;
@@ -524,10 +530,18 @@ private:
 		r.path = dir + "/" + name;
 		r.id = idOf(name);
 		r.recording = true;
-		a->rec = std::make_unique<evo::rec::TsRecorder>();
-		if (!a->rec->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), r.path, err)) {
-			tuners_->releaseRecording(a->lease);
-			return false;
+		if (iptv) {
+			auto sr = std::make_unique<evo::rec::StreamRecorder>();
+			if (!sr->start(c.url, c.headers, r.path, err))
+				return false;
+			a->rec = std::move(sr);
+		} else {
+			auto tr = std::make_unique<evo::rec::TsRecorder>();
+			if (!tr->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), r.path, err)) {
+				tuners_->releaseRecording(a->lease);
+				return false;
+			}
+			a->rec = std::move(tr);
 		}
 		a->recId = r.id;
 		a->timerId = timerId;
@@ -607,11 +621,12 @@ private:
 		}
 		const std::string path = dir + "/timeshift.ts";
 		unlink(path.c_str());
-		a->rec = std::make_unique<evo::rec::TsRecorder>();
-		if (!a->rec->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), path, err)) {
+		auto tr = std::make_unique<evo::rec::TsRecorder>();
+		if (!tr->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), path, err)) {
 			tuners_->releaseRecording(a->lease);
 			return false;
 		}
+		a->rec = std::move(tr);
 		const int64_t since = now();
 		a->recId = "timeshift";
 		if (!a->pmt.caids.empty()) {
@@ -738,7 +753,7 @@ private:
 			e["active"] = false;
 			ctx_->events().publish("ca-service", e);
 		}
-		if (tuners_)
+		if (tuners_ && a->lease.tuner >= 0)
 			tuners_->releaseRecording(a->lease);
 		Rec r;
 		{

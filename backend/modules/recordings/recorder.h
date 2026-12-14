@@ -23,16 +23,26 @@ bool readService(int adapter, int demux, uint16_t sid, uint16_t &pmtPid, dvb::Pm
 /** what to record of a service: PAT, PMT, every stream, PCR */
 std::vector<uint16_t> servicePids(uint16_t pmtPid, const dvb::Pmt &pmt);
 
-class TsRecorder {
+/** what a recording writes with: a demux tap or a stream remuxer */
+class Recorder {
 public:
-	~TsRecorder() { stop(); }
-	bool start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error);
-	void stop();
-	bool running() const { return running_; }
+	virtual ~Recorder() = default;
+	virtual void stop() = 0;
+	virtual bool running() const = 0;
 	/** bytes written so far */
-	uint64_t bytes() const { return bytes_; }
+	virtual uint64_t bytes() const = 0;
 	/** the writer stopped by itself (disk full, write error): why */
-	std::string failure() const;
+	virtual std::string failure() const = 0;
+};
+
+class TsRecorder : public Recorder {
+public:
+	~TsRecorder() override { stop(); }
+	bool start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error);
+	void stop() override;
+	bool running() const override { return running_; }
+	uint64_t bytes() const override { return bytes_; }
+	std::string failure() const override;
 
 private:
 	void run();

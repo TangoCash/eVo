@@ -256,7 +256,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Record a channel now.',
 		body: { channel: 'string, optional: channel id (default: the live channel)', minutes: 'number, optional: length' },
 		answer: 'Recording; 409 no channel / already recording it, 500 failed',
-		note: 'Without minutes: to the end of the running programme + 10 min, else 2 h.',
+		note: 'Without minutes: to the end of the running programme + 10 min, else 2 h. IPTV channels (also the IPTV channel playing) are remuxed to .ts, no tuner needed.',
 	},
 	'POST /api/recordings/{id}/play': {
 		summary: 'Play a recording.',

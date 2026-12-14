@@ -335,6 +335,12 @@
 					},
 					{
 						"keys": [
+							"record"
+						],
+						"text": "laufende Sendung aufnehmen (der Stream wird als .ts gespeichert)"
+					},
+					{
+						"keys": [
 							"back"
 						],
 						"text": "zum zuletzt gesehenen Sender"
@@ -2662,6 +2668,12 @@
 							"digits"
 						],
 						"text": "IPTV channel by its number"
+					},
+					{
+						"keys": [
+							"record"
+						],
+						"text": "record the running programme (the stream is saved as .ts)"
 					},
 					{
 						"keys": [
