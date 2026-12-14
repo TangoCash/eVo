@@ -1,6 +1,6 @@
 /* The web interface's programme guide: the channels of a list against the
  * time (GET /api/epg/grid), 4 hours wide, scrolled by 2 hours or a day;
- * a programme opens its details with zap and record. */
+ * a programme opens its details (an overlay) with zap and record. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Backend } from '../api/backend';
 import type { Channel, Current, EpgEvent, Timer } from '../api/types';
@@ -42,6 +42,14 @@ export function GuidePane({
 	const [nowS, setNowS] = useState(() => Date.now() / 1000);
 	const scroller = useRef<HTMLDivElement>(null);
 	const to = from + HOURS * 3600;
+
+	// Esc closes the details
+	useEffect(() => {
+		if (!sel) return;
+		const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSel(null);
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [sel]);
 
 	useEffect(() => {
 		const iv = window.setInterval(() => setNowS(Date.now() / 1000), 30000);
@@ -194,30 +202,32 @@ export function GuidePane({
 				</div>
 			)}
 			{sel && (
-				<section className="wi-card wi-guide__detail">
-					<div className="wi-row">
-						<h2 className="grow">{sel.ev.title}</h2>
-						<button className="small" onClick={() => setSel(null)}>
-							✕
-						</button>
-					</div>
-					<p className="dim">
-						{sel.ch.name} · {dayLabel(sel.ev.start)} {hhmm(sel.ev.start)}–{hhmm(sel.ev.start + sel.ev.duration)} · {minutes(sel.ev.duration)}
-						{sel.ev.genre ? ' · ' + sel.ev.genre : ''}
-					</p>
-					{sel.ev.subtitle && <p>{sel.ev.subtitle}</p>}
-					{sel.ev.description && <p className="wi-guide__desc">{sel.ev.description}</p>}
-					<div className="wi-row">
-						<button onClick={() => zap(sel.ch)}>{t('Umschalten')}</button>
-						{planned.has(sel.ev.id) ? (
-							<span className="tag rec">{t('geplant')}</span>
-						) : sel.ev.start + sel.ev.duration > nowS ? (
-							<button className="rec" onClick={() => record(sel.ev, sel.ch)}>
-								⏺ {t('Aufnehmen')}
+				<div className="wi-modal" onClick={() => setSel(null)}>
+					<section className="wi-card wi-guide__detail" onClick={(e) => e.stopPropagation()}>
+						<div className="wi-row">
+							<h2 className="grow">{sel.ev.title}</h2>
+							<button className="small" onClick={() => setSel(null)}>
+								✕
 							</button>
-						) : null}
-					</div>
-				</section>
+						</div>
+						<p className="dim">
+							{sel.ch.name} · {dayLabel(sel.ev.start)} {hhmm(sel.ev.start)}–{hhmm(sel.ev.start + sel.ev.duration)} · {minutes(sel.ev.duration)}
+							{sel.ev.genre ? ' · ' + sel.ev.genre : ''}
+						</p>
+						{sel.ev.subtitle && <p>{sel.ev.subtitle}</p>}
+						{sel.ev.description && <p className="wi-guide__desc">{sel.ev.description}</p>}
+						<div className="wi-row">
+							<button onClick={() => zap(sel.ch)}>{t('Umschalten')}</button>
+							{planned.has(sel.ev.id) ? (
+								<span className="tag rec">{t('geplant')}</span>
+							) : sel.ev.start + sel.ev.duration > nowS ? (
+								<button className="rec" onClick={() => record(sel.ev, sel.ch)}>
+									⏺ {t('Aufnehmen')}
+								</button>
+							) : null}
+						</div>
+					</section>
+				</div>
 			)}
 		</div>
 	);

@@ -775,9 +775,14 @@ code {
 	pointer-events: none;
 	z-index: 1;
 }
-.wi-guide > .wi-row:last-child,
-.wi-guide__detail {
+.wi-guide > .wi-row:last-child {
 	margin-top: 14px;
+}
+.wi-guide__detail {
+	width: min(720px, 94vw);
+	max-height: 86vh;
+	overflow-y: auto;
+	box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
 }
 .wi-guide__desc {
 	color: var(--c-text-2);
