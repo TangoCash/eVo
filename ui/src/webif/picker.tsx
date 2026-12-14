@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Backend } from '../api/backend';
 import type { Bouquet, Channel } from '../api/types';
-import { bouquetName, groupOf, listOf } from '../lib/bouquets';
+import { bouquetName, groupOf, listOf, offered } from '../lib/bouquets';
 import { t } from '../lib/i18n';
 
 export type ListMode = 'tv' | 'radio' | 'provider';
@@ -44,7 +44,7 @@ export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Ch
 		const load =
 			mode === 'provider'
 				? Promise.all([api.bouquets(false), api.bouquets(true)]).then(([tv, radio]) => [...tv, ...radio].filter((b) => groupOf(b) === 'provider'))
-				: api.bouquets(mode === 'radio').then((l) => l.filter((b) => groupOf(b) !== 'provider'));
+				: api.bouquets(mode === 'radio').then((l) => offered(l).filter((b) => groupOf(b) !== 'provider'));
 		load.then((b) => {
 			if (gone) return; // a later choice of mode
 			setBouquets(b);

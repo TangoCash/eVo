@@ -15,6 +15,10 @@ export type BouquetGroup = 'favorites' | 'provider';
 
 export const groupOf = (b: Bouquet): BouquetGroup => (b.kind === 'provider' || b.kind === 'iptv' ? 'provider' : 'favorites');
 
+/** the lists to offer: empty favourites are left out (the list editor
+ *  in the settings keeps them) */
+export const offered = (l: Bouquet[]): Bouquet[] => l.filter((b) => b.kind !== 'favorites' || b.count > 0);
+
 export const inGroup = (l: Bouquet[] | undefined, g: BouquetGroup): Bouquet[] => (l ?? []).filter((b) => groupOf(b) === g);
 
 /** the name to show: evod names its own lists (Favoriten, Alle Sender,

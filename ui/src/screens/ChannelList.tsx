@@ -17,7 +17,7 @@ import { Confirm } from '../components/Dialog';
 import { hhmm, minutes, progress } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
-import { bouquetName, GROUP_LABEL, groupOf, inGroup, type BouquetGroup } from '../lib/bouquets';
+import { bouquetName, GROUP_LABEL, groupOf, inGroup, type BouquetGroup, offered } from '../lib/bouquets';
 import './ChannelList.css';
 
 const ICONS: Record<string, LucideIcon> = {
@@ -73,7 +73,8 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 
 	useEffect(() => {
 		api.bouquets(radio).then(
-			(l) => {
+			(all) => {
+				const l = offered(all);
 				setBouquets(l);
 				setBouquetId((id) => {
 					const keep = id ? l.find((b) => b.id === id) : undefined;
