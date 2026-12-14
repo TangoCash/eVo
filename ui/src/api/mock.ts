@@ -288,6 +288,7 @@ const THEMES: ThemeInfo[] = [
 	{ id: 'cupertino', title: 'Cupertino', hint: 'Schwarz und Systemblau, App-Kacheln wie auf dem Apple TV', colors: ['#000000', '#1c1c1e', '#0a84ff', '#5e5ce6'] },
 	{ id: 'borg', title: 'Borg', hint: 'Grün auf Schwarz, eigenes Layout und Schrift', colors: ['#000000', '#061a0f', '#39ff6a', '#c2ff3d'] },
 	{ id: 'steampunk', title: 'Steampunk', hint: 'Messing, Kupfer und Leder, gravierte Schrift und Zahnräder', colors: ['#130d09', '#251a12', '#d6aa60', '#c0703f'] },
+	{ id: 'neutrino', title: 'Neutrino', hint: 'Wie das Neutrino der Box: Schwarz, Grau und Orange, Menüfenster und Infobar', colors: ['#000000', '#212121', '#fc6e12', '#9e9e9e'] },
 ];
 // ?theme=<id> starts the mock in that theme
 let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';

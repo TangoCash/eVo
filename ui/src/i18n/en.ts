@@ -26,6 +26,7 @@ const own: Record<string, string> = {
 	'Schwarz und Systemblau, App-Kacheln wie auf dem Apple TV': 'Black and system blue, app tiles as on the Apple TV',
 	'Grün auf Schwarz, eigenes Layout und Schrift': 'Green on black, its own layout and font',
 	'Messing, Kupfer und Leder, gravierte Schrift und Zahnräder': 'Brass, copper and leather, engraved lettering and gears',
+	'Wie das Neutrino der Box: Schwarz, Grau und Orange, Menüfenster und Infobar': 'Like the neutrino of the box: black, grey and orange, menu windows and infobar',
 };
 
 const en: Record<string, string> = { ...common, ...live, ...screens, ...settings1, ...settings2, ...webif, ...own };

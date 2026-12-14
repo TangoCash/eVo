@@ -1,4 +1,4 @@
-# Fonts of the themes "Borg" and "Steampunk"
+# Fonts of the themes "Borg", "Steampunk" and "Neutrino"
 
 From https://github.com/TangoCash/fonts-startrek (GPL-3.0, see
 LICENSE-fonts-startrek.txt), as TrueType:
@@ -27,6 +27,13 @@ From Google Fonts (https://github.com/google/fonts), as TrueType:
   LICENSE-specialelite.txt): typewriter for the clock, times and numbers.
 
 All as published there.
+
+## Neutrino
+
+- `roboto-regular.ttf` — "Roboto" Regular (Apache 2.0, LICENSE-roboto.txt):
+  the font of NI neutrino (its `neutrino.ttf`), copied as it is from
+  source/tc-neutrino/data/fonts/Roboto-Regular.ttf. One face; bold is
+  synthesised by the browser, as neutrino emboldens it itself.
 
 build.mjs copies this directory to build/fonts/; public/theme-fonts.css
 declares them. The browser downloads a font only when an element uses it,

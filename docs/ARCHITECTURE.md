@@ -915,6 +915,32 @@ push its icon across; a rack under the tiles moves with the focused tile
 and the gear before the logo turns with it (`.home:has(.tile:nth-child(n):focus)`,
 WPE has :has()); the logo's gear winds up once when Home opens.
 
+"Neutrino" makes evo look like the NI neutrino the box ran before
+(source/tc-neutrino), in its default theme (CThemes::getTheme(); neutrino
+gives colours in percent, 99/43/7 = #fc6e12): black window headers with
+the title in orange, dark grey bodies (#212121, 10 % transparent over the
+picture), the selected line orange with black text (no lift, no ring),
+inactive text 62 % grey, group titles as neutrino's separators (the title
+centred in orange on a line), black footers with the colour buttons as
+bars, no rounded corners, a hard black shadow down and right, no
+animations. Font: Roboto Regular, neutrino's own neutrino.ttf (Apache
+2.0). Layout with CSS alone: full-screen pages are neutrino windows (the
+page header is the black header bar with the clock, the body grey inside
+the safe area, a dark screen around it); Settings is the main menu with its
+submenu beside it (the section title as the submenu's header bar, a black
+footer); Home is the main menu: the entries one line each in a menu column,
+the picture and the programme beside it in the same window. The live TV
+banner is the infobar of the box's neutrino (CInfoViewerEvo): logo, name,
+icons and clock in its header line, the channel number large on the left of
+now and next (start, title, rest; now in the event colour, a thin progress
+bar between them, lines as neutrino's), the button bar black under it; the
+second INFO puts the details in a box under it, TMDB the same. The channel
+list is the list window (one line per channel: number, progress bar, name,
+the event in orange) with the selected channel's programme as a window
+beside it (channellist_additional), the button bar across both. Not with
+CSS: neutrino's mini TV in the channel list, button hints in the footers
+of windows that have no colour keys, neutrino's icons.
+
 ### Language of the interface
 The interface speaks German (default) or English, after the system setting
 `language` (Settings → System → Sprache / Language). Texts stay German in

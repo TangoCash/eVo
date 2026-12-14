@@ -61,3 +61,13 @@
 	font-display: swap;
 	src: url(fonts/special-elite.ttf) format('truetype');
 }
+
+/* theme Neutrino: Roboto Regular, neutrino's own font (fonts/README.md);
+ * one face, bold is synthesised as neutrino does */
+@font-face {
+	font-family: 'evo Roboto';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url(fonts/roboto-regular.ttf) format('truetype');
+}

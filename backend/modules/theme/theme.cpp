@@ -35,6 +35,9 @@ const Theme kThemes[] = {
 	{"borg", "Borg", "Grün auf Schwarz, eigenes Layout und Schrift", {"#000000", "#061a0f", "#39ff6a", "#c2ff3d"}},
 	// Victorian engineering: brass, copper, leather, engraved type, gears
 	{"steampunk", "Steampunk", "Messing, Kupfer und Leder, gravierte Schrift und Zahnräder", {"#130d09", "#251a12", "#d6aa60", "#c0703f"}},
+	// after the NI neutrino the box ran before: its default theme, menu
+	// windows, infobar and channel list
+	{"neutrino", "Neutrino", "Wie das Neutrino der Box: Schwarz, Grau und Orange, Menüfenster und Infobar", {"#000000", "#212121", "#fc6e12", "#9e9e9e"}},
 };
 
 // size modifiers in percent

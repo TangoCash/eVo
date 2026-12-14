@@ -1179,3 +1179,1112 @@ html[data-theme='steampunk'] .home:has(.tile:nth-child(9):focus) .home__tiles::a
 html[data-theme='steampunk'] .home:has(.tile:nth-child(9):focus) .home__brand::before {
 	transform: rotate(1012.5deg);
 }
+
+/* ======================================================================
+ * Neutrino: after the NI neutrino (source/tc-neutrino) the box ran before
+ * evo, in its default theme (CThemes::getTheme(), neutrino's colours are
+ * percent: 99/43/7 = #fc6e12): window headers black with the title in
+ * orange, content dark grey (13 % = #212121) with near-white text (98 %),
+ * the selected line orange with black text, footers black with the colour
+ * buttons, inactive text 62 % grey, no rounded corners (rounded_corners=0),
+ * a hard black shadow down and right. Font: Roboto Regular, neutrino's
+ * neutrino.ttf (fonts/README.md). Layout with CSS alone: pages are
+ * neutrino windows (header bar, body), Settings a main menu with its
+ * submenu, Home the main menu beside the picture, the live TV banner the
+ * infobar (CInfoViewerEvo: header with logo, name and clock, the channel
+ * number left of now/next, a thin progress bar between them, the button
+ * bar below), the channel list a list window with the event info beside.
+ * ====================================================================== */
+html[data-theme='neutrino'] {
+	--nt-head: #000;
+	--nt-head-text: #fc6e12;
+	--nt-body: #212121;
+	--nt-body-2: #2b2b2b;
+	--nt-line: #464646;
+	--nt-sel: #fc6e12;
+	--nt-shadow: rgba(0, 0, 0, 0.75);
+	--nt-head-h: 3.5rem;
+	--nt-foot-h: 2.75rem;
+	/* the infobar: its body and the header line in it */
+	--nt-ib-h: 13rem;
+	--nt-ib-head: 4.25rem;
+	/* the window behind the pages */
+	--nt-win-x: var(--safe-x);
+	--nt-win-y: var(--safe-y);
+
+	--c-void: #000;
+	--c-base: #111;
+	--c-surface-1: #212121;
+	--c-surface-2: #2b2b2b;
+	--c-surface-3: #3a3a3a;
+	--c-line: rgba(255, 255, 255, 0.1);
+	--c-line-strong: rgba(255, 255, 255, 0.2);
+
+	/* neutrino's boxes are 10 % transparent */
+	--c-glass: rgba(33, 33, 33, 0.9);
+	--c-glass-strong: rgba(33, 33, 33, 0.95);
+	--c-glass-light: rgba(43, 43, 43, 0.8);
+
+	--c-text: #fafafa;
+	--c-text-2: #c8c8c8;
+	--c-text-3: #9e9e9e;
+	--c-text-inverse: #000;
+
+	--c-accent: #fc6e12;
+	--c-accent-strong: #fd8a3c;
+	--c-accent-soft: rgba(252, 110, 18, 0.18);
+	--c-accent-2: #9e9e9e;
+	--c-accent-line: rgba(252, 110, 18, 0.6);
+	--c-accent-deep: #7a3000;
+	--c-tint: #1c1c1c;
+	--c-tint-2: #242424;
+
+	/* progress bars: active 62 % grey, passive 26 % (progressbar_*) */
+	--g-accent: linear-gradient(90deg, #fc6e12 0%, #fc6e12 100%);
+	--g-progress: linear-gradient(180deg, #c4c4c4 0%, #9e9e9e 50%, #7a7a7a 100%);
+	--g-title: linear-gradient(90deg, #fc6e12 0%, #fc6e12 100%);
+	/* the page: a neutrino window (body and its shadow) inside the safe
+	   area, around it a dark screen; the header is .phead */
+	--g-page:
+		linear-gradient(var(--nt-body), var(--nt-body)) var(--nt-win-x) var(--nt-win-y) / calc(100% - 2 * var(--nt-win-x)) calc(100% - 2 * var(--nt-win-y)) no-repeat,
+		linear-gradient(var(--nt-shadow), var(--nt-shadow)) calc(var(--nt-win-x) + 0.5rem) calc(var(--nt-win-y) + 0.5rem) / calc(100% - 2 * var(--nt-win-x)) calc(100% - 2 * var(--nt-win-y)) no-repeat,
+		radial-gradient(ellipse at 50% 40%, #30343a 0%, #14161a 70%, #08090b 100%);
+	--c-page-shade: #0d0e10;
+
+	--r-sm: 0;
+	--r-md: 0;
+	--r-lg: 0;
+	--r-xl: 0;
+	--r-full: 0;
+
+	--shadow-1: 0.375rem 0.375rem 0 var(--nt-shadow);
+	--shadow-2: 0.5rem 0.5rem 0 var(--nt-shadow);
+	--shadow-focus: 0 0 0 0.1875rem var(--nt-sel);
+
+	/* neutrino's menus are large: the small steps up (base 15 / 17 / 22 px) */
+	--f-xs-base: 0.9375rem;
+	--f-sm-base: 1.0625rem;
+	--f-md-base: 1.375rem;
+	--f-lg-base: 1.5rem;
+
+	--font: 'evo Roboto', 'Roboto', 'DejaVu Sans', sans-serif;
+	--font-num: 'evo Roboto', 'Roboto', 'DejaVu Sans', sans-serif;
+
+	/* no sliding or zooming: neutrino paints */
+	--t-fast: 0ms;
+	--t-med: 0ms;
+	--t-slow: 0ms;
+}
+
+html[data-theme='neutrino'] body {
+	letter-spacing: 0;
+}
+
+/* bold where neutrino paints bold: titles, channel names */
+html[data-theme='neutrino'] .phead__title h1,
+html[data-theme='neutrino'] .settings__title,
+html[data-theme='neutrino'] .dialog__title,
+html[data-theme='neutrino'] .home__logo,
+html[data-theme='neutrino'] .home__now-title,
+html[data-theme='neutrino'] .infobar__name,
+html[data-theme='neutrino'] .clist__title,
+html[data-theme='neutrino'] .clist__preview-name {
+	font-weight: 700;
+	letter-spacing: 0;
+}
+
+/* no gradient lettering */
+html[data-theme='neutrino'] .home__logo {
+	background: none;
+	-webkit-background-clip: border-box;
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .eyebrow {
+	font-size: var(--f-sm);
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--c-text-3);
+}
+
+/* the clock: digits as in neutrino's header */
+html[data-theme='neutrino'] .clock__date {
+	display: none;
+}
+
+/* ------------------------------------------------ the selected line */
+
+/* orange with black text, no lift, no ring */
+html[data-theme='neutrino'] .row:focus,
+html[data-theme='neutrino'] .srail:focus,
+html[data-theme='neutrino'] .btn:focus,
+html[data-theme='neutrino'] .picker__item:focus,
+html[data-theme='neutrino'] .chip:focus,
+html[data-theme='neutrino'] .tile:focus,
+html[data-theme='neutrino'] .fcard:focus,
+html[data-theme='neutrino'] .favcard:focus,
+html[data-theme='neutrino'] .phead__tab:focus,
+html[data-theme='neutrino'] .mm__item:focus,
+html[data-theme='neutrino'] .kb__key:focus,
+html[data-theme='neutrino'] .plcard:focus,
+html[data-theme='neutrino'] .clist__bq--hot,
+html[data-theme='neutrino'] .vlist--focused .crow--sel,
+html[data-theme='neutrino'] .vlist--focused .favadd__row--sel,
+html[data-theme='neutrino'] .grid--focused .gev--sel,
+html[data-theme='neutrino'] .vlist--focused .sres--sel,
+html[data-theme='neutrino'] .vlist--focused .ichrow--sel,
+html[data-theme='neutrino'] .vlist--focused .rrow--sel,
+html[data-theme='neutrino'] .vlist--focused .mrow--sel {
+	background: var(--nt-sel);
+	color: #000;
+	transform: none;
+	box-shadow: none;
+}
+
+/* on the orange everything is black */
+html[data-theme='neutrino'] .row:focus .row__hint,
+html[data-theme='neutrino'] .row:focus .row__value,
+html[data-theme='neutrino'] .row:focus .row__chevron,
+html[data-theme='neutrino'] .row:focus .row__icon,
+html[data-theme='neutrino'] .srail:focus .srail__hint,
+html[data-theme='neutrino'] .tile:focus .tile__icon,
+html[data-theme='neutrino'] .tile:focus .tile__hint,
+html[data-theme='neutrino'] .fcard:focus .fcard__now,
+html[data-theme='neutrino'] .vlist--focused .crow--sel .crow__num,
+html[data-theme='neutrino'] .vlist--focused .crow--sel .crow__now,
+html[data-theme='neutrino'] .vlist--focused .crow--sel .crow__lock,
+html[data-theme='neutrino'] .vlist--focused .crow--sel .crow__star {
+	color: #000;
+}
+
+/* values nest their own colours (signal, states): black as well */
+html[data-theme='neutrino'] .row:focus .row__value :not(.badge):not(.badge *) {
+	color: #000;
+}
+
+html[data-theme='neutrino'] .row:focus .row__icon {
+	background: none;
+}
+
+html[data-theme='neutrino'] .btn {
+	height: 2.75rem;
+	background: var(--nt-body-2);
+	color: var(--c-text);
+	box-shadow: inset 0 0 0 1px var(--nt-line);
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .btn--primary {
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .btn--danger {
+	color: #ff8a80;
+}
+
+html[data-theme='neutrino'] .btn--danger:focus {
+	background: #d32f2f;
+	color: #fff;
+}
+
+html[data-theme='neutrino'] .badge {
+	background: var(--nt-body-2);
+	color: var(--c-text-2);
+	box-shadow: inset 0 0 0 1px var(--nt-line);
+}
+
+html[data-theme='neutrino'] .badge--live {
+	background: var(--c-live);
+	color: #fff;
+	box-shadow: none;
+}
+
+/* the progress bar: grey on dark grey, framed */
+html[data-theme='neutrino'] .progress {
+	height: 0.5rem;
+	background: #424242;
+	box-shadow: none;
+}
+
+/* the colour buttons as neutrino's: small bars */
+html[data-theme='neutrino'] .colorkeys {
+	gap: var(--s-6);
+	font-size: var(--f-sm);
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .colorkeys__dot {
+	width: 1.75rem;
+	height: 1rem;
+	border-radius: 0.1875rem;
+	box-shadow: inset 0 -0.25rem 0 rgba(0, 0, 0, 0.25);
+}
+
+/* options: neutrino writes "ein" / "aus"; the switch as a flat bar */
+html[data-theme='neutrino'] .switch {
+	width: 3rem;
+	height: 1.5rem;
+	background: #424242;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .switch__knob {
+	top: 0.25rem;
+	left: 0.25rem;
+	width: 1rem;
+	height: 1rem;
+	background: #9e9e9e;
+}
+
+html[data-theme='neutrino'] .switch--on {
+	background: var(--nt-sel);
+}
+
+html[data-theme='neutrino'] .switch--on .switch__knob {
+	transform: translateX(1.5rem);
+	background: #fff;
+}
+
+html[data-theme='neutrino'] .row:focus .switch,
+html[data-theme='neutrino'] .row:focus .switch--on {
+	background: #000;
+}
+
+html[data-theme='neutrino'] .slider__track {
+	height: 0.5rem;
+	background: #424242;
+}
+
+html[data-theme='neutrino'] .row:focus .slider__track {
+	background: rgba(0, 0, 0, 0.35);
+}
+
+/* ------------------------------------------------ windows: the pages */
+
+/* the page title is the window header: black, the title in orange, the
+   clock right */
+html[data-theme='neutrino'] .phead,
+html[data-theme='neutrino'] .guide__head {
+	height: var(--nt-head-h);
+	flex: none;
+	gap: var(--s-5);
+	margin: 0 0 var(--s-4);
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+}
+
+html[data-theme='neutrino'] .phead__title h1,
+html[data-theme='neutrino'] .guide__title h1 {
+	font-size: var(--f-xl);
+	font-weight: 700;
+	letter-spacing: 0;
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .phead__icon,
+html[data-theme='neutrino'] .guide__title-icon {
+	width: 1.75rem;
+	height: 1.75rem;
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .phead .clock__time {
+	font-size: var(--f-xl);
+	font-weight: 700;
+	color: var(--nt-head-text);
+}
+
+/* tabs: plain words in the header, the open one underlined */
+html[data-theme='neutrino'] .phead__tabs {
+	padding: 0;
+	gap: 0;
+	background: none;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .phead__tab {
+	height: var(--nt-head-h);
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .phead__tab--on {
+	background: none;
+	color: var(--c-text);
+	box-shadow: inset 0 -0.1875rem 0 var(--nt-sel);
+}
+
+/* inside the window, away from its edges */
+html[data-theme='neutrino'] .page > :not(.phead):not(.guide__head) {
+	margin-left: var(--s-5);
+	margin-right: var(--s-5);
+}
+
+/* ------------------------------------------------ menus: the rows */
+
+html[data-theme='neutrino'] .row {
+	min-height: 3.25rem;
+	padding: var(--s-2) var(--s-4);
+}
+
+html[data-theme='neutrino'] .row + .row {
+	margin-top: 0;
+}
+
+html[data-theme='neutrino'] .row__label {
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .row__value {
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .row__icon {
+	width: 2rem;
+	height: 2rem;
+	background: none;
+	color: var(--c-text-3);
+}
+
+/* group titles: neutrino's separator, the title centred in orange on a
+   line (CMenuSeparator LINE | STRING) */
+html[data-theme='neutrino'] .sgroup__title {
+	display: flex;
+	align-items: center;
+	gap: var(--s-4);
+	margin: var(--s-2) 0;
+	font-size: var(--f-md);
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .sgroup__title::before,
+html[data-theme='neutrino'] .sgroup__title::after {
+	content: '';
+	flex: 1;
+	height: 1px;
+	background: var(--nt-line);
+}
+
+html[data-theme='neutrino'] .sbody {
+	gap: var(--s-4);
+}
+
+html[data-theme='neutrino'] .picker__item {
+	height: 2.75rem;
+}
+
+html[data-theme='neutrino'] .picker__item--on {
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .chip {
+	background: var(--nt-body-2);
+	font-weight: 400;
+}
+
+/* ------------------------------------------------ settings */
+
+/* the window gets neutrino's black footer */
+html[data-theme='neutrino'] .settings {
+	padding-bottom: calc(var(--safe-y) + var(--nt-foot-h) + var(--s-3));
+	background:
+		linear-gradient(var(--nt-head), var(--nt-head)) var(--nt-win-x) calc(100% - var(--nt-win-y)) / calc(100% - 2 * var(--nt-win-x)) var(--nt-foot-h) no-repeat,
+		var(--g-page);
+}
+
+html[data-theme='neutrino'] .settings__body {
+	gap: 0;
+	margin-top: 0;
+}
+
+/* the main menu: the sections, a line between it and the submenu */
+html[data-theme='neutrino'] .settings__rail {
+	width: 24rem;
+	gap: 0;
+	padding: 0 var(--s-4) 0 0;
+	margin: 0;
+	border-right: 1px solid var(--nt-line);
+}
+
+html[data-theme='neutrino'] .srail {
+	padding: var(--s-2) var(--s-4);
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .srail__label {
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .srail__hint {
+	color: var(--c-text-3);
+}
+
+html[data-theme='neutrino'] .srail__icon {
+	color: var(--c-text-3);
+}
+
+/* the open section: in neutrino's header colour */
+html[data-theme='neutrino'] .srail--on {
+	background: var(--nt-body-2);
+	color: var(--nt-head-text);
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .srail:focus .srail__icon {
+	color: #000;
+}
+
+/* the submenu: its own header bar */
+html[data-theme='neutrino'] .settings__content {
+	padding: 0 var(--s-2) var(--s-5) var(--s-5);
+	margin: 0;
+}
+
+html[data-theme='neutrino'] .settings__title {
+	display: flex;
+	align-items: center;
+	height: 3rem;
+	margin: 0 0 var(--s-3);
+	padding: 0 var(--s-4);
+	background: var(--nt-head);
+	font-size: var(--f-lg);
+	color: var(--nt-head-text);
+}
+
+/* ------------------------------------------------ dialogs: message boxes */
+
+html[data-theme='neutrino'] .dialog-backdrop {
+	background: rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme='neutrino'] .dialog {
+	padding: 0;
+	background: var(--nt-body);
+	box-shadow: var(--shadow-2);
+	animation: none;
+}
+
+html[data-theme='neutrino'] .dialog__title {
+	display: flex;
+	align-items: center;
+	min-height: var(--nt-head-h);
+	margin: 0;
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+	font-size: var(--f-lg);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .dialog__body {
+	padding: var(--s-5) var(--s-5) 0;
+}
+
+html[data-theme='neutrino'] .dialog__text {
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .dialog__footer {
+	justify-content: center;
+	margin-top: 0;
+	padding: var(--s-5);
+}
+
+html[data-theme='neutrino'] .dialog > .dialog__body:last-child {
+	padding-bottom: var(--s-5);
+}
+
+/* ------------------------------------------------------------------ home */
+
+/* Home is neutrino's main menu: the window header across the top, the
+   entries as a menu column on the left, the picture and the programme on
+   the right, the favourites below them */
+html[data-theme='neutrino'] .home {
+	display: grid;
+	grid-template-columns: 30rem minmax(0, 1fr);
+	grid-template-rows: var(--nt-head-h) auto minmax(0, 1fr);
+	grid-template-areas:
+		'top top'
+		'tiles hero'
+		'tiles favs';
+	gap: 0;
+	animation: none;
+}
+
+/* the page is grey (the preview's spread shadow); outside the window a
+   frame in the screen colour with the window's shadow, above the shadow */
+html[data-theme='neutrino'] .home {
+	--c-page-shade: var(--nt-body);
+}
+
+html[data-theme='neutrino'] .home::after {
+	content: '';
+	position: absolute;
+	top: var(--safe-y);
+	right: var(--safe-x);
+	bottom: var(--safe-y);
+	left: var(--safe-x);
+	z-index: 2;
+	pointer-events: none;
+	box-shadow:
+		0.5rem 0.5rem 0 var(--nt-shadow),
+		0 0 0 100vmax #111316;
+}
+
+html[data-theme='neutrino'] .home__top {
+	grid-area: top;
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+}
+
+html[data-theme='neutrino'] .home__logo {
+	font-size: var(--f-xl);
+	letter-spacing: 0;
+}
+
+html[data-theme='neutrino'] .home__status .clock__time {
+	font-size: var(--f-xl);
+	font-weight: 700;
+	color: var(--nt-head-text);
+}
+
+/* the menu: grey body, one line per entry */
+html[data-theme='neutrino'] .home__tiles {
+	grid-area: tiles;
+	flex-direction: column;
+	gap: 0;
+	padding: var(--s-4) 0;
+	border-right: 1px solid var(--nt-line);
+}
+
+html[data-theme='neutrino'] .tile {
+	flex: none;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--s-4);
+	height: 3.5rem;
+	padding: 0 var(--s-5);
+	background: none;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .tile__icon {
+	width: 1.5rem;
+	height: 1.5rem;
+	margin: 0;
+	color: var(--c-text-3);
+}
+
+html[data-theme='neutrino'] .tile__label {
+	font-size: var(--f-md);
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .tile__hint {
+	margin-left: auto;
+	font-size: var(--f-xs);
+}
+
+/* the picture and the programme: a window of their own beside the menu */
+html[data-theme='neutrino'] .home__hero {
+	grid-area: hero;
+	gap: var(--s-5);
+	margin-left: var(--s-5);
+	padding: var(--s-4) 0 var(--s-4) var(--s-4);
+	align-items: flex-start;
+}
+
+html[data-theme='neutrino'] .home__preview {
+	width: 46rem;
+}
+
+html[data-theme='neutrino'] .home__preview::after {
+	box-shadow: inset 0 0 0 1px var(--nt-line);
+}
+
+html[data-theme='neutrino'] .home__preview:focus {
+	transform: none;
+}
+
+html[data-theme='neutrino'] .home__preview:focus::after {
+	box-shadow: 0 0 0 0.25rem var(--nt-sel);
+}
+
+html[data-theme='neutrino'] .home__preview-info {
+	padding: var(--s-2) var(--s-4);
+	background: rgba(33, 33, 33, 0.9);
+}
+
+html[data-theme='neutrino'] .home__preview-title {
+	font-size: var(--f-lg);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .home__play {
+	display: none;
+}
+
+html[data-theme='neutrino'] .home__now {
+	justify-content: flex-start;
+}
+
+html[data-theme='neutrino'] .home__now-title {
+	font-size: var(--f-2xl);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .home__next {
+	border-top-color: var(--nt-line);
+}
+
+html[data-theme='neutrino'] .home__favs {
+	grid-area: favs;
+	margin-left: var(--s-5);
+	padding-left: var(--s-4);
+}
+
+html[data-theme='neutrino'] .fcard {
+	background: var(--nt-body);
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .fcard--on {
+	box-shadow: inset 0.25rem 0 0 var(--nt-sel);
+}
+
+/* ------------------------------------------------ live TV: the infobar */
+
+/* no scrim: neutrino's boxes are opaque enough */
+html[data-theme='neutrino'] .infobar::before {
+	display: none;
+}
+
+/* the button bar: black, the full width under the infobar */
+html[data-theme='neutrino'] .infobar__keys {
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: var(--safe-y);
+	display: flex;
+	align-items: center;
+	height: var(--nt-foot-h);
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+	box-shadow: var(--shadow-1);
+}
+
+/* the body: header line (logo, name, icons, clock), then the number left
+   of now and next, a thin progress bar between them */
+html[data-theme='neutrino'] .infobar__panel {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h));
+	height: var(--nt-ib-h);
+	display: grid;
+	grid-template-columns: 9rem minmax(0, 1fr) auto;
+	grid-template-rows: var(--nt-ib-head) minmax(0, 1fr) minmax(0, 1fr);
+	grid-template-areas:
+		'logo name meta'
+		'num now now'
+		'num next next';
+	gap: 0;
+	padding: 0 var(--s-5) var(--s-3);
+	background: var(--c-glass);
+	box-shadow: var(--shadow-1);
+	animation: none;
+}
+
+html[data-theme='neutrino'] .infobar__channel,
+html[data-theme='neutrino'] .infobar__ident,
+html[data-theme='neutrino'] .infobar__epg {
+	display: contents;
+}
+
+html[data-theme='neutrino'] .infobar__panel > .infobar__channel > .logo {
+	grid-area: logo;
+	align-self: center;
+	width: 8rem;
+	height: 3.25rem;
+	background: none !important;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .infobar__name {
+	grid-area: name;
+	align-self: center;
+	font-size: var(--f-2xl);
+	line-height: 1.2;
+}
+
+/* room for the clock */
+html[data-theme='neutrino'] .infobar__meta {
+	grid-area: meta;
+	align-self: center;
+	margin: 0 12rem 0 var(--s-4);
+	font-size: var(--f-xs);
+}
+
+html[data-theme='neutrino'] .infobar__number {
+	grid-area: num;
+	align-self: center;
+	justify-self: start;
+	font-size: var(--f-3xl);
+	font-weight: 700;
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .infobar__now,
+html[data-theme='neutrino'] .infobar__next {
+	display: grid;
+	grid-template-columns: 10rem minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--s-4);
+	opacity: 1;
+}
+
+/* now: a line above it, everything in the event colour, the progress bar
+   from the title to the right edge below it */
+html[data-theme='neutrino'] .infobar__now {
+	grid-area: now;
+	grid-template-rows: minmax(0, 1fr) auto;
+	grid-template-areas:
+		'time title rest'
+		'. bar bar';
+	border-top: 1px solid var(--nt-line);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .infobar__next {
+	grid-area: next;
+	grid-template-areas: 'time title rest';
+}
+
+html[data-theme='neutrino'] .infobar__label {
+	display: contents;
+	font-size: var(--f-lg);
+	color: inherit;
+}
+
+html[data-theme='neutrino'] .infobar__now .badge,
+html[data-theme='neutrino'] .infobar__next .eyebrow,
+html[data-theme='neutrino'] .infobar__subtitle {
+	display: none;
+}
+
+html[data-theme='neutrino'] .infobar__now .num,
+html[data-theme='neutrino'] .infobar__next .num {
+	grid-area: time;
+	font-size: var(--f-lg);
+	color: inherit;
+	white-space: nowrap;
+}
+
+html[data-theme='neutrino'] .infobar__now .infobar__label > .dim,
+html[data-theme='neutrino'] .infobar__next > .dim {
+	grid-area: rest;
+	font-size: var(--f-lg);
+	color: inherit;
+	white-space: nowrap;
+}
+
+html[data-theme='neutrino'] .infobar__title,
+html[data-theme='neutrino'] .infobar__next-title {
+	grid-area: title;
+	margin: 0;
+	font-size: var(--f-lg);
+	font-weight: 400;
+	letter-spacing: 0;
+}
+
+html[data-theme='neutrino'] .infobar__now .progress {
+	grid-area: bar;
+	height: 0.375rem;
+	margin: 0 0 var(--s-1);
+}
+
+html[data-theme='neutrino'] .infobar__noepg {
+	grid-area: now;
+	align-self: center;
+}
+
+/* the clock in the header line of the infobar */
+html[data-theme='neutrino'] .infobar__top {
+	top: auto;
+	right: var(--safe-x);
+	bottom: calc(var(--safe-y) + var(--nt-foot-h) + var(--nt-ib-h) - var(--nt-ib-head));
+	z-index: 1;
+	height: var(--nt-ib-head);
+	padding: 0 var(--s-5);
+	background: none;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .infobar__top .clock__time {
+	font-size: var(--f-2xl);
+	font-weight: 700;
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .infobar__top .weather {
+	color: var(--c-text);
+}
+
+/* the second INFO: the event details in a box under the infobar */
+html[data-theme='neutrino'] .infobar__details {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h));
+	height: 11rem;
+	padding: var(--s-4) var(--s-5);
+	border-top: 1px solid var(--nt-line);
+	background: var(--c-glass);
+	box-sizing: border-box;
+	animation: none;
+}
+
+html[data-theme='neutrino'] .infobar__desc p {
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .infobar--expanded .infobar__panel {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h) + 11rem);
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .infobar--expanded .infobar__top {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h) + 11rem + var(--nt-ib-h) - var(--nt-ib-head));
+}
+
+/* the third INFO: TMDB in the lower half, the infobar above it */
+html[data-theme='neutrino'] .infobar__meta-panel {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h));
+	padding: var(--s-5);
+	border-top: 1px solid var(--nt-line);
+	background: var(--c-glass);
+	box-sizing: border-box;
+	animation: none;
+}
+
+html[data-theme='neutrino'] .infobar--meta .infobar__panel {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h) + var(--meta-h));
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .infobar--meta .infobar__top {
+	bottom: calc(var(--safe-y) + var(--nt-foot-h) + var(--meta-h) + var(--nt-ib-h) - var(--nt-ib-head));
+}
+
+/* numbers typed in: neutrino's small box at the top left */
+html[data-theme='neutrino'] .livetv__digits {
+	padding: var(--s-2) var(--s-5);
+	background: var(--c-glass-strong);
+	box-shadow: var(--shadow-1);
+	font-size: var(--f-3xl);
+}
+
+html[data-theme='neutrino'] .livetv__problem {
+	padding: 0 0 var(--s-5);
+	background: var(--c-glass-strong);
+	box-shadow: var(--shadow-2);
+}
+
+/* ------------------------------------------------ the channel list */
+
+/* a list window and the event info beside it, over the picture as in
+   neutrino; the button bar across both at the bottom */
+html[data-theme='neutrino'] .clist {
+	gap: 0;
+	padding-bottom: calc(var(--safe-y) + var(--nt-foot-h));
+	background: none;
+	animation: none;
+}
+
+html[data-theme='neutrino'] .clist__panel {
+	width: 62rem;
+	background: var(--c-glass-strong);
+	box-shadow: none;
+	animation: none;
+}
+
+html[data-theme='neutrino'] .clist__rail {
+	padding: calc(var(--nt-head-h) + var(--s-3)) var(--s-2) var(--s-3);
+	background: linear-gradient(var(--nt-head), var(--nt-head)) top / 100% var(--nt-head-h) no-repeat, rgba(0, 0, 0, 0.3);
+	border-right-color: var(--nt-line);
+}
+
+html[data-theme='neutrino'] .clist__bq {
+	height: 2.75rem;
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .clist__bq--on {
+	background: none;
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .clist__bq--hot .clist__bq-count {
+	color: #000;
+}
+
+html[data-theme='neutrino'] .clist__main {
+	padding: 0;
+}
+
+/* the window header: the list's name in orange, the position right */
+html[data-theme='neutrino'] .clist__head {
+	height: var(--nt-head-h);
+	flex: none;
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+}
+
+html[data-theme='neutrino'] .clist__title {
+	font-size: var(--f-xl);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .clist__count {
+	font-size: var(--f-md);
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .clist__main > .vlist {
+	margin: var(--s-2) 0;
+}
+
+html[data-theme='neutrino'] .clist__keys {
+	position: absolute;
+	left: var(--safe-x);
+	right: var(--safe-x);
+	bottom: var(--safe-y);
+	display: flex;
+	align-items: center;
+	height: var(--nt-foot-h);
+	margin: 0;
+	padding: 0 var(--s-5);
+	border-top: none;
+	background: var(--nt-head);
+}
+
+/* rows: one line each, no gaps; number, bar, name, the event in orange */
+html[data-theme='neutrino'] .clist .vlist__row {
+	padding: 0;
+}
+
+html[data-theme='neutrino'] .crow {
+	gap: var(--s-4);
+	padding: 0 var(--s-5) 0 var(--s-3);
+}
+
+html[data-theme='neutrino'] .crow .logo {
+	display: none;
+}
+
+html[data-theme='neutrino'] .crow__num {
+	width: 3.5rem;
+	font-size: var(--f-md);
+	font-weight: 400;
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .crow__progress {
+	order: -1;
+	width: 3.5rem;
+	height: 0.75rem;
+	margin-left: var(--s-2);
+	box-shadow: inset 0 0 0 1px #777;
+}
+
+html[data-theme='neutrino'] .crow__num {
+	order: -2;
+}
+
+html[data-theme='neutrino'] .crow__text {
+	flex-direction: row;
+	align-items: baseline;
+	gap: var(--s-4);
+}
+
+html[data-theme='neutrino'] .crow__name {
+	width: 20rem;
+	flex: none;
+	font-weight: 400;
+}
+
+html[data-theme='neutrino'] .crow__now {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--f-md);
+	color: var(--nt-head-text);
+}
+
+/* the channel on air: a marker in the list colour */
+html[data-theme='neutrino'] .crow__live {
+	left: 0;
+	width: 0.3125rem;
+	height: 100%;
+	top: 0;
+	margin: 0;
+	background: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .crow--sel {
+	background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme='neutrino'] .vlist--focused .crow--sel .crow__live {
+	background: #000;
+}
+
+html[data-theme='neutrino'] .vlist--focused .crow--sel .progress {
+	background: rgba(0, 0, 0, 0.35);
+	box-shadow: inset 0 0 0 1px #000;
+}
+
+/* the event info beside the list (channellist_additional): a window with
+   the channel as its header */
+html[data-theme='neutrino'] .clist__preview {
+	align-self: stretch;
+	flex: 1;
+	width: auto;
+	gap: var(--s-4);
+	padding: 0 var(--s-5) var(--s-5);
+	border-left: 1px solid var(--nt-line);
+	background: var(--c-glass-strong);
+	box-shadow: none;
+	animation: none;
+}
+
+html[data-theme='neutrino'] .clist__preview-head {
+	height: var(--nt-head-h);
+	flex: none;
+	margin: 0 calc(-1 * var(--s-5));
+	padding: 0 var(--s-5);
+	background: var(--nt-head);
+}
+
+html[data-theme='neutrino'] .clist__preview-head .logo {
+	width: 5rem;
+	height: 2.5rem;
+	background: none !important;
+	box-shadow: none;
+}
+
+html[data-theme='neutrino'] .clist__preview-head .dim {
+	display: none;
+}
+
+html[data-theme='neutrino'] .clist__preview-name {
+	font-size: var(--f-lg);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .clist__preview-title {
+	font-size: var(--f-lg);
+	color: var(--nt-head-text);
+}
+
+html[data-theme='neutrino'] .clist__preview-now p {
+	color: var(--c-text);
+}
+
+html[data-theme='neutrino'] .clist__preview-next {
+	border-top-color: var(--nt-line);
+}
