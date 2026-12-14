@@ -1087,7 +1087,8 @@ volume (lib/decoder). Every other entry the user never changed is not
 written: its value is what the box has now, and a change keeps the value
 it replaced as its default. What the user changed is written again at
 every start (stbproc.json: values, defaults); `null` or `{ "reset": true }`
-writes the defaults back. Picture & sound shows the entries while the module runs and
+writes the defaults back. Picture & sound shows the entries in a submenu ("Erweitert",
+a dialog) while the module runs and
 then hides the system module's aspect / aspectMode / audioDigital, which
 nothing writes to the driver.
 

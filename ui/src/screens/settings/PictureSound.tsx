@@ -1,10 +1,12 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
+import { AudioLines, Captions, Cpu, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
 import type { CecSettings, PipPosition, PipSize, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
-import { Button, Select, Slider, Toggle } from '../../components/controls';
+import { Button, Row, Select, Slider, Toggle } from '../../components/controls';
+import { Dialog } from '../../components/Dialog';
 import { Group } from '../../components/Nav';
+import { useState } from 'react';
 import { SGroup, SectionLoad, useSettings } from './common';
 
 const AUDIO_LANGS = [
@@ -22,6 +24,7 @@ export function PictureSoundSettings() {
 	const sys = useSettings<SystemSettings>(() => app.api.systemSettings(), (p) => app.api.setSystemSettings(p), [app.api]);
 	// with the box's own settings (module stbproc) its format and digital sound replace these
 	const proc = app.has('stbproc');
+	const [procOpen, setProcOpen] = useState(false);
 
 	return (
 		<Group id="set-av" className="sbody">
@@ -125,7 +128,12 @@ export function PictureSoundSettings() {
 							</SGroup>
 						)}
 
-						{proc && <StbProcGroups />}
+						{proc && (
+							<SGroup>
+								<Row id="av-proc" icon={Cpu} label={t('Erweitert')} hint={t('Format, HDMI, Digitalton, Bildverbesserung')} chevron onOk={() => setProcOpen(true)} />
+							</SGroup>
+						)}
+						{procOpen && <StbProcDialog onClose={() => setProcOpen(false)} />}
 
 						{app.has('cec') && <CecGroup />}
 					</>
@@ -176,41 +184,22 @@ const PROC_GROUPS: [StbProcItem['group'], string][] = [
 	['enhance', 'Bildverbesserung'],
 ];
 
-function StbProcGroups() {
+function StbProcDialog({ onClose }: { onClose: () => void }) {
 	const app = useApp();
 	const st = useSettings<StbProcSettings, Record<string, string | number | null>>(() => app.api.stbProc(), (p) => app.api.setStbProc(p), [app.api]);
 	const d = st.data;
 	if (!d) return null;
 	const set = (id: string, value: string | number) => st.patch({ [id]: value }, { items: d.items.map((i) => (i.id === id ? { ...i, value, changed: true } : i)) });
 	const label = (i: StbProcItem, v: string | number) => i.choices?.find((c) => c.value === v)?.label ?? `${v}${i.unit ?? ''}`;
+	const changed = d.items.some((i) => i.changed);
 	return (
-		<>
-			{PROC_GROUPS.map(([g, title]) => {
-				const items = d.items.filter((i) => i.group === g);
-				if (!items.length) return null;
-				return (
-					<SGroup key={g} title={t(title)}>
-						{items.map((i) =>
-							i.kind === 'choice' ? (
-								<Select
-									key={i.id}
-									id={`av-proc-${i.id}`}
-									icon={SlidersHorizontal}
-									label={t(i.label)}
-									hint={i.changed ? t('Standard der Box: {v}', { v: t(label(i, i.default)) }) : undefined}
-									value={String(i.value)}
-									options={(i.choices ?? []).map((c) => ({ value: c.value, label: t(c.label) }))}
-									onChange={(v) => set(i.id, v)}
-								/>
-							) : (
-								<Slider key={i.id} id={`av-proc-${i.id}`} icon={SlidersHorizontal} label={t(i.label)} value={Number(i.value)} min={i.min ?? 0} max={i.max ?? 100} step={i.step} unit={i.unit ? ` ${i.unit}` : ''} onChange={(v) => set(i.id, v)} />
-							),
-						)}
-					</SGroup>
-				);
-			})}
-			{d.items.some((i) => i.changed) && (
-				<SGroup note={t('Stellt alles zurück: wie neutrino es beim Start setzt, alles andere wie die Box es vor dem ersten Ändern hatte.')}>
+		<Dialog
+			wide
+			title={t('Erweitert')}
+			help="settings/av"
+			onClose={onClose}
+			footer={
+				changed && (
 					<Button
 						id="av-proc-reset"
 						icon={RotateCcw}
@@ -223,8 +212,37 @@ function StbProcGroups() {
 					>
 						{t('Box-Einstellungen zurücksetzen')}
 					</Button>
-				</SGroup>
-			)}
-		</>
+				)
+			}
+		>
+			<Group id="av-proc-rows" className="sdialog" scroll>
+				{PROC_GROUPS.map(([g, title], gi) => {
+					const items = d.items.filter((i) => i.group === g);
+					if (!items.length) return null;
+					return (
+						<SGroup key={g} title={t(title)}>
+							{items.map((i, n) =>
+								i.kind === 'choice' ? (
+									<Select
+										key={i.id}
+										id={`av-proc-${i.id}`}
+										icon={SlidersHorizontal}
+										label={t(i.label)}
+										hint={i.changed ? t('Standard: {v}', { v: t(label(i, i.default)) }) : undefined}
+										value={String(i.value)}
+										options={(i.choices ?? []).map((c) => ({ value: c.value, label: t(c.label) }))}
+										onChange={(v) => set(i.id, v)}
+										autoFocus={gi === 0 && n === 0}
+									/>
+								) : (
+									<Slider key={i.id} id={`av-proc-${i.id}`} icon={SlidersHorizontal} label={t(i.label)} value={Number(i.value)} min={i.min ?? 0} max={i.max ?? 100} step={i.step} unit={i.unit ? ` ${i.unit}` : ''} onChange={(v) => set(i.id, v)} />
+								),
+							)}
+						</SGroup>
+					);
+				})}
+				<p className="sgroup__note">{t('Beim Start setzt evo Format, Farbraum, Helligkeit, Kontrast, Farbe, Farbton und AC3/DTS wie neutrino; alles andere bleibt, wie die Box es hat, bis es geändert wird.')}</p>
+			</Group>
+		</Dialog>
 	);
 }
