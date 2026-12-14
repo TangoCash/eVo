@@ -826,3 +826,23 @@ code {
 	font-size: 14px;
 	margin-top: 6px;
 }
+
+/* the remote as the AX HD51's: round power and mute in the corners */
+.wi-key.round {
+	width: 42px;
+	justify-self: center;
+	border-radius: 50%;
+}
+.wi-key.power {
+	background: #c62828;
+	color: #fff;
+	border: none;
+}
+.wi-key.mute {
+	background: #2e7d32;
+	color: #fff;
+	border: none;
+}
+.wi-rc__row:has(.rec) {
+	margin-top: 10px;
+}

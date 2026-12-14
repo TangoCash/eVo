@@ -2,7 +2,20 @@
  * EPG (zap, record), timers, recordings, the box. Mouse and keyboard,
  * no focus navigation of the TV interface. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, FastForward, Play, Power, Rewind, Square, VolumeX, type LucideIcon } from 'lucide-react';
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	ChevronUp,
+	Circle,
+	FastForward,
+	Play,
+	Power,
+	Rewind,
+	Square,
+	VolumeX,
+	type LucideIcon,
+} from 'lucide-react';
 import { ApiError, type Backend } from '../api/backend';
 import type { Channel, Current, ThemeChange, ThemeSettings, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
 import { bytes, dayLabel, hhmm, minutes, progress, shortDate } from '../lib/format';
@@ -191,39 +204,30 @@ const sendKey = (base: string, code: number, hold = 0) => call(base, 'POST', '/a
 // linux/input-event-codes.h, as nav/remote.ts maps them
 // icons, not characters: ⏻ and the media symbols are missing in many fonts
 type K = { label: string; code: number; cls?: string; title?: string; icon?: LucideIcon };
+// laid out as the AX HD51 remote (neutrino's yWeb image rc_ax_hd51.png);
+// its keys evo has no use for are gaps (code 0). LIST is KEY_FAVORITES: Fav.
+const GAP: K = { label: '', code: 0 };
 const ROWS: K[][] = [
-	[
-		{ label: 'Power', icon: Power, code: 116, cls: 'power', title: 'Standby' },
-		{ label: 'TV', code: 377 },
-		{ label: 'Radio', code: 385 },
-		{ label: '?', code: 138, title: 'Hilfe' },
-	],
+	[{ label: 'Power', icon: Power, code: 116, cls: 'power round', title: 'Standby' }, GAP, GAP, { label: 'Mute', icon: VolumeX, code: 113, cls: 'mute round', title: 'Ton aus' }],
+	[GAP, { label: 'TV', code: 377 }, { label: 'Radio', code: 385 }, { label: '?', code: 138, title: 'Hilfe' }],
 	[{ label: '1', code: 2 }, { label: '2', code: 3 }, { label: '3', code: 4 }],
 	[{ label: '4', code: 5 }, { label: '5', code: 6 }, { label: '6', code: 7 }],
 	[{ label: '7', code: 8 }, { label: '8', code: 9 }, { label: '9', code: 10 }],
-	[{ label: 'Info', code: 358 }, { label: '0', code: 11 }, { label: 'EPG', code: 365 }],
-	[{ label: 'Menü', code: 139 }, { label: 'Up', icon: ChevronUp, code: 103 }, { label: 'Exit', code: 174, title: 'Halten: zurück zum TV' }],
-	[{ label: 'Left', icon: ChevronLeft, code: 105 }, { label: 'OK', code: 352, cls: 'ok' }, { label: 'Right', icon: ChevronRight, code: 106 }],
-	[{ label: 'Fav', code: 364 }, { label: 'Down', icon: ChevronDown, code: 108 }, { label: 'Mute', icon: VolumeX, code: 113, title: 'Ton aus' }],
+	[GAP, { label: '0', code: 11 }, GAP],
 	[
 		{ label: '', code: 398, cls: 'red' },
 		{ label: '', code: 399, cls: 'green' },
 		{ label: '', code: 400, cls: 'yellow' },
 		{ label: '', code: 401, cls: 'blue' },
 	],
-	[
-		{ label: 'Vol −', code: 114 },
-		{ label: 'Vol +', code: 115 },
-		{ label: 'CH −', code: 403 },
-		{ label: 'CH +', code: 402 },
-	],
-	[
-		{ label: 'Rewind', icon: Rewind, code: 168 },
-		{ label: 'Play/Pause', icon: Play, code: 164 },
-		{ label: 'Stop', icon: Square, code: 128 },
-		{ label: 'Forward', icon: FastForward, code: 208 },
-		{ label: 'Record', icon: Circle, code: 167, cls: 'rec' },
-	],
+	[{ label: 'Menü', code: 139 }, { label: 'Up', icon: ChevronUp, code: 103 }, { label: 'Info', code: 358 }],
+	[{ label: 'Left', icon: ChevronLeft, code: 105 }, { label: 'OK', code: 352, cls: 'ok' }, { label: 'Right', icon: ChevronRight, code: 106 }],
+	[{ label: 'Exit', code: 174, title: 'Halten: zurück zum TV' }, { label: 'Down', icon: ChevronDown, code: 108 }, { label: 'EPG', code: 365 }],
+	[{ label: 'Vol +', code: 115 }, GAP, { label: 'CH +', code: 402 }],
+	[{ label: 'Vol −', code: 114 }, { label: 'Fav', code: 364 }, { label: 'CH −', code: 403 }],
+	[GAP, { label: 'Record', icon: Circle, code: 167, cls: 'rec' }, GAP],
+	[{ label: 'Rewind', icon: Rewind, code: 168 }, GAP, { label: 'Forward', icon: FastForward, code: 208 }],
+	[{ label: 'Stop', icon: Square, code: 128 }, GAP, { label: 'Play/Pause', icon: Play, code: 164 }],
 ];
 
 // the PC keyboard
@@ -328,9 +332,12 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 			<section className="wi-rc">
 				{ROWS.map((row, i) => (
 					<div key={i} className={'wi-rc__row n' + row.length}>
-						{row.map((k) => (
+						{row.map((k, j) =>
+							k.code === 0 ? (
+								<span key={'gap' + j} />
+							) : (
 							<button
-								key={k.code}
+								key={k.code + '-' + j}
 								className={'wi-key ' + (k.cls ?? '')}
 								title={k.title ? t(k.title) : undefined}
 								onPointerDown={() => (down.current = { code: k.code, at: Date.now() })}
@@ -345,7 +352,8 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 							>
 								{k.icon ? <k.icon size={18} strokeWidth={2.2} aria-label={k.label} /> : k.label === 'Menü' ? t('Menü') : k.label}
 							</button>
-						))}
+							),
+						)}
 					</div>
 				))}
 			</section>
