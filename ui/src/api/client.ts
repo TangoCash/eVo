@@ -99,6 +99,9 @@ export function createClient(base = '', token = ''): Backend {
 		hbbtvStop: () => post(b('/api/hbbtv/stop')),
 		help: (lang) => get(b(`/api/help?lang=${encodeURIComponent(lang)}`)),
 		themeSettings: () => get(b('/api/settings/theme')),
+		cecSettings: () => get(b('/api/settings/cec')),
+		setCec: (change) => put(b('/api/settings/cec'), change),
+		cecVolume: (action) => post(b(`/api/cec/volume/${action}`)),
 		setTheme: (change) => put(b('/api/settings/theme'), change),
 		pip: () => get(b('/api/pip')),
 		startPip: (channel) => post(b('/api/pip'), channel ? { channel } : {}),
@@ -151,7 +154,7 @@ export function createClient(base = '', token = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

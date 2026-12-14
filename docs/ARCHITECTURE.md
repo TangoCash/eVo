@@ -1032,6 +1032,27 @@ then the exit action `restart`. Checked on the hd51 with a package from
 `make evo-update` in a local list: found, shown in `/system`, installed,
 evo came back with the package's version and all modules.
 
+### HDMI-CEC: the cec module
+modules/cec talks to the television over the kernel's CEC framework
+(`/dev/cec0`, linux/cec.h; taken from libstb-hal's libarmbox/hdmi_cec.cpp,
+its /dev/cec0 path). The box claims a playback address named "evo". The
+event `standby` drives the television (on and to the box's input: Image
+View On, Active Source; off unless it shows another source); the
+television drives the box through the event `standby-request`, which the
+system module carries out (its Standby; Active Source / Set Stream Path /
+Routing Change to the box, or its power key, while the box sleeps). The
+television's remote keys (User Control Pressed/Released) go into the
+remote's input device like the webif's, held keys with auto-repeat, a
+missing release after 600 ms. The settings (`/api/settings/cec`: enabled,
+tvOn, tvOff, followTv, volume) are the module's own; Picture & sound shows
+them while it runs, and the interface sends its volume keys to the
+television or AV receiver (`POST /api/cec/volume/{up,down,mute}`) unless
+volume is "box". The toolchain's linux/cec.h (4.10) lacks the user control
+codes: the module has its own table. Checked on the hd51 (HDMI to the USB
+grabber, no CEC television): address 1.0.0.0, logical 4; standby and
+wakeup send Standby / Image View On + Active Source; with volume "tv" the
+box's volume stays. Not checked: a television answering, its keys.
+
 ### Web interface and API access: the webif module
 `http://<box>/` (port 80) is the web interface: `ui/src/webif`, a page of
 its own in the interface's bundle (`build/webif/`), for a PC or phone —

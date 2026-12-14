@@ -1647,7 +1647,7 @@
 			},
 			"settings/av": {
 				"title": "Bild & Ton",
-				"text": "Auflösung, Bildformat und Tonausgabe. Eine neue Auflösung muss innerhalb von 30 Sekunden bestätigt werden, sonst schaltet die Box zurück.",
+				"text": "Auflösung, Bildformat und Tonausgabe. Eine neue Auflösung muss innerhalb von 30 Sekunden bestätigt werden, sonst schaltet die Box zurück.\n\nFernseher (HDMI-CEC): der Fernseher geht mit dem Receiver an und aus, der Receiver folgt dem Fernseher, und die Tasten der Fernseher-Fernbedienung steuern den Receiver. Die Lautstärketasten können an den Fernseher oder einen AV-Receiver gehen.",
 				"keys": [
 					{
 						"keys": [
@@ -3841,7 +3841,7 @@
 			},
 			"settings/av": {
 				"title": "Picture & sound",
-				"text": "Resolution, aspect ratio and audio output. A new resolution has to be confirmed within 30 seconds, otherwise the box switches back.",
+				"text": "Resolution, aspect ratio and audio output. A new resolution has to be confirmed within 30 seconds, otherwise the box switches back.\n\nTelevision (HDMI-CEC): the television goes on and off with the receiver, the receiver follows the television, and the television's remote controls the receiver. The volume keys can go to the television or an AV receiver.",
 				"keys": [
 					{
 						"keys": [

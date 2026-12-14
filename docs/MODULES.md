@@ -94,6 +94,7 @@ Rules:
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
 | `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin); lib fetch |
+| `cec` | – | system | `cec` | – (/dev/cec0, the kernel's CEC framework; from libstb-hal's hdmi_cec.cpp) |
 | `webif` | – | – | `webif` | – (keys into the remote's input device, evo-grab for the screenshot); the page is `ui/src/webif` |
 
 `modules/example/` is the template and is not installed.

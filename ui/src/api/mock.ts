@@ -35,6 +35,7 @@ import type {
 	Timer,
 	Tuner,
 	HelpTexts,
+	CecSettings,
 } from './types';
 
 const MIN = 60;
@@ -289,6 +290,7 @@ const THEMES: ThemeInfo[] = [
 ];
 // ?theme=<id> starts the mock in that theme
 let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';
+let cec: CecSettings = { enabled: true, tvOn: true, tvOff: true, followTv: true, volume: 'box' };
 const themeMods: Record<string, { text: number; titles: number }> = {};
 const themeState = (): ThemeSettings => ({
 	theme,
@@ -554,7 +556,6 @@ let system: SystemSettings = {
 	audioDigital: 'passthrough',
 	audioLanguage: 'deu',
 	subtitleLanguage: 'off',
-	hdmiCec: true,
 	infobarSeconds: 5,
 	zapDigitsSeconds: 2,
 };
@@ -633,6 +634,13 @@ export function createMock(): Backend {
 			return delay({ lang, topics: { ...all.de.topics, ...(all[lang]?.topics ?? {}) } });
 		},
 		themeSettings: () => delay(themeState()),
+		cecSettings: () => delay({ ...cec }),
+		async setCec(c) {
+			cec = { ...cec, ...c };
+			emit({ type: 'cec', ...cec });
+			return delay({ ...cec });
+		},
+		cecVolume: () => delay(undefined),
 		async setTheme(c) {
 			if (c.theme !== undefined && !THEMES.some((t) => t.id === c.theme)) throw new ApiError(400, 'unknown-theme', c.theme);
 			for (const v of [c.text, c.titles])

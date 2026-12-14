@@ -120,6 +120,19 @@ export interface ThemeInfo {
 	colors: string[];
 }
 
+/** module cec: HDMI-CEC with the television (GET|PUT /settings/cec) */
+export interface CecSettings {
+	enabled: boolean;
+	/** the television on and to the box's input when the box wakes */
+	tvOn: boolean;
+	/** the television to standby with the box */
+	tvOff: boolean;
+	/** the box follows the television (off, switched to the box, its power key) */
+	followTv: boolean;
+	/** where the volume keys go */
+	volume: 'box' | 'tv' | 'amp';
+}
+
 /** the chosen theme and its size modifiers (percent of the theme's sizes:
  *  text = small steps, titles = large steps) */
 export interface ThemeSettings {
@@ -381,7 +394,6 @@ export interface SystemSettings {
 	audioDigital: 'pcm' | 'passthrough';
 	audioLanguage: string;
 	subtitleLanguage: string;
-	hdmiCec: boolean;
 	infobarSeconds: number;
 	zapDigitsSeconds: number;
 	/** what the box outputs over HDMI (read only) */
@@ -438,6 +450,7 @@ export type ServerEvent =
 	| ({ type: 'weather' } & Weather)
 	/** a message to the viewer (module webif) */
 	| { type: 'message'; text: string }
+	| ({ type: 'cec' } & CecSettings)
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }

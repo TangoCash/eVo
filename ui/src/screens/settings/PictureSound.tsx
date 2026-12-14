@@ -1,6 +1,6 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, Languages, Monitor, PictureInPicture2, Proportions, Ratio, Scaling, Tv } from 'lucide-react';
-import type { PipPosition, PipSize, SystemSettings } from '../../api/types';
+import { AudioLines, Captions, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
+import type { CecSettings, PipPosition, PipSize, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
 import { Select, Toggle } from '../../components/controls';
@@ -117,12 +117,43 @@ export function PictureSoundSettings() {
 							</SGroup>
 						)}
 
-						<SGroup title={t('Fernseher')}>
-							<Toggle id="av-cec" icon={Tv} label="HDMI-CEC" hint={t('Fernseher mit dem Receiver ein- und ausschalten, Lautstärke über den Fernseher')} value={s.hdmiCec} onChange={(hdmiCec) => sys.patch({ hdmiCec })} />
-						</SGroup>
+						{app.has('cec') && <CecGroup />}
 					</>
 				)}
 			</SectionLoad>
 		</Group>
+	);
+}
+
+/* HDMI-CEC (module cec): the television with the box, and the box with it */
+function CecGroup() {
+	const app = useApp();
+	const cec = useSettings<CecSettings>(() => app.api.cecSettings(), (p) => app.api.setCec(p), [app.api]);
+	const c = cec.data;
+	if (!c) return null;
+	return (
+		<SGroup title={t('Fernseher (HDMI-CEC)')}>
+			<Toggle id="av-cec" icon={Tv} label="HDMI-CEC" hint={t('Fernseher und Receiver steuern sich gegenseitig über HDMI')} value={c.enabled} onChange={(enabled) => cec.patch({ enabled })} />
+			{c.enabled && (
+				<>
+					<Toggle id="av-cec-on" icon={MonitorUp} label={t('Fernseher einschalten')} hint={t('Mit dem Receiver an, auf seinen HDMI-Eingang')} value={c.tvOn} onChange={(tvOn) => cec.patch({ tvOn })} />
+					<Toggle id="av-cec-off" icon={MonitorOff} label={t('Fernseher ausschalten')} hint={t('Mit dem Standby des Receivers, außer er zeigt eine andere Quelle')} value={c.tvOff} onChange={(tvOff) => cec.patch({ tvOff })} />
+					<Toggle id="av-cec-follow" icon={Power} label={t('Receiver folgt dem Fernseher')} hint={t('Fernseher aus: Standby; auf den Eingang des Receivers oder seine Ein-Taste: an')} value={c.followTv} onChange={(followTv) => cec.patch({ followTv })} />
+					<Select<CecSettings['volume']>
+						id="av-cec-volume"
+						icon={Volume2}
+						label={t('Lautstärke')}
+						hint={t('Wohin die Lautstärketasten gehen')}
+						value={c.volume}
+						options={[
+							{ value: 'box', label: t('Receiver') },
+							{ value: 'tv', label: t('Fernseher') },
+							{ value: 'amp', label: t('AV-Receiver') },
+						]}
+						onChange={(volume) => cec.patch({ volume })}
+					/>
+				</>
+			)}
+		</SGroup>
 	);
 }

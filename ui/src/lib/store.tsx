@@ -186,6 +186,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
 			// after each update of the module (at start its first answer comes late)
 			else if (e.type === 'message') toast(e.text);
+			else if (e.type === 'cec') cecVolume.current = e.enabled ? e.volume : 'box';
 			else if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
 			else if (e.type === 'theme') applyTheme({ theme: e.theme, text: e.text, titles: e.titles });
 			else if (e.type === 'ait') {
@@ -217,6 +218,14 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			}
 		});
 	}, [api, loadNowNext, toast]);
+
+	// HDMI-CEC: where the volume keys go (module cec; 'box' without it)
+	const hasCec = !!modules && modules.features.includes('cec');
+	const cecVolume = useRef<'box' | 'tv' | 'amp'>('box');
+	useEffect(() => {
+		cecVolume.current = 'box';
+		if (hasCec) api.cecSettings().then((c) => (cecVolume.current = c.enabled ? c.volume : 'box'), () => undefined);
+	}, [api, hasCec]);
 
 	// the weather once the module runs (Home, the infobar)
 	const hasWeather = !modules || modules.features.includes('weather');
@@ -270,6 +279,8 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 
 	const changeVolume = useCallback(
 		(delta: number) => {
+			// the television or AV receiver shows its own volume
+			if (cecVolume.current !== 'box') return void api.cecVolume(delta > 0 ? 'up' : 'down').catch(() => undefined);
 			setVolumeTick((t) => t + 1);
 			setVolume((v) => {
 				const nv = { volume: Math.max(0, Math.min(100, v.volume + delta)), muted: false };
@@ -281,6 +292,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	);
 
 	const toggleMute = useCallback(() => {
+		if (cecVolume.current !== 'box') return void api.cecVolume('mute').catch(() => undefined);
 		setVolumeTick((t) => t + 1);
 		setVolume((v) => {
 			const nv = { ...v, muted: !v.muted };

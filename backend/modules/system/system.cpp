@@ -1,6 +1,7 @@
 // The system module: what belongs to the box rather than to a feature.
 //
-// - standby: POST /system/standby | /system/wakeup publishes "standby"
+// - standby: POST /system/standby | /system/wakeup (or event standby-request
+//   {on} from another module) publishes "standby"
 //   {on}; the dvb module stops live TV and frees its tuner, the frontpanel
 //   shows the clock, the interface a dark screen
 // - power: POST /system/{restart-ui|reboot|shutdown|neutrino} writes the
@@ -99,6 +100,9 @@ public:
 			std::lock_guard<std::mutex> l(m_);
 			update_ = e;
 		});
+		// another module asks for standby or wakeup (cec: the television
+		// went off, or switched to the box)
+		standbyReq_ = ctx.events().subscribe("standby-request", [this](const Json::Value &e) { setStandby(e.get("on", false).asBool()); });
 		tuned_ = ctx.events().subscribe("tuned", [this](const Json::Value &e) {
 			std::lock_guard<std::mutex> l(m_);
 			adapter_ = e.get("adapter", -1).asInt();
@@ -133,6 +137,7 @@ public:
 			modeWorker_.join();
 		ctx_->events().unsubscribe(tuned_);
 		ctx_->events().unsubscribe(updateToken_);
+		ctx_->events().unsubscribe(standbyReq_);
 		ctx_ = nullptr;
 	}
 
@@ -419,7 +424,7 @@ private:
 				for (const char *k : {"infobarSeconds", "zapDigitsSeconds"})
 					if (r.body.isMember(k) && r.body[k].isInt())
 						settings_[k] = r.body[k];
-				for (const char *k : {"hdmiCec", "timeFromBroadcast"})
+				for (const char *k : {"timeFromBroadcast"})
 					if (r.body.isMember(k) && r.body[k].isBool())
 						settings_[k] = r.body[k];
 				ctx_->settings().save(settings_);
@@ -444,7 +449,6 @@ private:
 		j["audioDigital"] = settings_.get("audioDigital", "passthrough");
 		j["audioLanguage"] = settings_.get("audioLanguage", "deu");
 		j["subtitleLanguage"] = settings_.get("subtitleLanguage", "off");
-		j["hdmiCec"] = settings_.get("hdmiCec", true);
 		j["infobarSeconds"] = settings_.get("infobarSeconds", 5);
 		j["zapDigitsSeconds"] = settings_.get("zapDigitsSeconds", 2);
 		j["timeFromBroadcast"] = settings_.get("timeFromBroadcast", true);
@@ -507,7 +511,7 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
-	evo::Events::Token tuned_ = 0, updateToken_ = 0;
+	evo::Events::Token tuned_ = 0, updateToken_ = 0, standbyReq_ = 0;
 	Json::Value update_; // under m_
 	bool supervised_ = false;
 

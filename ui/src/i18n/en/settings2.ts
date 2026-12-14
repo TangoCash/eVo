@@ -69,7 +69,19 @@ const en: Record<string, string> = {
 	'Klein': 'Small',
 	'Mittel': 'Medium',
 	'Groß': 'Large',
-	'Fernseher mit dem Receiver ein- und ausschalten, Lautstärke über den Fernseher': 'Switch the TV on and off with the receiver, volume via the TV',
+	// HDMI-CEC (module cec)
+	'Fernseher (HDMI-CEC)': 'Television (HDMI-CEC)',
+	'Fernseher und Receiver steuern sich gegenseitig über HDMI': 'The television and the receiver control each other over HDMI',
+	'Fernseher einschalten': 'Switch the television on',
+	'Mit dem Receiver an, auf seinen HDMI-Eingang': 'With the receiver, to its HDMI input',
+	'Fernseher ausschalten': 'Switch the television off',
+	'Mit dem Standby des Receivers, außer er zeigt eine andere Quelle': 'With the receiver\'s standby, unless it shows another source',
+	'Receiver folgt dem Fernseher': 'Receiver follows the television',
+	'Fernseher aus: Standby; auf den Eingang des Receivers oder seine Ein-Taste: an': 'Television off: standby; to the receiver\'s input or its power key: on',
+	'Lautstärke': 'Volume',
+	'Wohin die Lautstärketasten gehen': 'Where the volume keys go',
+	'Receiver': 'Receiver',
+	'AV-Receiver': 'AV receiver',
 
 	// System.tsx
 	'In Standby schalten?': 'Switch to standby?',

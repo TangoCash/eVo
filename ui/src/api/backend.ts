@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather } from './types';
+import type { AitState, Bouquet, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -60,6 +60,11 @@ export interface Backend {
 
 	// colour themes (module theme)
 	themeSettings(): Promise<ThemeSettings>;
+	// HDMI-CEC (module cec)
+	cecSettings(): Promise<CecSettings>;
+	setCec(change: Partial<CecSettings>): Promise<CecSettings>;
+	/** the volume keys to the television or AV receiver */
+	cecVolume(action: 'up' | 'down' | 'mute'): Promise<void>;
 	setTheme(change: ThemeChange): Promise<ThemeSettings>;
 
 	// HbbTV applications of the live channel (module ait)

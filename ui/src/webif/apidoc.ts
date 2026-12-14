@@ -521,13 +521,42 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Box info: model, version, uptime, load, memory, storage, update, standby.',
 		answer: 'SystemInfo',
 	},
+	/* -------------------------------------------------------------- cec */
+	'GET /api/cec': {
+		summary: 'HDMI-CEC state: the box on the bus, the television.',
+		answer: '{ enabled, physicalAddress: "1.0.0.0" | "", logicalAddress: number | null, tv: "on" | "standby" | "unknown", activeSource, audio?: { volume, muted } }',
+	},
+	'GET /api/settings/cec': {
+		summary: 'HDMI-CEC settings.',
+		answer: 'CecSettings { enabled, tvOn, tvOff, followTv, volume: "box" | "tv" | "amp" }',
+	},
+	'PUT /api/settings/cec': {
+		summary: 'Change the HDMI-CEC settings; fields left out stay.',
+		body: {
+			enabled: 'boolean: the box on the bus (a playback device named evo) or not',
+			tvOn: 'boolean: the box wakes → the television on and to its input',
+			tvOff: 'boolean: the box to standby → the television too, unless it shows another source',
+			followTv: 'boolean: the television off → standby; switched to the box or its power key → the box on',
+			volume: '"box" | "tv" | "amp": where the interface sends its volume keys',
+		},
+		answer: 'CecSettings; 400 bad volume',
+		note: 'Publishes event "cec".',
+	},
+	'POST /api/cec/tv/{action}': {
+		summary: 'The television: action on (on and to the box) or standby.',
+		answer: '204; 409 CEC off, 404 unknown action',
+	},
+	'POST /api/cec/volume/{action}': {
+		summary: 'Volume key to the television or AV receiver (setting volume). action: up, down, mute.',
+		answer: '204; 409 CEC off, 404 unknown action',
+	},
 	'POST /api/system/{action}': {
 		summary: 'Power actions. action: standby, wakeup, update, restart-ui, reboot, shutdown, neutrino.',
 		answer: '204; 409 not under start_evo / no update, 404 unknown action',
 		note: 'restart-ui, reboot, shutdown, neutrino are carried out by start_evo. update hands over to the update module. Port 80 allows standby, wakeup, restart-ui, reboot, shutdown.',
 	},
 	'GET /api/settings/system': {
-		summary: 'System settings (language, time zone, video, audio, subtitles, CEC, OSD times).',
+		summary: 'System settings (language, time zone, video, audio, subtitles, OSD times).',
 		answer: 'SystemSettings',
 	},
 	'PUT /api/settings/system': {
@@ -535,7 +564,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		body: {
 			'language, timezone, resolution, aspect, aspectMode, audioDigital, audioLanguage, subtitleLanguage': 'string, optional',
 			'infobarSeconds, zapDigitsSeconds': 'number, optional',
-			'hdmiCec, timeFromBroadcast': 'boolean, optional',
+			timeFromBroadcast: 'boolean, optional',
 		},
 		answer: 'SystemSettings',
 		note: 'A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
@@ -663,6 +692,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 /** grouping on the page: module name -> heading */
 export const GROUPS: Record<string, string> = {
 	core: 'Core',
+	cec: 'HDMI-CEC',
 	channels: 'Channels',
 	dvb: 'DVB, tuners & scan',
 	epg: 'EPG',
