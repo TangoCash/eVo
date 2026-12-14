@@ -264,8 +264,11 @@ private:
 		std::string ifc = b.get("interface", defaultInterface()).asString();
 		if (ifc.empty() || ifc.find_first_of("/ \t\n") != std::string::npos || access(("/sys/class/net/" + ifc).c_str(), F_OK) != 0)
 			return Response::error(400, "bad-interface", "Unbekannte Schnittstelle " + ifc);
-		bool dhcp = b.get("dhcp", true).asBool();
-		if (!dhcp) {
+		// without dhcp the address stays as it is (a PUT of the hostname
+		// alone must not turn a static address into DHCP)
+		bool setAddr = b.isMember("dhcp");
+		bool dhcp = setAddr && b["dhcp"].asBool();
+		if (setAddr && !dhcp) {
 			if (!isIpv4(b.get("address", "").asString()) || !isIpv4(b.get("netmask", "").asString()))
 				return Response::error(400, "bad-address", "Adresse und Netzmaske im Format 192.168.1.10");
 			std::string gw = b.get("gateway", "").asString();
@@ -280,12 +283,15 @@ private:
 			if (!isalnum((unsigned char)c) && c != '-' && c != '.')
 				return Response::error(400, "bad-hostname", "Gerätename: Buchstaben, Ziffern, - und .");
 
-		std::string before = readFile(kInterfaces);
-		std::string after = writeStanza(before, ifc, b);
-		bool changed = after != before;
-		if (changed && !writeFile(kInterfaces, after))
-			return Response::error(500, "write-failed", std::string("Kann ") + kInterfaces + " nicht schreiben");
-		if (!dhcp && b["dns"].size()) {
+		bool changed = false;
+		if (setAddr) {
+			std::string before = readFile(kInterfaces);
+			std::string after = writeStanza(before, ifc, b);
+			changed = after != before;
+			if (changed && !writeFile(kInterfaces, after))
+				return Response::error(500, "write-failed", std::string("Kann ") + kInterfaces + " nicht schreiben");
+		}
+		if (setAddr && !dhcp && b["dns"].size()) {
 			std::string rc;
 			for (const auto &d : b["dns"])
 				rc += "nameserver " + d.asString() + "\n";
@@ -310,6 +316,8 @@ private:
 				ctx_->log().warn("ifup " + ifc + " nicht gestartet");
 		}
 		Json::Value j = current();
+		if (!setAddr)
+			return Response::json(j);
 		// the new settings, before ifup has them
 		j["dhcp"] = dhcp;
 		if (!dhcp) {
