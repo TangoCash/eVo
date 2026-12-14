@@ -390,9 +390,10 @@
 					},
 					{
 						"keys": [
-							"left"
+							"left",
+							"right"
 						],
-						"text": "zu den Listen"
+						"text": "vorige / nächste Liste"
 					},
 					{
 						"keys": [
@@ -446,7 +447,7 @@
 						"keys": [
 							"menu"
 						],
-						"text": "Startseite"
+						"text": "Listenübersicht"
 					},
 					{
 						"keys": [
@@ -507,7 +508,7 @@
 						"keys": [
 							"menu"
 						],
-						"text": "Startseite"
+						"text": "zurück zu den Sendern"
 					},
 					{
 						"keys": [
@@ -2590,9 +2591,10 @@
 					},
 					{
 						"keys": [
-							"left"
+							"left",
+							"right"
 						],
-						"text": "to the lists"
+						"text": "previous / next list"
 					},
 					{
 						"keys": [
@@ -2646,7 +2648,7 @@
 						"keys": [
 							"menu"
 						],
-						"text": "home screen"
+						"text": "the lists"
 					},
 					{
 						"keys": [
@@ -2707,7 +2709,7 @@
 						"keys": [
 							"menu"
 						],
-						"text": "home screen"
+						"text": "back to the channels"
 					},
 					{
 						"keys": [

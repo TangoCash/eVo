@@ -163,6 +163,15 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 	const selEpg = sel ? epg[sel.id] : undefined;
 
 	const rail = useMemo(() => inGroup(bouquets, group), [bouquets, group]);
+
+	// left / right in the channels: the list before / after in the rail
+	// (round, as neutrino), the focus stays in the channels
+	const stepBouquet = (d: number) => {
+		if (!rail.length) return;
+		const i = rail.findIndex((b) => b.id === bouquetId);
+		const next = rail[(i + d + rail.length) % rail.length];
+		if (next && next.id !== bouquetId) pickBouquet(next.id);
+	};
 	const hasProviders = useMemo(() => inGroup(bouquets, 'provider').length > 0, [bouquets]);
 	const other: BouquetGroup = group === 'favorites' ? 'provider' : 'favorites';
 
@@ -296,7 +305,11 @@ export function ChannelList({ radio, initialBouquet, onClose, onRadio }: { radio
 								onClose();
 							}}
 							onAction={(e) => {
-								if (e.action === 'left') return focusById('clist-rail');
+								if (editing || moving) return;
+								if (e.action === 'left') return stepBouquet(-1), true;
+								if (e.action === 'right') return stepBouquet(1), true;
+								// MENU: the lists
+								if (e.action === 'menu') return focusById('clist-rail');
 							}}
 							renderRow={(c, _i, selected) => (
 								<ChannelRow
@@ -407,6 +420,8 @@ const BouquetRail = memo(function BouquetRail({
 							onPick(b.id);
 							return true;
 						}
+						// MENU again: back to the channels
+						if (e.action === 'menu') return focusById('clist');
 					}}
 					renderRow={(b, _i, _sel, hot) => <RailEntry bouquet={b} on={b.id === bouquetId} hot={hot} />}
 				/>
