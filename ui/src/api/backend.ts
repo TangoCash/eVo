@@ -134,6 +134,9 @@ export interface Backend {
 	setNetwork(n: NetworkConfig): Promise<NetworkConfig>;
 	systemInfo(): Promise<SystemInfo>;
 	weather(): Promise<Weather | null>;
+	/** the sleep timer (system module): standby at, null = none */
+	sleepTimer(): Promise<{ at: number | null }>;
+	setSleep(s: { at?: number; minutes?: number; off?: boolean }): Promise<{ at: number | null }>;
 	system(action: 'reboot' | 'restart-ui' | 'standby' | 'wakeup' | 'shutdown' | 'neutrino' | 'update'): Promise<void>;
 
 	/** server events; returns the unsubscribe function */

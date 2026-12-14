@@ -209,7 +209,7 @@ type K = { label: string; code: number; cls?: string; title?: string; icon?: Luc
 const GAP: K = { label: '', code: 0 };
 const ROWS: K[][] = [
 	[{ label: 'Power', icon: Power, code: 116, cls: 'power round', title: 'Standby' }, GAP, GAP, { label: 'Mute', icon: VolumeX, code: 113, cls: 'mute round', title: 'Ton aus' }],
-	[GAP, { label: 'TV', code: 377 }, { label: 'Radio', code: 385 }, { label: '?', code: 138, title: 'Hilfe' }],
+	[{ label: 'Sleep', code: 142, title: 'Sleeptimer' }, { label: 'TV', code: 377 }, { label: 'Radio', code: 385 }, { label: '?', code: 138, title: 'Hilfe' }],
 	[{ label: '1', code: 2 }, { label: '2', code: 3 }, { label: '3', code: 4 }],
 	[{ label: '4', code: 5 }, { label: '5', code: 6 }, { label: '6', code: 7 }],
 	[{ label: '7', code: 8 }, { label: '8', code: 9 }, { label: '9', code: 10 }],
@@ -799,6 +799,7 @@ function BoxPane({
 			<AccessCard base={base} user={user} notify={notify} fail={fail} />
 			<section className="wi-card">
 				<h2>{t('Ein/Aus')}</h2>
+				<SleepRow api={api} standby={!!info?.standby} notify={notify} fail={fail} />
 				<div className="wi-row wrap">
 					{info?.standby ? (
 						<button onClick={() => action('wakeup')}>{t('Einschalten')}</button>
@@ -884,6 +885,58 @@ interface ApiToken {
 	name: string;
 	created: number;
 	hint: string;
+}
+
+/* the sleep timer (system module): standby at a time */
+function SleepRow({ api, standby, notify, fail }: { api: Backend; standby: boolean; notify: (s: string) => void; fail: (e: unknown) => void }) {
+	const [at, setAt] = useState<number | null>(null);
+	useEffect(() => {
+		api.sleepTimer().then((s) => setAt(s.at), () => undefined);
+		return api.subscribe((e) => e.type === 'sleep' && setAt(e.at));
+	}, [api]);
+	const set = (v: string) => {
+		if (!v) return;
+		const req = v === 'off' ? { off: true } : v === 'end' ? { end: true } : { minutes: Number(v) };
+		const go = (b: { at?: number; minutes?: number; off?: boolean }) =>
+			api.setSleep(b).then(
+				(s) => {
+					setAt(s.at);
+					notify(s.at ? t('Sleeptimer: Standby um {time}', { time: hhmm(s.at) }) : t('Sleeptimer aus'));
+				},
+				fail,
+			);
+		if ('end' in req) {
+			// the end of the programme on air
+			api.current()
+				.then((c) => (c.channel && c.state === 'live' ? api.nowNext([c.channel.id]) : []))
+				.then((nn) => {
+					// in its last minute the next one
+					const n = nn[0];
+					const ev = n?.now && n.now.start + n.now.duration > Date.now() / 1000 + 60 ? n.now : n?.next;
+					if (!ev) return notify(t('Keine laufende Sendung'));
+					go({ at: ev.start + ev.duration });
+				})
+				.catch(fail);
+		} else go(req);
+	};
+	if (standby) return null;
+	return (
+		<div className="wi-row wrap">
+			<span className="grow">
+				{t('Sleeptimer')}: {at ? t('Standby um {time}', { time: hhmm(at) }) : t('aus')}
+			</span>
+			<select value="" onChange={(e) => set(e.target.value)}>
+				<option value="">{t('Stellen …')}</option>
+				<option value="end">{t('Ende der Sendung')}</option>
+				{[15, 30, 45, 60, 90, 120].map((m) => (
+					<option key={m} value={m}>
+						{t('In {n} Minuten', { n: m })}
+					</option>
+				))}
+				{at && <option value="off">{t('Aus')}</option>}
+			</select>
+		</div>
+	);
 }
 
 /* the interface's colour theme and its sizes (module theme) */

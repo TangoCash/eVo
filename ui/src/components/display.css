@@ -283,6 +283,20 @@
 
 /* ------------------------------------------------------------- weather */
 
+.sleepat {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--f-lg);
+	font-weight: 600;
+}
+
+.sleepat__icon {
+	width: 1.75rem;
+	height: 1.75rem;
+	color: var(--c-accent-strong);
+}
+
 .weather {
 	display: flex;
 	align-items: center;

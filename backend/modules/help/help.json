@@ -119,6 +119,12 @@
 					},
 					{
 						"keys": [
+							"sleep"
+						],
+						"text": "Sleeptimer: Standby am Ende der Sendung oder nach einer Zeit"
+					},
+					{
+						"keys": [
 							"menu"
 						],
 						"text": "Startseite"
@@ -2310,6 +2316,12 @@
 							"power"
 						],
 						"text": "standby"
+					},
+					{
+						"keys": [
+							"sleep"
+						],
+						"text": "sleep timer: standby at the end of the programme or after a while"
 					},
 					{
 						"keys": [

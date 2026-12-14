@@ -1,3 +1,4 @@
+import { SleepTimer } from './components/SleepTimer';
 import { useEffect, useState } from 'react';
 import type { Backend } from './api/backend';
 import { NavProvider, useActions } from './nav/NavProvider';
@@ -43,6 +44,7 @@ function Shell() {
 	const { screen } = app;
 	const [standby, setStandby] = useState(false);
 	const [help, setHelp] = useState<string | null>(null);
+	const [sleep, setSleep] = useState(false);
 
 	// keys no screen took
 	useActions((e) => {
@@ -83,6 +85,9 @@ function Shell() {
 			case 'power':
 				setStandby(true);
 				return true;
+			case 'sleep':
+				setSleep(true);
+				return true;
 			case 'help':
 				if (!app.has('help')) return app.toast(t('Hilfe ist nicht verfügbar')), true;
 				setHelp(helpTopic(screen));
@@ -119,6 +124,7 @@ function Shell() {
 				/>
 			)}
 			<VideoModeConfirm />
+			{sleep && <SleepTimer onClose={() => setSleep(false)} />}
 			{help && <HelpOverlay topic={help} onClose={() => setHelp(null)} />}
 		</div>
 	);

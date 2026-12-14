@@ -1,6 +1,6 @@
 /* Non-interactive building blocks. */
 import { useEffect, useState, type ReactNode } from 'react';
-import { AlertTriangle, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Inbox, Sun, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Inbox, Sun, Volume1, Volume2, VolumeX, Moon } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Channel, Weather as WeatherData } from '../api/types';
 import { useApp } from '../lib/store';
@@ -148,6 +148,20 @@ export function Clock({ date }: { date?: boolean }) {
 		<span className="clock">
 			<span className="clock__time num">{hhmm(t / 1000)}</span>
 			{date && <span className="clock__date">{longDate(new Date(t))}</span>}
+		</span>
+	);
+}
+
+/* -------------------------------------------------------- sleep timer */
+
+/** the sleep timer's time, while it runs (the infobar) */
+export function SleepAt() {
+	const { sleepAt } = useApp();
+	if (!sleepAt) return null;
+	return (
+		<span className="sleepat" title={t('Sleeptimer')}>
+			<Moon className="sleepat__icon" strokeWidth={1.8} />
+			<span className="num">{hhmm(sleepAt)}</span>
 		</span>
 	);
 }

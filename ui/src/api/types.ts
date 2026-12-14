@@ -421,6 +421,8 @@ export interface SystemInfo {
 	update?: { available: boolean; version?: string };
 	/** the box is in standby */
 	standby?: boolean;
+	/** the sleep timer: standby at (Unix s) */
+	sleepAt?: number;
 	/** evod runs under start_evo and neutrino is installed: "switch to neutrino" works */
 	canSwitch?: boolean;
 }
@@ -450,6 +452,7 @@ export type ServerEvent =
 	| ({ type: 'weather' } & Weather)
 	/** a message to the viewer (module webif) */
 	| { type: 'message'; text: string }
+	| { type: 'sleep'; at: number | null; warn?: boolean }
 	| ({ type: 'cec' } & CecSettings)
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */

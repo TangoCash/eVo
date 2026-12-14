@@ -501,6 +501,18 @@ still where the last `time` event put it (compared against
 CLOCK_MONOTONIC). A clock set back by hand once threw the whole cache out
 as "beyond `days`"; with the guard the same test kept all 19,585 events.
 
+
+The sleep timer is the system module's too: `POST /api/system/sleep`
+{at | minutes | off} puts the box to standby at a time (within 24 h),
+`GET` gives it; event `sleep` {at} on a change and {at, warn: true} a
+minute before (the interface shows a notice), any standby ends it. The
+SLEEP key (KEY_SLEEP) opens components/SleepTimer.tsx: first the end of
+the programme on air (in its last minute the next one's), then 15–120
+minutes, off while it runs; the infobar shows a moon with the time. The
+web interface has the key and the timer in its box tab. Checked on the
+hd51: SLEEP, OK takes the end of the programme, the infobar shows it; a
+timer 70 s ahead warned, then the box went to standby (and CEC the
+television) and the timer was gone.
 ### Start: the eVo splash
 One look from the browser's start to live TV (ui/public/splash.css): the
 wordmark "eVo" (Inter 800, the V in the accent gradient) with a running bar,

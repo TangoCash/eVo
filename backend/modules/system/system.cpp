@@ -2,6 +2,9 @@
 //
 // - standby: POST /system/standby | /system/wakeup (or event standby-request
 //   {on} from another module) publishes "standby"
+// - sleep timer: GET|POST /system/sleep {at | minutes | off}: standby at a
+//   time; event "sleep" {at} on a change, {at, warn: true} a minute before;
+//   any standby ends it
 //   {on}; the dvb module stops live TV and frees its tuner, the frontpanel
 //   shows the clock, the interface a dark screen
 // - power: POST /system/{restart-ui|reboot|shutdown|neutrino} writes the
@@ -120,6 +123,7 @@ public:
 		running_ = true;
 		worker_ = std::thread([this] { runTime(); });
 		modeWorker_ = std::thread([this] { runMode(); });
+		sleepWorker_ = std::thread([this] { runSleep(); });
 		return true;
 	}
 
@@ -130,7 +134,10 @@ public:
 			running_ = false;
 			cv_.notify_all();
 			modeCv_.notify_all();
+			sleepCv_.notify_all();
 		}
+		if (sleepWorker_.joinable())
+			sleepWorker_.join();
 		if (worker_.joinable())
 			worker_.join();
 		if (modeWorker_.joinable())
@@ -338,12 +345,19 @@ private:
 
 	void setStandby(bool on)
 	{
+		bool hadSleep;
 		{
 			std::lock_guard<std::mutex> l(m_);
 			if (standby_ == on)
 				return;
 			standby_ = on;
+			// the sleep timer ends with any standby
+			hadSleep = on && sleepAt_;
+			if (hadSleep)
+				sleepAt_ = 0;
 		}
+		if (hadSleep)
+			publishSleep(0, false);
 		ctx_->log().info(on ? "Standby" : "Standby aus");
 		Json::Value e;
 		e["on"] = on;
@@ -386,10 +400,93 @@ private:
 		return Response::error(404, "unknown-action", "Unbekannte Aktion: " + action);
 	}
 
+	/* ------------------------------------------------------ sleep timer */
+
+	void publishSleep(time_t at, bool warn)
+	{
+		Json::Value e;
+		e["at"] = at ? Json::Value((Json::Int64)at) : Json::Value();
+		if (warn)
+			e["warn"] = true;
+		ctx_->events().publish("sleep", e);
+	}
+
+	Json::Value sleepJson()
+	{
+		std::lock_guard<std::mutex> l(m_);
+		Json::Value j;
+		j["at"] = sleepAt_ ? Json::Value((Json::Int64)sleepAt_) : Json::Value();
+		return j;
+	}
+
+	Response setSleep(const Json::Value &b)
+	{
+		time_t now = time(nullptr), at = 0;
+		if (b.get("off", false).asBool())
+			at = 0;
+		else if (b.isMember("at") && b["at"].isNumeric())
+			at = (time_t)b["at"].asInt64();
+		else if (b.isMember("minutes") && b["minutes"].isNumeric())
+			at = now + (time_t)b["minutes"].asInt() * 60;
+		else
+			return Response::error(400, "bad-request", "at, minutes oder off fehlt");
+		if (at && (at <= now || at > now + 24 * 3600))
+			return Response::error(400, "bad-time", "Die Zeit liegt nicht in den nächsten 24 Stunden");
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (standby_ && at)
+				return Response::error(409, "standby", "Die Box ist schon im Standby");
+			sleepAt_ = at;
+			sleepWarned_ = false;
+			sleepCv_.notify_all();
+		}
+		char t[16] = "";
+		if (at) {
+			struct tm tm;
+			localtime_r(&at, &tm);
+			strftime(t, sizeof t, "%H:%M", &tm);
+		}
+		ctx_->log().info(at ? std::string("Sleeptimer: Standby um ") + t : std::string("Sleeptimer aus"));
+		publishSleep(at, false);
+		return Response::json(sleepJson());
+	}
+
+	void runSleep()
+	{
+		std::unique_lock<std::mutex> l(m_);
+		while (running_) {
+			if (!sleepAt_) {
+				sleepCv_.wait(l);
+				continue;
+			}
+			time_t now = time(nullptr), at = sleepAt_;
+			if (now >= at) {
+				sleepAt_ = 0;
+				l.unlock();
+				ctx_->log().info("Sleeptimer abgelaufen");
+				publishSleep(0, false);
+				setStandby(true);
+				l.lock();
+				continue;
+			}
+			if (!sleepWarned_ && at - now <= 60) {
+				// a minute before: the interface says so
+				sleepWarned_ = true;
+				l.unlock();
+				publishSleep(at, true);
+				l.lock();
+				continue;
+			}
+			sleepCv_.wait_for(l, std::chrono::seconds(1));
+		}
+	}
+
 	/* --------------------------------------------------------- routes */
 
 	void routes(evo::Router &http)
 	{
+		http.add("GET", "/system/sleep", [this](const Request &) { return Response::json(sleepJson()); });
+		http.add("POST", "/system/sleep", [this](const Request &r) { return setSleep(r.body); });
 		http.add("POST", "/system/{action}", [this](const Request &r) { return power(r.params.at("action")); });
 		http.add("GET", "/system", [this](const Request &) { return Response::json(infoJson()); });
 		http.add("GET", "/settings/system", [this](const Request &) { return Response::json(settingsJson()); });
@@ -504,6 +601,8 @@ private:
 				j["update"]["version"] = update_["version"];
 		}
 		j["standby"] = standby_;
+		if (sleepAt_)
+			j["sleepAt"] = (Json::Int64)sleepAt_;
 		j["canSwitch"] = supervised_ && access("/etc/init.d/start_neutrino", X_OK) == 0;
 		j["supervised"] = supervised_;
 		j["clockSynced"] = clockSynced();
@@ -523,6 +622,12 @@ private:
 	int adapter_ = -1, demux_ = 0;
 	bool tdtWarned_ = false;
 	std::thread worker_;
+
+	// sleep timer, under m_
+	time_t sleepAt_ = 0; // 0: none
+	bool sleepWarned_ = false;
+	std::condition_variable sleepCv_;
+	std::thread sleepWorker_;
 
 	// video mode, under m_
 	std::condition_variable modeCv_;

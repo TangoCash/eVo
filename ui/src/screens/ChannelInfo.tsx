@@ -2,7 +2,7 @@
  * TMDB / TheTVDB on the programme that runs now. */
 import { KeyRound, Lock, Radio as RadioIcon, Signal as SignalIcon, Star } from 'lucide-react';
 import type { Current, EpgEvent, NowNext } from '../api/types';
-import { Badge, ChannelLogo, Clock, ColorKeys, Progress, Spinner, Weather } from '../components/display';
+import { Badge, ChannelLogo, Clock, ColorKeys, Progress, SleepAt, Spinner, Weather } from '../components/display';
 import { MetaCast, MetaFacts, MetaImage, ProviderMark, useMeta } from '../components/Meta';
 import { hhmm, minutes, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
@@ -21,6 +21,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 	return (
 		<div className={`infobar ${expanded ? 'infobar--expanded' : ''} ${meta && now ? 'infobar--meta' : ''}`}>
 			<div className="infobar__top">
+				<SleepAt />
 				<Weather place={false} />
 				<Clock date />
 			</div>

@@ -34,6 +34,7 @@ export type Action =
 	| 'pip'
 	| 'pipSwap'
 	| 'power'
+	| 'sleep'
 	| 'help'
 	| 'digit';
 

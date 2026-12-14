@@ -46,6 +46,8 @@ static const std::vector<std::string> WEBIF_ROUTES = {
 	"POST /api/system/restart-ui",
 	"POST /api/system/reboot",
 	"POST /api/system/shutdown",
+	"GET /api/system/sleep",
+	"POST /api/system/sleep",
 	"GET /api/tokens",
 	"POST /api/tokens",
 	"DELETE /api/tokens/*",

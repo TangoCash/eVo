@@ -550,6 +550,16 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Volume key to the television or AV receiver (setting volume). action: up, down, mute.',
 		answer: '204; 409 CEC off, 404 unknown action',
 	},
+	'GET /api/system/sleep': {
+		summary: 'The sleep timer.',
+		answer: '{ at: Unix s | null }',
+	},
+	'POST /api/system/sleep': {
+		summary: 'Set or end the sleep timer: standby at a time.',
+		body: { at: 'Unix s, within 24 h', minutes: 'from now (instead of at)', off: 'true: end it' },
+		answer: '{ at }; 400 no or bad time, 409 already in standby',
+		note: 'Event "sleep" {at} on a change, {at, warn: true} a minute before. Any standby ends it.',
+	},
 	'POST /api/system/{action}': {
 		summary: 'Power actions. action: standby, wakeup, update, restart-ui, reboot, shutdown, neutrino.',
 		answer: '204; 409 not under start_evo / no update, 404 unknown action',

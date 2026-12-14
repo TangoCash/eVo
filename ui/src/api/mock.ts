@@ -290,6 +290,7 @@ const THEMES: ThemeInfo[] = [
 ];
 // ?theme=<id> starts the mock in that theme
 let theme = new URLSearchParams(location.search).get('theme') ?? 'evo';
+let sleepAt: number | null = null;
 let cec: CecSettings = { enabled: true, tvOn: true, tvOff: true, followTv: true, volume: 'box' };
 const themeMods: Record<string, { text: number; titles: number }> = {};
 const themeState = (): ThemeSettings => ({
@@ -634,6 +635,12 @@ export function createMock(): Backend {
 			return delay({ lang, topics: { ...all.de.topics, ...(all[lang]?.topics ?? {}) } });
 		},
 		themeSettings: () => delay(themeState()),
+		sleepTimer: () => delay({ at: sleepAt }),
+		async setSleep(x) {
+			sleepAt = x.off ? null : (x.at ?? Math.floor(Date.now() / 1000) + (x.minutes ?? 0) * 60);
+			emit({ type: 'sleep', at: sleepAt });
+			return delay({ at: sleepAt });
+		},
 		cecSettings: () => delay({ ...cec }),
 		async setCec(c) {
 			cec = { ...cec, ...c };

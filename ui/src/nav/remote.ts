@@ -69,6 +69,7 @@ const byCode: Record<number, Action> = {
 	407: 'pipSwap', // KEY_NEXT
 	138: 'help', // KEY_HELP
 	116: 'power', // KEY_POWER
+	142: 'sleep', // KEY_SLEEP
 	356: 'power', // KEY_POWER2
 	// desktop keyboard letters, as in keys.ts
 	34: 'guide', // KEY_G

@@ -44,6 +44,8 @@ interface AppState {
 	toasts: Toast[];
 	/** the box is in standby (system module, event "standby") */
 	standby: boolean;
+	/** the sleep timer: standby at (Unix s), null = none (system module) */
+	sleepAt: number | null;
 	/** picture in picture (module pip); null without it */
 	pip: PipState | null;
 	/** an HbbTV application is open: evo-browser shows it in a view of its
@@ -126,6 +128,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [volumeTick, setVolumeTick] = useState(0);
 	const [toasts, setToasts] = useState<Toast[]>([]);
 	const [standby, setStandby] = useState(false);
+	const [sleepAt, setSleepAt] = useState<number | null>(null);
+	useEffect(() => {
+		api.sleepTimer().then((s) => setSleepAt(s.at), () => undefined);
+	}, [api]);
 	const [pip, setPip] = useState<PipState | null>(null);
 	const [hbbtv, setHbbtv] = useState(false);
 	const [weather, setWeather] = useState<Weather | null>(null);
@@ -204,7 +210,10 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			}
 			// the box plays the channel again after a playback (event zap)
 			else if (e.type === 'playback' && !e.active && e.reason === 'ended') toast(e.title ? t('{title} ist zu Ende', { title: e.title }) : t('Wiedergabe ist zu Ende'));
-			else if (e.type === 'standby') {
+			else if (e.type === 'sleep') {
+				setSleepAt(e.at);
+				if (e.warn) toast(t('Sleeptimer: Standby in einer Minute'));
+			} else if (e.type === 'standby') {
 				setStandby(e.on);
 				// standby lands in live TV; waking up shows the infobar there
 				if (e.on) setStack([{ name: 'tv' }]);
@@ -380,6 +389,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			volumeTick,
 			toasts,
 			standby,
+			sleepAt,
 			pip,
 			hbbtv,
 			startHbbtv,
@@ -409,7 +419,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			},
 			lang,
 		}),
-		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, weather, toast, loadNowNext],
+		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, sleepAt, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, weather, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
