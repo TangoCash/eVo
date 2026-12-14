@@ -908,10 +908,14 @@ brass plate with ink instead of the white fill. Fonts from Google Fonts
 (OFL, Special Elite Apache 2.0): Cinzel Decorative for large titles (in a
 brass gradient), Cinzel for headings, labels and tiles, Libre Baskerville
 for the text, Special Elite (typewriter) for the clock and numbers.
-Moving parts on Home, transforms only and only on a change of focus (the
-box paints without the GPU): each tile has a gear train (::before,
-::after) whose gears turn against each other when it takes the focus and
-push its icon across; a rack under the tiles moves with the focused tile
+Its own layout on Home: the tiles' icons sit in brass portholes with the
+label below, a copper steam pipe with flanges and a valve wheel runs
+between the logo and the weather, the clock and the page titles are on
+riveted nameplates, the favourites are riveted plates. Moving parts,
+transforms only and only on a change of focus (the box paints without the
+GPU): each tile has a gear train (::before, ::after) whose gears turn
+against each other when it takes the focus while its porthole spins once
+like a valve wheel; the pipe's valve wheel turns with the tiles; a rack under the tiles moves with the focused tile
 and the gear before the logo turns with it (`.home:has(.tile:nth-child(n):focus)`,
 WPE has :has()); the logo's gear winds up once when Home opens.
 

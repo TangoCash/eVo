@@ -1078,12 +1078,12 @@ html[data-theme='steampunk'] .tile:focus::after {
 
 html[data-theme='steampunk'] .tile__icon {
 	transition:
-		transform 0.7s var(--ease-out),
+		transform 0.9s var(--ease-out),
 		color var(--t-med) var(--ease);
 }
 
 html[data-theme='steampunk'] .tile:focus .tile__icon {
-	transform: translateX(2rem) rotate(-8deg);
+	transform: translateY(-0.25rem) rotate(360deg);
 }
 
 /* a rack under the tiles: it moves along with the focus */
@@ -2287,4 +2287,160 @@ html[data-theme='neutrino'] .clist__preview-now p {
 
 html[data-theme='neutrino'] .clist__preview-next {
 	border-top-color: var(--nt-line);
+}
+
+/* ------------------------------------------------- more brass (home and pages) */
+
+/* the tiles: a porthole gauge in the middle, the label below it; the
+   porthole spins once like a valve wheel when the tile takes the focus */
+html[data-theme='steampunk'] .tile {
+	align-items: center;
+	text-align: center;
+	padding: var(--s-4) var(--s-3) var(--s-3);
+}
+
+html[data-theme='steampunk'] .tile__icon {
+	box-sizing: border-box;
+	width: 4.5rem;
+	height: 4.5rem;
+	padding: 1.05rem;
+	margin-bottom: var(--s-3);
+	border-radius: 50%;
+	color: var(--c-accent-strong);
+	background:
+		radial-gradient(circle at 36% 30%, rgba(255, 240, 200, 0.28) 0, rgba(255, 240, 200, 0) 38%),
+		radial-gradient(circle at 50% 50%, #241811 0%, #0d0806 100%);
+	box-shadow:
+		0 0 0 0.25rem #c99a4e,
+		0 0 0 0.3125rem #5e4420,
+		0 0 0 0.4375rem rgba(233, 199, 133, 0.35),
+		0 0.35rem 0.6rem 0.3rem rgba(0, 0, 0, 0.55),
+		inset 0 0.3rem 0.7rem rgba(0, 0, 0, 0.85);
+	filter: none;
+}
+
+/* focused: the porthole lit from inside, its ring polished */
+html[data-theme='steampunk'] .tile:focus .tile__icon {
+	color: #ffe7a8;
+	background:
+		radial-gradient(circle at 36% 30%, rgba(255, 240, 200, 0.35) 0, rgba(255, 240, 200, 0) 38%),
+		radial-gradient(circle at 50% 55%, #6a3a12 0%, #1d0f06 100%);
+	box-shadow:
+		0 0 0 0.25rem #f3d79a,
+		0 0 0 0.3125rem #5e4420,
+		0 0 1.25rem 0.3rem rgba(255, 196, 96, 0.45),
+		inset 0 0.3rem 0.7rem rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme='steampunk'] .tile__label,
+html[data-theme='steampunk'] .tile__hint {
+	white-space: nowrap;
+}
+
+/* a copper steam pipe across the top of Home, with flanges and a valve
+   wheel; between the logo and the weather */
+html[data-theme='steampunk'] .home__top::before {
+	content: '';
+	position: absolute;
+	left: 13rem;
+	right: 38rem;
+	top: 50%;
+	height: 0.875rem;
+	margin-top: -0.4375rem;
+	pointer-events: none;
+	background:
+		/* flanges */
+		repeating-linear-gradient(90deg, transparent 0 11rem, #5e3a1c 11rem 11.25rem, #e3a06d 11.25rem 11.5rem, #8c4a26 11.5rem 11.875rem, transparent 11.875rem 12rem),
+		/* the round pipe */
+		linear-gradient(180deg, #f0b98a 0%, #c0703f 35%, #8c4a26 75%, #5a2c14 100%);
+	border-radius: 0.4375rem;
+	box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.6);
+	overflow: visible;
+}
+
+html[data-theme='steampunk'] .home__top::after {
+	content: '';
+	position: absolute;
+	left: calc(13rem + (100% - 51rem) / 2 - 1.75rem);
+	top: 50%;
+	width: 3.5rem;
+	height: 3.5rem;
+	margin-top: -1.75rem;
+	pointer-events: none;
+	border-radius: 50%;
+	background:
+		radial-gradient(circle, #2a1b11 0 0.55rem, #c99a4e 0.6rem 0.85rem, transparent 0.9rem),
+		conic-gradient(from 0deg, transparent 0 10deg, #c99a4e 10deg 20deg, transparent 20deg 70deg, #c99a4e 70deg 80deg, transparent 80deg 130deg, #c99a4e 130deg 140deg, transparent 140deg 190deg, #c99a4e 190deg 200deg, transparent 200deg 250deg, #c99a4e 250deg 260deg, transparent 260deg 310deg, #c99a4e 310deg 320deg, transparent 320deg 360deg);
+	-webkit-mask: radial-gradient(circle, #000 0 1.45rem, transparent 1.5rem);
+	mask: radial-gradient(circle, #000 0 1.45rem, transparent 1.5rem);
+	box-shadow: inset 0 0 0 0.25rem #c99a4e;
+	filter: drop-shadow(0 0.2rem 0.25rem rgba(0, 0, 0, 0.7));
+	transition: transform 0.9s var(--ease-out);
+}
+
+/* the valve wheel turns with the tiles, the other way than the logo's gear */
+html[data-theme='steampunk'] .home:has(.tile:nth-child(1):focus) .home__top::after {
+	transform: rotate(-60deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(2):focus) .home__top::after {
+	transform: rotate(-120deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(3):focus) .home__top::after {
+	transform: rotate(-180deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(4):focus) .home__top::after {
+	transform: rotate(-240deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(5):focus) .home__top::after {
+	transform: rotate(-300deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(6):focus) .home__top::after {
+	transform: rotate(-360deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(7):focus) .home__top::after {
+	transform: rotate(-420deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(8):focus) .home__top::after {
+	transform: rotate(-480deg);
+}
+html[data-theme='steampunk'] .home:has(.tile:nth-child(9):focus) .home__top::after {
+	transform: rotate(-540deg);
+}
+
+/* the clock on a riveted brass nameplate */
+html[data-theme='steampunk'] .clock {
+	position: relative;
+	padding: var(--s-2) var(--s-5) var(--s-2) var(--s-5);
+	border-radius: var(--r-md);
+	background:
+		var(--sp-rivet) 0.45rem 0.45rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.45rem) 0.45rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.45rem calc(100% - 0.45rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.45rem) calc(100% - 0.45rem) / 0.6rem 0.6rem no-repeat,
+		linear-gradient(180deg, #33241a 0%, #1c130d 100%);
+	box-shadow: var(--sp-bezel), 0 0.4rem 1rem rgba(0, 0, 0, 0.55);
+}
+
+/* page titles on a nameplate */
+html[data-theme='steampunk'] .phead__title {
+	padding: var(--s-2) var(--s-5);
+	border-radius: var(--r-md);
+	background:
+		var(--sp-rivet) 0.45rem 0.45rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.45rem) 0.45rem / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) 0.45rem calc(100% - 0.45rem) / 0.6rem 0.6rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.45rem) calc(100% - 0.45rem) / 0.6rem 0.6rem no-repeat,
+		linear-gradient(180deg, #33241a 0%, #1c130d 100%);
+	box-shadow: var(--sp-bezel), 0 0.4rem 1rem rgba(0, 0, 0, 0.55);
+}
+
+/* the favourites as small riveted plates */
+html[data-theme='steampunk'] .fcard {
+	background:
+		var(--sp-rivet) 0.4rem 0.4rem / 0.55rem 0.55rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.4rem) 0.4rem / 0.55rem 0.55rem no-repeat,
+		var(--sp-rivet) 0.4rem calc(100% - 0.4rem) / 0.55rem 0.55rem no-repeat,
+		var(--sp-rivet) calc(100% - 0.4rem) calc(100% - 0.4rem) / 0.55rem 0.55rem no-repeat,
+		linear-gradient(180deg, #2c1f15 0%, #1a110b 100%);
+	box-shadow: var(--sp-bezel);
 }
