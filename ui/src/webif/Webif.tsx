@@ -17,14 +17,15 @@ import {
 	type LucideIcon,
 } from 'lucide-react';
 import { ApiError, type Backend } from '../api/backend';
-import type { Channel, Current, ThemeChange, ThemeSettings, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
+import type { Channel, Current, EpgEvent, NowNext, Recording, SystemInfo, Timer, Tuner } from '../api/types';
 import { bytes, dayLabel, hhmm, minutes, progress, shortDate } from '../lib/format';
 import { setLang, t } from '../lib/i18n';
 import { ApiHelp } from './ApiHelp';
 import { GuidePane } from './Guide';
+import { SettingsPane } from './Settings';
 import { BouquetSelect, useBouquets } from './picker';
 
-type Tab = 'remote' | 'channels' | 'guide' | 'timers' | 'recordings' | 'box' | 'api';
+type Tab = 'remote' | 'channels' | 'guide' | 'timers' | 'recordings' | 'box' | 'settings' | 'api';
 const TABS: { id: Tab; label: string }[] = [
 	{ id: 'remote', label: 'Fernbedienung' },
 	{ id: 'channels', label: 'Sender' },
@@ -32,6 +33,7 @@ const TABS: { id: Tab; label: string }[] = [
 	{ id: 'timers', label: 'Timer' },
 	{ id: 'recordings', label: 'Aufnahmen' },
 	{ id: 'box', label: 'Box' },
+	{ id: 'settings', label: 'Einstellungen' },
 	{ id: 'api', label: 'API' },
 ];
 
@@ -68,7 +70,7 @@ async function call<T = unknown>(base: string, method: string, path: string, bod
 const needsLogin = (e: unknown) => e instanceof ApiError && e.status === 401 && e.code === 'login';
 
 export function Webif({ api, base }: Props) {
-	const [tab, setTab] = useState<Tab>(() => (TABS.find((x) => '#' + x.id === location.hash)?.id ?? 'remote'));
+	const [tab, setTab] = useState<Tab>(() => (TABS.find((x) => location.hash.split('/')[0] === '#' + x.id)?.id ?? 'remote'));
 	const [, setLangTick] = useState(0);
 	const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
 	const [current, setCurrent] = useState<Current | null>(null);
@@ -179,6 +181,7 @@ export function Webif({ api, base }: Props) {
 				{tab === 'timers' && <TimersPane api={api} notify={notify} fail={fail} />}
 				{tab === 'recordings' && <RecordingsPane api={api} notify={notify} fail={fail} />}
 				{tab === 'box' && <BoxPane api={api} base={base} current={current} user={user ?? null} notify={notify} fail={fail} />}
+				{tab === 'settings' && <SettingsPane api={api} notify={notify} fail={fail} />}
 				{tab === 'api' && <ApiHelp base={base} />}
 			</main>
 			{loginOpen && (
@@ -795,7 +798,6 @@ function BoxPane({
 					<button onClick={send}>{t('Senden')}</button>
 				</div>
 			</section>
-			<ThemeCard api={api} notify={notify} fail={fail} />
 			<AccessCard base={base} user={user} notify={notify} fail={fail} />
 			<section className="wi-card">
 				<h2>{t('Ein/Aus')}</h2>
@@ -936,52 +938,6 @@ function SleepRow({ api, standby, notify, fail }: { api: Backend; standby: boole
 				{at && <option value="off">{t('Aus')}</option>}
 			</select>
 		</div>
-	);
-}
-
-/* the interface's colour theme and its sizes (module theme) */
-function ThemeCard({ api, notify, fail }: { api: Backend; notify: (s: string) => void; fail: (e: unknown) => void }) {
-	const [ts, setTs] = useState<ThemeSettings | null>(null);
-	const load = useCallback(() => api.themeSettings().then(setTs).catch(() => setTs(null)), [api]);
-	useEffect(() => {
-		load();
-		// changed on the TV or elsewhere
-		return api.subscribe((e) => e.type === 'theme' && load());
-	}, [api, load]);
-	if (!ts) return null;
-	const change = (c: ThemeChange, done?: string) =>
-		api.setTheme(c)
-			.then((n) => {
-				setTs(n);
-				if (done) notify(done);
-			})
-			.catch(fail);
-	const { min, max, step } = ts.limits;
-	const size = (label: string, key: 'text' | 'titles') => (
-		<label className="wi-size">
-			<span>{t(label)}</span>
-			<input type="range" min={min} max={max} step={step} value={ts[key]} onChange={(e) => setTs({ ...ts, [key]: Number(e.target.value) })} onPointerUp={() => change({ [key]: ts[key] })} onKeyUp={() => change({ [key]: ts[key] })} />
-			<span className="dim">{ts[key]} %</span>
-		</label>
-	);
-	return (
-		<section className="wi-card">
-			<h2>{t('Farbschema')}</h2>
-			<div className="wi-themes">
-				{ts.themes.map((th) => (
-					<button key={th.id} className={'wi-theme' + (th.id === ts.theme ? ' on' : '')} title={t(th.hint)} onClick={() => th.id !== ts.theme && change({ theme: th.id }, t('Farbschema: {name}', { name: th.title }))}>
-						<span className="wi-theme__sw">
-							{th.colors.map((c) => (
-								<i key={c} style={{ background: c }} />
-							))}
-						</span>
-						{th.title}
-					</button>
-				))}
-			</div>
-			{size('Text', 'text')}
-			{size('Überschriften', 'titles')}
-		</section>
 	);
 }
 

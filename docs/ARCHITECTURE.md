@@ -1101,8 +1101,13 @@ into the remote's input device, so evo-browser takes it like a real press;
 record; TV, Radio or the provider lists), the programme guide (a grid of a
 list's channels, 4 hours, starting with the list of the channel on air:
 the first own list with it, else its provider's, else all), timers,
-recordings, the box (status, tuners, a message to the TV, colour scheme
-and sizes, power), access (tokens, password) and the API help (every route from
+recordings, the box (status, tuners, a message to the TV, power), access
+(tokens, password), the settings (`webif/Settings.tsx`, `webif/settings/`:
+the TV interface's sections as forms, shown as the modules offer them —
+reception with tuner setup, scan and IPTV playlists, channel lists,
+programme guide, film & series info, decryption, picture & sound with the
+box's /proc/stb settings and CEC, colour scheme, system with network,
+updates and power, info with the modules) and the API help (every route from
 `GET /api/routes`, described in `webif/apidoc.ts` — keep that in step
 with the routes).
 
