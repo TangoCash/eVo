@@ -892,6 +892,25 @@ interface ApiToken {
 	hint: string;
 }
 
+/* copying on an http page: a selected text field and execCommand */
+function copyByCommand(text: string): boolean {
+	const ta = document.createElement('textarea');
+	ta.value = text;
+	ta.setAttribute('readonly', '');
+	ta.style.position = 'fixed';
+	ta.style.opacity = '0';
+	document.body.appendChild(ta);
+	ta.select();
+	let ok = false;
+	try {
+		ok = document.execCommand('copy');
+	} catch {
+		ok = false;
+	}
+	ta.remove();
+	return ok;
+}
+
 /* API tokens for port 8090 (an MCP server, scripts) and the password */
 function AccessCard({ base, user, notify, fail }: { base: string; user: string | null; notify: (s: string) => void; fail: (e: unknown) => void }) {
 	const [tokens, setTokens] = useState<ApiToken[]>([]);
@@ -924,11 +943,16 @@ function AccessCard({ base, user, notify, fail }: { base: string; user: string |
 			})
 			.catch(fail);
 	};
-	const copy = (text: string) =>
-		navigator.clipboard?.writeText(text).then(
-			() => notify(t('Kopiert')),
-			() => notify(t('Kopieren geht hier nicht – bitte markieren')),
-		);
+	const copy = (text: string) => {
+		const done = (ok: boolean) => notify(ok ? t('Kopiert') : t('Kopieren geht hier nicht – bitte markieren'));
+		// navigator.clipboard exists on https and localhost only; the box is http
+		if (navigator.clipboard && window.isSecureContext) {
+			navigator.clipboard.writeText(text).then(
+				() => done(true),
+				() => done(copyByCommand(text)),
+			);
+		} else done(copyByCommand(text));
+	};
 	const setPassword = () => {
 		if (pw.a !== pw.b) return notify(t('Die Passwörter sind verschieden'));
 		call(base, 'PUT', '/api/login', { password: pw.a })
