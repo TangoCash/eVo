@@ -1098,16 +1098,40 @@ back to neutrino's place, `{disabled: true}` turns it off). HTTP(S) for
 iptv, weather and metadata goes through `lib/fetch` (libcurl, gzip,
 size limit, the image's CA bundle).
 
-### CI slots: the ca-ci module (slot detection only)
+### CI slots: the ca-ci module
 Finds the common interface slots (`/dev/ci0`…) and whether a CAM is in
 them, as libstb-hal's `common/ca_ci.cpp` does: reset (`ioctl 0`), a CAM
-answers with its first TPDU (POLLIN); POLLPRI means a module came or
-went. `GET /api/ca/ci` → `[{slot, present, ready, name?}]`, event `ci`.
-The EN 50221 stack (sessions, application info, CA manager, MMI, CI+ —
-libstb-hal's `libdvbci`, ~5000 lines tied to neutrino) is not ported:
-`ready` stays false and nothing is descrambled through a CAM. The hd51
-test box has no CAM (checked with a probe: no answer after a reset), so
-neither presence nor the stack could be tried with a module.
+starts talking (POLLIN); POLLPRI means a module came or went. The driver
+does the link and transport layers: a `read()` is one SPDU, each `write()`
+one (sent on POLLOUT).
+
+`en50221.cpp` is the EN 50221 stack after libstb-hal's `libdvbci`
+(enigma2's), host-tested in `ci_test` with a simulated CAM: session layer,
+resource manager (offers resource manager, application information, CA
+support, date-time, MMI), application info (the CAM's name, enter_menu),
+CA support (ca_info → CAIDs, ca_pmt), date-time (the box's local offset)
+and high-level MMI (menus, lists, enquiries, close). CI+ (content control,
+its certificates and keys) is left out: a CI+ CAM runs as plain CI or
+refuses.
+
+Descrambling, live TV only: from the dvb module's `pmt` event, when the
+CAM is ready and `mode` (ca-ci.json) allows it — `auto`: the service
+carries one of the CAM's CAIDs, `always`: every scrambled service, `off` —
+the tuner's transport stream is led through the slot
+(`/proc/stb/tsmux/ci<n>_input` = the tuner's letter, `input<tuner>` =
+`CI<n>`, as libstb-hal's setSource/setInputSource) and the CAM gets the
+CA PMT (`lib/capmt` with `ci`: without the softcam descriptors 0x81–0x86;
+ONLY, ok_descrambling). Another service, live TV ending or the CAM going
+away puts the input back; inputs left on a CI are reset at start.
+Recordings and picture in picture stay with the softcam.
+
+API: `GET /api/ca/ci` → `[{slot, present, ready, name?, caids?, routed?,
+mmi?}]`, `POST /api/ca/ci/{slot}/menu|answer|enquiry|close|reset`,
+`GET|PUT /api/settings/ci` {mode}, event `ci` {slots} (also when the CAM
+opens a menu by itself). The interface shows a menu over everything
+(`components/CiMenu.tsx`; BACK a level up, EXIT closes), a question with
+the on-screen keyboard; the web interface in Einstellungen →
+Entschlüsselung. Untested with a CAM: the hd51 test box has none.
 
 ### Updates: the update module
 evo updates itself the way neutrino-images ships addons. The buildsystem

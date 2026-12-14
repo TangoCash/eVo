@@ -121,14 +121,16 @@ std::vector<uint8_t> buildCaPmt(const std::vector<uint8_t> &s, const CaPmtParams
 	// descriptors behind the ca_pmt_cmd_id
 	std::vector<uint8_t> prog;
 	prog.push_back(p.cmdId);
-	prog.insert(prog.end(), {0x81, 0x08});
-	put32(prog, p.dvbNamespace);
-	put16(prog, p.tsid);
-	put16(prog, p.onid);
-	prog.insert(prog.end(), {0x82, 0x02, (uint8_t)(1u << (p.demux & 7)), (uint8_t)p.demux});
-	prog.insert(prog.end(), {0x83, 0x01, (uint8_t)p.adapter});
-	prog.insert(prog.end(), {0x84, 0x02, (uint8_t)(p.pmtPid >> 8), (uint8_t)(p.pmtPid & 0xff)});
-	prog.insert(prog.end(), {0x86, 0x01, (uint8_t)p.demux});
+	if (!p.ci) {
+		prog.insert(prog.end(), {0x81, 0x08});
+		put32(prog, p.dvbNamespace);
+		put16(prog, p.tsid);
+		put16(prog, p.onid);
+		prog.insert(prog.end(), {0x82, 0x02, (uint8_t)(1u << (p.demux & 7)), (uint8_t)p.demux});
+		prog.insert(prog.end(), {0x83, 0x01, (uint8_t)p.adapter});
+		prog.insert(prog.end(), {0x84, 0x02, (uint8_t)(p.pmtPid >> 8), (uint8_t)(p.pmtPid & 0xff)});
+		prog.insert(prog.end(), {0x86, 0x01, (uint8_t)p.demux});
+	}
 	size_t pil = ((s[10] & 0x0f) << 8) | s[11];
 	if (12 + pil > end)
 		return {};

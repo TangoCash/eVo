@@ -131,6 +131,16 @@ static void testCaPmt()
 
 	CHECK(buildCaPmt(Bytes{0x00, 0xb0, 0x05}, p).empty());
 
+	// for a CI module: cmd id and the CA descriptor only
+	p.demux = 0;
+	p.ci = true;
+	a = buildCaPmt(s, p);
+	CHECK_EQ((size_t)a[3], a.size() - 4);
+	CHECK_EQ(((a[4 + 4] & 0x0f) << 8 | a[4 + 5]), 1 + 6);
+	CHECK_EQ(a[4 + 6], 0x01);
+	CHECK_EQ(a[4 + 7], 0x09);
+	p.ci = false;
+
 	CHECK(caSystemName(0x1830) == "Nagravision");
 	CHECK(caSystemName(0x098c) == "Videoguard");
 	CHECK(caSystemName(0x4b64).empty());

@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -114,6 +114,14 @@ export interface Backend {
 	softcams(): Promise<Softcam[]>;
 	softcam(id: string, action: 'start' | 'stop' | 'restart' | 'activate'): Promise<Softcam[]>;
 	ciSlots(): Promise<CiSlot[]>;
+	/** the CAM's main menu, close its menu, reset the slot */
+	ciAction(slot: number, action: 'menu' | 'close' | 'reset'): Promise<CiSlot[]>;
+	/** a menu entry (1…n) or back (0) */
+	ciAnswer(slot: number, choice: number): Promise<CiSlot[]>;
+	/** the answer to the CAM's question; null: cancelled */
+	ciEnquiry(slot: number, text: string | null): Promise<CiSlot[]>;
+	ciSettings(): Promise<CiSettings>;
+	setCiSettings(s: Partial<CiSettings>): Promise<CiSettings>;
 
 	// metadata (TMDB / TVDB, docs/ARCHITECTURE.md "Metadata")
 	/** best match, or null (nothing found, or no provider set up) */

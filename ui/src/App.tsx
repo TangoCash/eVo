@@ -17,6 +17,7 @@ import { Favorites } from './screens/Favorites';
 import { IPTVManager } from './screens/IPTVManager';
 import { Settings } from './screens/Settings';
 import { HelpOverlay, helpTopic } from './components/Help';
+import { CiMenu } from './components/CiMenu';
 import { t } from './lib/i18n';
 import './App.css';
 
@@ -124,6 +125,7 @@ function Shell() {
 				/>
 			)}
 			<VideoModeConfirm />
+			<CiMenu />
 			{sleep && <SleepTimer onClose={() => setSleep(false)} />}
 			{help && <HelpOverlay topic={help} onClose={() => setHelp(null)} />}
 		</div>

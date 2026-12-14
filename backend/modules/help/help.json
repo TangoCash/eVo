@@ -1687,7 +1687,7 @@
 			},
 			"settings/decryption": {
 				"title": "Entschlüsselung",
-				"text": "Softcams und CI-Module. OK auf einer Softcam: starten, stoppen, neu starten oder aktivieren.",
+				"text": "Softcams und CI-Module. OK auf einer Softcam: starten, stoppen, neu starten oder aktivieren. OK auf einem bereiten CI-Modul öffnet sein Menü; darunter steht, wann das Modul entschlüsselt.",
 				"keys": [
 					{
 						"keys": [
@@ -2120,6 +2120,42 @@
 							"back"
 						],
 						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"ci/menu": {
+				"title": "CI-Modul",
+				"text": "Das Menü oder eine Meldung des CI-Moduls. Manche Module öffnen es selbst, etwa wenn ein Sender nicht freigeschaltet ist.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Eintrag wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Eintrag öffnen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "eine Ebene zurück"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "Menü schließen"
 					},
 					{
 						"keys": [
@@ -3975,7 +4011,7 @@
 			},
 			"settings/decryption": {
 				"title": "Decryption",
-				"text": "Softcams and CI modules. OK on a softcam: start, stop, restart or activate it.",
+				"text": "Softcams and CI modules. OK on a softcam: start, stop, restart or activate. OK on a ready CI module opens its menu; below it, when the module descrambles.",
 				"keys": [
 					{
 						"keys": [
@@ -4408,6 +4444,42 @@
 							"back"
 						],
 						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"ci/menu": {
+				"title": "CI module",
+				"text": "The menu or a message of the CI module. Some modules open it themselves, for instance when a channel is not entitled.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose an entry"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "open the entry"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "one level back"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "close the menu"
 					},
 					{
 						"keys": [

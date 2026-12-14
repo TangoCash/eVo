@@ -1,5 +1,6 @@
-# common interface slots (/dev/ciN): which slots there are and whether a CAM
-# is in them — no EN 50221 stack yet, nothing is descrambled through a CAM
-ca-ci_SRCS   := ci.cpp
+# common interface slots (/dev/ciN): the EN 50221 stack (CAM name, CAIDs,
+# menus) and live TV descrambled through the CAM; no CI+
+ca-ci_SRCS   := en50221.cpp ci.cpp
+ca-ci_SHARED := capmt
 ca-ci_CFLAGS :=
 ca-ci_LIBS   := -lpthread

@@ -81,7 +81,7 @@ Rules:
 | `iptv` | player, channels | dvb | `iptv` | libcurl; lib fetch |
 | `epg` | – | channels | `epg` | own cache file; lib demux, eit |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
-| `ca-ci` | dvb | – | `ci` | – (slot detection only) |
+| `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
 | `system` | – | – | `standby`, `power` | – (standby, power actions, time from the TDT); lib demux, eit |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
@@ -132,7 +132,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `iptv` | M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title, VLC/Kodi options), logos cached, playback, zap between IPTV and DVB, XMLTV addresses to the epg module | recording IPTV channels; neutrino's webtv XML lists |
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache, XMLTV (gzip, tvg-id/name matching) | |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
-| `ca-ci` | CI slots detected and shown | the EN 50221 stack (CAM menus, descrambling) |
+| `ca-ci` | CI slots, the EN 50221 stack (CAM name, CAIDs, menus and questions), live TV descrambled through the CAM (auto/always/off) | CI+; recordings and PIP through the CAM; untested with a CAM |
 | `frontpanel` | hd51 OLED text and LCD brightness | other boxes' displays |
 | `system` | standby, reboot/shutdown, time from the TDT, the HDMI video mode (auto from the TV, 30 s to confirm a change; evo-browser follows with 1920x1080 at 1080i/p) | other refresh rates than 50 Hz; the plane map at 1080p unmeasured |
 | `recordings` | DVB recordings and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP | recording IPTV channels; timeshift; cutting; following a moved programme by its event id |

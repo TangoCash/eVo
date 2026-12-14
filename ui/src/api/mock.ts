@@ -11,6 +11,8 @@ import { ApiError, type Backend } from './backend';
 import helpTexts from '../../../backend/modules/help/help.json';
 import type {
 	AitState,
+	CiSettings,
+	CiSlot,
 	ThemeInfo,
 	ThemeSettings,
 	Bouquet,
@@ -574,6 +576,9 @@ let system: SystemSettings = {
 	zapDigitsSeconds: 2,
 };
 
+// a CAM in slot 1 (mock): its menu and a PIN question
+let ciSlots: CiSlot[] = [{ slot: 0, present: true, ready: true, name: 'AlphaCrypt Classic', caids: ['0500', '1702'] }];
+let ciSettings: CiSettings = { mode: 'auto' };
 let epgSettings: EpgSettings = { sources: { dvb: true, xmltv: true }, xmltvUrls: ['https://example.invalid/epg.xml.gz'], days: 7, updateHours: 12, updated: now() - 3 * HOUR };
 
 let network: NetworkConfig = { interface: 'eth0', dhcp: true, address: '192.168.178.65', netmask: '255.255.255.0', gateway: '192.168.178.1', dns: ['192.168.178.1'], hostname: 'hd51', mac: '00:1D:EC:0C:4A:22', connected: true };
@@ -949,7 +954,31 @@ export function createMock(): Backend {
 			});
 			return delay(softcams, 600);
 		},
-		ciSlots: () => delay([{ slot: 0, present: false, ready: false }]),
+		ciSlots: () => delay(ciSlots),
+		async ciAction(slot, action) {
+			ciSlots = ciSlots.map((s) =>
+				s.slot !== slot ? s : action === 'menu' ? { ...s, mmi: { type: 'menu' as const, title: 'AlphaCrypt', subtitle: 'Hauptmenü', bottom: 'OK: auswählen', items: ['Modul-Info', 'Kartenstatus', 'Jugendschutz-PIN ändern'] } } : { ...s, mmi: undefined },
+			);
+			emit({ type: 'ci', slots: ciSlots });
+			return delay(ciSlots);
+		},
+		async ciAnswer(slot, choice) {
+			ciSlots = ciSlots.map((s) =>
+				s.slot !== slot ? s : choice === 3 ? { ...s, mmi: { type: 'enquiry' as const, text: 'Alte PIN eingeben', blind: true, length: 4 } } : { ...s, mmi: undefined },
+			);
+			emit({ type: 'ci', slots: ciSlots });
+			return delay(ciSlots);
+		},
+		async ciEnquiry(slot) {
+			ciSlots = ciSlots.map((s) => (s.slot !== slot ? s : { ...s, mmi: undefined }));
+			emit({ type: 'ci', slots: ciSlots });
+			return delay(ciSlots);
+		},
+		ciSettings: () => delay(ciSettings),
+		async setCiSettings(s) {
+			ciSettings = { ...ciSettings, ...s };
+			return delay(ciSettings);
+		},
 
 		async meta(q) {
 			const key = q.recordingId ?? q.path;

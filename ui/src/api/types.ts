@@ -206,12 +206,28 @@ export interface Softcam {
 	webif?: string;
 }
 
+/** what a CAM shows (EN 50221 MMI): a menu or list, or a question */
+export type CiMmi =
+	| { type: 'menu' | 'list'; title: string; subtitle: string; bottom: string; items: string[] }
+	| { type: 'enquiry'; text: string; blind: boolean; length: number };
+
 export interface CiSlot {
 	slot: number;
 	present: boolean;
 	name?: string;
 	ready: boolean;
 	ciPlus?: boolean;
+	/** the CAM's CA systems ("0500", …) */
+	caids?: string[];
+	/** the live channel it descrambles */
+	routed?: string;
+	/** a menu or question of the CAM, open now */
+	mmi?: CiMmi;
+}
+
+export interface CiSettings {
+	/** auto: channels with one of the CAM's CAIDs; always: every scrambled one; off */
+	mode: 'auto' | 'always' | 'off';
 }
 
 export interface AudioTrack {
@@ -492,6 +508,8 @@ export type ServerEvent =
 	| { type: 'standby'; on: boolean }
 	/** the CA module's view of the live channel (null: free to air) */
 	| { type: 'ca'; channelId: string; ca: CaInfo | null }
+	/** the CI slots changed (a CAM, its menu, what it descrambles) */
+	| { type: 'ci'; slots: CiSlot[] }
 	/** the HbbTV applications of the live channel (module ait) */
 	| ({ type: 'ait' } & AitState)
 	| ({ type: 'modules' } & Modules)

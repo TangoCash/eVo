@@ -133,6 +133,11 @@ export function createClient(base = '', token = ''): Backend {
 		softcams: () => get(b('/api/ca/softcams')),
 		softcam: (id, action) => post(b(`/api/ca/softcams/${encodeURIComponent(id)}/${action}`)),
 		ciSlots: () => get(b('/api/ca/ci')),
+		ciAction: (slot, action) => post(b(`/api/ca/ci/${slot}/${action}`), {}),
+		ciAnswer: (slot, choice) => post(b(`/api/ca/ci/${slot}/answer`), { choice }),
+		ciEnquiry: (slot, text) => post(b(`/api/ca/ci/${slot}/enquiry`), text === null ? { cancel: true } : { text }),
+		ciSettings: () => get(b('/api/settings/ci')),
+		setCiSettings: (s) => put(b('/api/settings/ci'), s),
 
 		meta: (m) => get<MetaInfo | null>(b(`/api/meta?${q({ ...m })}`)).then((r) => r && img(r)),
 		metaSearch: (m) => get<MetaInfo[]>(b(`/api/meta/search?${q({ ...m })}`)).then((l) => l.map(img)),
@@ -159,7 +164,7 @@ export function createClient(base = '', token = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep', 'ci'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

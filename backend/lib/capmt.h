@@ -24,6 +24,9 @@ struct CaPmtParams {
 	uint16_t pmtPid = 0;
 	uint32_t dvbNamespace = 0;
 	uint16_t tsid = 0, onid = 0;
+	/** for a CI module (EN 50221 as it is): without the private
+	 *  descriptors 0x81–0x86, which only softcams read */
+	bool ci = false;
 };
 
 /** the APDU (9F 80 32, length, ca_pmt) for a PMT section; empty when the

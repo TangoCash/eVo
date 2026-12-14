@@ -684,8 +684,41 @@ export const ROUTES: Record<string, RouteDoc> = {
 		note: 'activate: the only one started at boot, the others are stopped.',
 	},
 	'GET /api/ca/ci': {
-		summary: 'CI slots.',
+		summary: 'CI slots: the CAM (name, CAIDs, ready), the live channel it descrambles, its open menu or question.',
+		answer: 'CiSlot[] ({ slot, present, ready, name?, caids?, routed?, mmi? })',
+		note: 'EN 50221 without CI+. Event "ci" {slots} on each change, also when the CAM opens a menu by itself.',
+	},
+	'POST /api/ca/ci/{slot}/menu': {
+		summary: 'Open the CAM\'s main menu (application info enter_menu).',
+		answer: 'CiSlot[]; 409 no ready CAM, 404 no such slot',
+	},
+	'POST /api/ca/ci/{slot}/answer': {
+		summary: 'Answer the open menu or list.',
+		body: { choice: 'number: 1…n an entry, 0 back' },
 		answer: 'CiSlot[]',
+	},
+	'POST /api/ca/ci/{slot}/enquiry': {
+		summary: 'Answer the CAM\'s question (a PIN, …).',
+		body: { text: 'string', cancel: 'boolean, optional: cancel instead' },
+		answer: 'CiSlot[]',
+	},
+	'POST /api/ca/ci/{slot}/close': {
+		summary: 'Close the CAM\'s menu.',
+		answer: 'CiSlot[]',
+	},
+	'POST /api/ca/ci/{slot}/reset': {
+		summary: 'Reset the slot (the CAM starts anew).',
+		answer: 'CiSlot[]',
+	},
+	'GET /api/settings/ci': {
+		summary: 'When live TV is descrambled through the CAM.',
+		answer: '{ mode: "auto" | "always" | "off" }',
+		note: 'auto: channels with one of the CAM\'s CAIDs; always: every scrambled channel; the tuner\'s stream is then led through the slot (/proc/stb/tsmux).',
+	},
+	'PUT /api/settings/ci': {
+		summary: 'Change the CI mode.',
+		body: { mode: '"auto" | "always" | "off"' },
+		answer: '{ mode }',
 	},
 
 	/* -------------------------------------------------------------- ait */

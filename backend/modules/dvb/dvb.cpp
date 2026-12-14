@@ -817,6 +817,7 @@ private:
 		e["name"] = c.name;
 		e["tuner"] = liveTuner_;
 		e["adapter"] = t.dev.adapter;
+		e["frontend"] = t.dev.frontend; // the tsmux input (A = 0) a CI module routes
 		e["demux"] = 0;
 		e["pmtPid"] = pmtPid;
 		e["sid"] = c.sid;
