@@ -88,15 +88,12 @@ live preview on the home screen is a transparent hole plus
 `POST /api/video/window` (`/proc/stb/vmpeg/0/dst_*`) to scale the picture
 into it.
 
-A scaled picture is not where `dst_*` says: on the hd51 the windowed video
-planes sit inside (56,38)–(1857,1040) of the 1920x1080 output (measured
-over HDMI with a black background; full screen `0 0 720 576` is exact, the
-browser's EGL plane too, the video policy plays no part). Per edge it is
-linear: left = 56 + 2.528·x₀ px, right = 45 + 2.517·x₁ px, top/bottom =
-38 + 1.74·y px (x, y in 720x576 units). `VideoDecoder::window` (lib/decoder)
-inverts that per box model (`/proc/stb/info/model`), so the home preview
-and the PIP window fill the frame the page draws (within 2 px). Other
-boxes: identity until measured.
+A scaled picture is where `dst_*` says, scaled from 720x576 units to the
+output: measured on the hd51 over HDMI at 720p50 and 1080p50 within 2-4
+px (December 2026, WPE browser). Under the Qt WebEngine browser the
+windowed planes sat inset in (56,38)-(1857,1040) of 1920x1080 and
+`VideoDecoder::window` (lib/decoder) corrected for it per box model; with
+the WPE browser the inset is gone and so is the correction.
 
 ### Remote control
 `evo-browser` grabs every input device (`EVIOCGRAB`, as the HbbTV browser
@@ -244,9 +241,7 @@ What was tried with Qt, December 2026:
   channel list takes 6–30 ms (one 99 ms; `?keylog`), as fast as GLES at 720p.
 
 The video planes need no change per mode: their window is set in the
-decoder's 720x576 units, and the HDMI grabber shows the same position at
-720p and 1080p (Home's preview exact in its frame; the PIP at x 1183–1820,
-y 60–420 of 1920x1080 at both, ±3 px).
+decoder's 720x576 units, which both modes scale alike (see "Video" above).
 
 A changed mode waits 30 s for a yes (`POST
 /api/settings/system/resolution/confirm`, `.../revert`; settings carry
