@@ -1290,10 +1290,11 @@ evod runs two HTTP servers (core/http.cpp, core/main.cpp):
   `Content-Type: application/json`: a page elsewhere cannot send that
   without a CORS preflight, which evod does not answer — no cross-site
   writes with the user's cookie. The phone key: Settings → System →
-  "Handy als Fernbedienung" shows a QR code of
+  "Handy als Fernbedienung" (and TEXT in the menu) shows a QR code of
   `http://<box>/webif/?remote=<key>` (`GET /api/phone-remote`, port 8090
   only); port 80 turns `?remote=` into the cookie `evo_remote` (a year,
-  HttpOnly, SameSite=Strict) and sends the phone on to `/webif/#remote`;
+  HttpOnly, SameSite=Strict) and sends the phone on to `/webif/#phone`,
+  the remote alone over the whole screen (webif `PhoneRemote`);
   with it `POST /api/webif/key` needs no login, nothing else does ("Neuer
   Code", `POST /api/phone-remote/renew`, locks out every phone with the
   old key). The QR code is drawn by the interface (`ui/src/lib/qr.ts`,

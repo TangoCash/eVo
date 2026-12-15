@@ -36,6 +36,7 @@ export type Action =
 	| 'power'
 	| 'sleep'
 	| 'help'
+	| 'text'
 	| 'digit';
 
 export interface ActionEvent {

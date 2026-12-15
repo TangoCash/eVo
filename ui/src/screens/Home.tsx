@@ -10,6 +10,7 @@ import { Badge, ChannelLogo, Clock, Progress, Weather } from '../components/disp
 import { hhmm, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
+import { PhoneQr } from '../components/PhoneQr';
 import './Home.css';
 
 interface Tile {
@@ -62,9 +63,15 @@ export function Home() {
 		};
 	}, [api, current?.channel?.radio]);
 
+	// TEXT: the QR code of the phone remote (web interface)
+	const [qr, setQr] = useState(false);
 	useActions((e) => {
 		if (e.action === 'back' || e.action === 'exit') {
 			app.toTv();
+			return true;
+		}
+		if (e.action === 'text' && app.has('webif')) {
+			setQr(true);
 			return true;
 		}
 	});
@@ -164,6 +171,7 @@ export function Home() {
 					</Group>
 				</section>
 			)}
+			{qr && <PhoneQr onClose={() => setQr(false)} />}
 		</Layer>
 	);
 }

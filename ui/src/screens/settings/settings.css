@@ -355,21 +355,3 @@
 	font-size: var(--f-sm);
 	animation: fade-in var(--t-slow) var(--ease);
 }
-
-/* System → Handy als Fernbedienung: the QR code */
-.phone-qr {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 16px;
-	text-align: center;
-}
-.phone-qr__code {
-	width: 360px;
-	height: 360px;
-	border-radius: 8px;
-}
-.phone-qr__url {
-	font-family: var(--font-mono, monospace);
-	opacity: 0.7;
-}

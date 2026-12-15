@@ -80,7 +80,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/phone-remote': {
 		summary: 'The phone key the TV shows as a QR code (made when there is none).',
 		answer: '{ key }; 500 api.secret.json not written',
-		note: 'Not on port 80. The QR code holds http://<box>/webif/?remote=<key>: port 80 sets the cookie evo_remote (a year) and goes on to /webif/#remote; with it POST /api/webif/key needs no login, everything else does.',
+		note: 'Not on port 80. The QR code holds http://<box>/webif/?remote=<key>: port 80 sets the cookie evo_remote (a year) and goes on to /webif/#phone (the remote alone); with it POST /api/webif/key needs no login, everything else does.',
 	},
 	'POST /api/phone-remote/renew': {
 		summary: 'A new phone key; phones with the old one lose the remote.',

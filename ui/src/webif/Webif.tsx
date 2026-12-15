@@ -280,7 +280,6 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 	const [shot, setShot] = useState(0);
 	const [auto, setAuto] = useState(false);
 	const [loading, setLoading] = useState(false);
-	const down = useRef<{ code: number; at: number } | null>(null);
 	const later = useRef(0);
 
 	const refresh = useCallback(() => {
@@ -355,13 +354,22 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 				</div>
 				<p className="dim small">{t('Tastatur: Pfeile, Enter, Backspace, 0–9, M Menü, I Info, E EPG, F1–F4 Farbtasten, +/− Lautstärke')}</p>
 			</section>
-			<section className="wi-rc">
-				{ROWS.map((row, i) => (
-					<div key={i} className={'wi-rc__row n' + row.length}>
-						{row.map((k, j) =>
-							k.code === 0 ? (
-								<span key={'gap' + j} />
-							) : (
+			<RemoteKeys press={press} />
+		</div>
+	);
+}
+
+/** the remote's keys (ROWS); a key held HOLD_MS or longer is sent with its time */
+function RemoteKeys({ press }: { press: (code: number, hold?: number) => void }) {
+	const down = useRef<{ code: number; at: number } | null>(null);
+	return (
+		<section className="wi-rc">
+			{ROWS.map((row, i) => (
+				<div key={i} className={'wi-rc__row n' + row.length + (row[0].cls === 'red' ? ' colors' : '')}>
+					{row.map((k, j) =>
+						k.code === 0 ? (
+							<span key={'gap' + j} />
+						) : (
 							<button
 								key={k.code + '-' + j}
 								className={'wi-key ' + (k.cls ?? '')}
@@ -378,11 +386,53 @@ function RemotePane({ api, base, fail }: { api: Backend; base: string; fail: (e:
 							>
 								{k.icon ? <k.icon size={18} strokeWidth={2.2} aria-label={k.label} /> : k.label === 'Menü' ? t('Menü') : k.label}
 							</button>
-							),
-						)}
-					</div>
-				))}
-			</section>
+						),
+					)}
+				</div>
+			))}
+		</section>
+	);
+}
+
+/** the phone's page (#phone, where the TV's QR code leads): the remote alone,
+ *  over the whole screen, the channel above it */
+export function PhoneRemote({ api, base }: { api: Backend; base: string }) {
+	const [current, setCurrent] = useState<Current | null>(null);
+	const [note, setNote] = useState<string | null>(null);
+	const timer = useRef(0);
+	useEffect(() => {
+		const refresh = () => api.current().then(setCurrent).catch(() => {});
+		refresh();
+		const off = api.subscribe((e) => {
+			if (e.type === 'zap') setCurrent(e.current);
+			else if (e.type === 'playback' || e.type === 'standby') refresh();
+		});
+		return off;
+	}, [api]);
+	const press = useCallback(
+		(code: number, hold = 0) => {
+			navigator.vibrate?.(12);
+			sendKey(base, code, hold).catch((e) => {
+				setNote(needsLogin(e) ? t('Der Code gilt nicht mehr: den QR-Code am Fernseher neu scannen') : errText(e));
+				clearTimeout(timer.current);
+				timer.current = window.setTimeout(() => setNote(null), 5000);
+			});
+		},
+		[base],
+	);
+	return (
+		<div className="wi-phone">
+			<header className="wi-phone__head">
+				<span className="wi-brand">
+					e<span>V</span>o
+				</span>
+				<span className="wi-phone__now">{current?.channel ? current.channel.name : t('Kein Sender')}</span>
+			</header>
+			<RemoteKeys press={press} />
+			<a className="wi-phone__full" href="#remote">
+				{t('Ganze Weboberfläche')}
+			</a>
+			{note && <div className="wi-note err">{note}</div>}
 		</div>
 	);
 }

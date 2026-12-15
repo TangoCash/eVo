@@ -68,6 +68,7 @@ const byCode: Record<number, Action> = {
 	412: 'pip', // KEY_PREVIOUS
 	407: 'pipSwap', // KEY_NEXT
 	138: 'help', // KEY_HELP
+	388: 'text', // KEY_TEXT (teletext): in the menu the phone remote's QR code
 	116: 'power', // KEY_POWER
 	142: 'sleep', // KEY_SLEEP
 	356: 'power', // KEY_POWER2

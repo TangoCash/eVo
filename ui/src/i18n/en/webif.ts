@@ -49,6 +49,8 @@ const en: Record<string, string> = {
 	'Abmelden': 'Log out',
 	'Anmelden': 'Log in',
 	'Handy-Fernbedienung': 'Phone remote',
+	'Der Code gilt nicht mehr: den QR-Code am Fernseher neu scannen': 'The code is no longer valid: scan the QR code on the TV again',
+	'Ganze Weboberfläche': 'Whole web interface',
 	'Angemeldet als {user}': 'Logged in as {user}',
 	'Lesen geht ohne Anmeldung; zum Ändern (Tasten, Umschalten, Timer, Löschen, Ein/Aus) ist sie nötig.':
 		'Reading needs no login; changes (keys, switching, timers, deleting, power) do.',

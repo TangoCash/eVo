@@ -1,0 +1,17 @@
+/* PhoneQr: the QR code of the phone remote */
+.phone-qr {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	text-align: center;
+}
+.phone-qr__code {
+	width: 360px;
+	height: 360px;
+	border-radius: 8px;
+}
+.phone-qr__url {
+	font-family: var(--font-mono, monospace);
+	opacity: 0.7;
+}

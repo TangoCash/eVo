@@ -786,6 +786,12 @@
 					},
 					{
 						"keys": [
+							"text"
+						],
+						"text": "QR-Code: Handy als Fernbedienung"
+					},
+					{
+						"keys": [
 							"help"
 						],
 						"text": "diese Hilfe"
@@ -2215,7 +2221,7 @@
 			},
 			"settings/system/phone": {
 				"title": "Handy als Fernbedienung",
-				"text": "Der QR-Code öffnet auf dem Handy die Fernbedienung der Weboberfläche, ohne Anmeldung: mit der Kamera scannen, das Handy muss im selben Netz sein. Der Code erlaubt nur die Tasten der Fernbedienung, alles andere in der Weboberfläche braucht weiter die Anmeldung. Das Handy merkt ihn sich ein Jahr. „Neuer Code“ sperrt alle Handys mit dem alten aus.",
+				"text": "Der QR-Code öffnet auf dem Handy eine eigene Seite nur mit der Fernbedienung, über den ganzen Bildschirm und ohne Anmeldung: mit der Kamera scannen, das Handy muss im selben Netz sein. Im Menü zeigt die TEXT-Taste den Code auch. Er erlaubt nur die Tasten der Fernbedienung, alles andere in der Weboberfläche braucht weiter die Anmeldung. Das Handy merkt ihn sich ein Jahr. „Neuer Code“ sperrt alle Handys mit dem alten aus.",
 				"keys": [
 					{
 						"keys": [
@@ -3149,6 +3155,12 @@
 							"guide"
 						],
 						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"text"
+						],
+						"text": "QR code: phone as remote"
 					},
 					{
 						"keys": [
@@ -4581,7 +4593,7 @@
 			},
 			"settings/system/phone": {
 				"title": "Phone as remote",
-				"text": "The QR code opens the web interface's remote on a phone, without the login: scan it with the camera, the phone has to be on the same network. The code allows the remote's keys only, everything else in the web interface still needs the login. The phone keeps it for a year. \"New code\" locks out every phone with the old one.",
+				"text": "The QR code opens a page of its own on a phone with the remote alone, over the whole screen and without the login: scan it with the camera, the phone has to be on the same network. In the menu the TEXT key shows the code too. It allows the remote's keys only, everything else in the web interface still needs the login. The phone keeps it for a year. \"New code\" locks out every phone with the old one.",
 				"keys": [
 					{
 						"keys": [

@@ -322,7 +322,7 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 				if (o.access->validPhoneKey(key))
 					MHD_add_response_header(r, "Set-Cookie",
 								(std::string(PHONE) + "=" + key + "; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict").c_str());
-				MHD_add_response_header(r, "Location", "/webif/#remote");
+				MHD_add_response_header(r, "Location", "/webif/#phone");
 				return queue(c, 302, r, nullptr);
 			}
 			if (path == "/" || path == "/webif") {
