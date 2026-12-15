@@ -13,11 +13,21 @@
  *
  * scaled to the output size and written as an RGB PNG (zlib only).
  *
+ * HiSilicon boxes (hd6x: /usr/lib/hisilicon/libhi_msp.so) never read video0:
+ * its read() made the driver copy past the end of its picture buffer
+ * (kernel oops in __copy_to_user, hd60, 2026-12-15). The display hands out
+ * what it shows instead, video, picture in picture and fb0 already blended:
+ * HI_UNF_DISP_AcquireSnapshot() of the vendor libraries (hd6x-libs), as
+ * oe-alliance's aio-grab does on 3798mv200 (getvideo_hisi_snapshot). That
+ * snapshot is the whole picture; without it (or with -F/-B, which it can't
+ * leave out) the picture has no video.
+ *
  *   evo-grab [-o file.png|-] [-s WxH] [-V] [-F] [-B] [-q]
  *     -o  output, default /tmp/screen.png; - for stdout
  *     -s  size, default 1280x720
  *     -V / -F / -B  leave out the video / the framebuffer / the browsers
  */
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -185,6 +195,125 @@ static void grab_video(struct canvas *c, int dec)
 	free(buf);
 }
 
+/* --- HiSilicon display snapshot ---------------------------------------- */
+
+#define HISI_LIBS "/usr/lib/hisilicon"
+
+static int is_hisilicon(void)
+{
+	return access(HISI_LIBS "/libhi_msp.so", R_OK) == 0;
+}
+
+/* HI_UNF_VIDEO_FRAME_INFO_S as far as it is read here (layout of aio-grab);
+ * the SDK writes more, hence the room behind it */
+struct hisi_frame {
+	uint32_t unk0, yphy, cphy, unk0c, ystride, cstride, pad1[7], width, height, pad2[7], pixfmt;
+	uint32_t room[1000];
+};
+
+/* NV21 (Y plane, then V,U pairs) to BGR24, BT.709 limited range (the
+ * display runs HD) */
+static void nv21_to_bgr(const uint8_t *yp, const uint8_t *vu, int ys, int cs, int w, int h, uint8_t *bgr)
+{
+	for (int y = 0; y < h; y++) {
+		const uint8_t *yr = yp + (size_t)y * ys, *cr = vu + (size_t)(y / 2) * cs;
+		uint8_t *d = bgr + (size_t)y * w * 3;
+		for (int x = 0; x < w; x++, d += 3) {
+			int Y = 298 * (yr[x] - 16), V = cr[x & ~1] - 128, U = cr[(x & ~1) + 1] - 128;
+			int r = (Y + 459 * V + 128) >> 8, g = (Y - 55 * U - 136 * V + 128) >> 8, b = (Y + 541 * U + 128) >> 8;
+			d[0] = (uint8_t)(b < 0 ? 0 : b > 255 ? 255 : b);
+			d[1] = (uint8_t)(g < 0 ? 0 : g > 255 ? 255 : g);
+			d[2] = (uint8_t)(r < 0 ? 0 : r > 255 ? 255 : r);
+		}
+	}
+}
+
+/* what display 1 shows, video and planes blended, over the whole canvas;
+ * 0 when it is there */
+static int grab_hisi(struct canvas *c)
+{
+	/* the libraries name no dependency but libc: libhi_common and libhi_msp
+	   take libhi_securec's *_s functions, libhi_msp the vendor's libjpeg and
+	   libm (log10); nothing else is left open */
+	static const char *pre[] = {"libm.so.6", HISI_LIBS "/libhi_securec.so", HISI_LIBS "/libjpeg.so.8"};
+	for (unsigned i = 0; i < sizeof(pre) / sizeof(pre[0]); i++)
+		if (!dlopen(pre[i], RTLD_NOW | RTLD_GLOBAL)) {
+			note("display: %s\n", dlerror());
+			return -1;
+		}
+	void *com = dlopen(HISI_LIBS "/libhi_common.so", RTLD_NOW | RTLD_GLOBAL);
+	void *msp = com ? dlopen(HISI_LIBS "/libhi_msp.so", RTLD_NOW | RTLD_GLOBAL) : NULL;
+	if (!msp) {
+		note("display: %s\n", dlerror());
+		return -1;
+	}
+	int (*sys_init)(void) = (int (*)(void))dlsym(com, "HI_SYS_Init");
+	int (*sys_deinit)(void) = (int (*)(void))dlsym(com, "HI_SYS_DeInit");
+	int (*disp_init)(void) = (int (*)(void))dlsym(msp, "HI_UNF_DISP_Init");
+	int (*disp_open)(uint32_t) = (int (*)(uint32_t))dlsym(msp, "HI_UNF_DISP_Open");
+	int (*acquire)(uint32_t, struct hisi_frame *) = (int (*)(uint32_t, struct hisi_frame *))dlsym(msp, "HI_UNF_DISP_AcquireSnapshot");
+	int (*release)(uint32_t, const struct hisi_frame *) =
+		(int (*)(uint32_t, const struct hisi_frame *))dlsym(msp, "HI_UNF_DISP_ReleaseSnapshot");
+	void *(*map)(uint32_t, uint32_t) = (void *(*)(uint32_t, uint32_t))dlsym(com, "HI_MMZ_Map");
+	int (*unmap)(uint32_t) = (int (*)(uint32_t))dlsym(com, "HI_MMZ_Unmap");
+	if (!sys_init || !sys_deinit || !disp_init || !disp_open || !acquire || !release || !map || !unmap) {
+		note("display: the libraries lack a function\n");
+		return -1;
+	}
+	int ret = -1, r;
+	if ((r = sys_init()) != 0) {
+		note("display: HI_SYS_Init 0x%x\n", (unsigned)r);
+		return -1;
+	}
+	struct hisi_frame *f = NULL;
+	uint8_t *bgr = NULL;
+	if ((r = disp_init()) != 0) {
+		note("display: HI_UNF_DISP_Init 0x%x\n", (unsigned)r);
+		goto out;
+	}
+	disp_open(1); /* open already: only counted */
+	f = calloc(1, sizeof(*f));
+	if (!f || (r = acquire(1, f)) != 0) {
+		note("display: no snapshot (0x%x)\n", (unsigned)r);
+		goto out;
+	}
+	int w = (int)f->width, h = (int)f->height;
+	if (f->pixfmt != 1 || w < 16 || h < 16 || w > 4096 || h > 4096 || !f->yphy || !f->cphy ||
+	    f->ystride < (uint32_t)w || f->cstride < (uint32_t)w) {
+		note("display: snapshot %dx%d format %u not read\n", w, h, f->pixfmt);
+		goto released;
+	}
+	uint8_t *yp = map(f->yphy, 0), *vu = NULL;
+	int vu_own = 0;
+	if (!yp) {
+		note("display: HI_MMZ_Map failed\n");
+		goto released;
+	}
+	/* the chroma follows the luma in one block of memory mostly, at an
+	   address that need not be page aligned: mapped with it (aio-grab) */
+	uint32_t off = f->cphy - f->yphy;
+	if (f->cphy > f->yphy && off >= f->ystride * (uint32_t)h && off < 64u << 20)
+		vu = yp + off;
+	else if ((vu = map(f->cphy, 0)))
+		vu_own = 1;
+	if (vu && (bgr = malloc((size_t)w * h * 3))) {
+		nv21_to_bgr(yp, vu, (int)f->ystride, (int)f->cstride, w, h, bgr);
+		put_video(c, bgr, w, h, 0, 0, c->w, c->h);
+		note("display: %dx%d snapshot\n", w, h);
+		ret = 0;
+	}
+	if (vu_own)
+		unmap(f->cphy);
+	unmap(f->yphy);
+released:
+	release(1, f);
+out:
+	free(bgr);
+	free(f);
+	sys_deinit();
+	return ret;
+}
+
 static void grab_fb(struct canvas *c)
 {
 	int fd = open("/dev/fb0", O_RDONLY | O_CLOEXEC);
@@ -338,13 +467,20 @@ int main(int argc, char **argv)
 	struct canvas c = {w, h, calloc((size_t)w * h, 3)}; /* black where nothing shows */
 	if (!c.rgb)
 		return 1;
-	if (video) {
+	int whole = 0;
+	if (video && is_hisilicon()) {
+		/* the display's snapshot holds every layer, so it is the picture */
+		if (!fb || !browsers)
+			note("video: on this box only in the display's snapshot, with every layer\n");
+		else
+			whole = grab_hisi(&c) == 0;
+	} else if (video) {
 		grab_video(&c, 0);
 		grab_video(&c, 1); /* picture in picture over it */
 	}
-	if (fb)
+	if (fb && !whole)
 		grab_fb(&c);
-	if (browsers) {
+	if (browsers && !whole) {
 		grab_browser(&c, "openhbbtvbrowser");
 		grab_browser(&c, "evo-browser");
 	}
