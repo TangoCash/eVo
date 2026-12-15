@@ -55,6 +55,27 @@ void procWrite(const std::string &path, const std::string &v)
 	}
 }
 
+/* decoder n's plane off the screen. HiSilicon (hd6x) ignores visible and
+ * keeps the last picture of a stopped decoder on screen, and a reset to
+ * 0,0,0,0 does not take either: the window goes past the plane's right
+ * edge (720 in its 720x576 units). Not past its bottom right corner, as
+ * libstb-hal's cVideo::ShowPig(0) does: the driver keeps a window of
+ * 720x576 there, and below the plane it cuts a green stripe into the
+ * bottom of the picture (hd60, on the TV). Elsewhere visible hides it
+ * already; a start sets the window anew. */
+void hidePlane(int n)
+{
+	std::string base = "/proc/stb/vmpeg/" + std::to_string(n) + "/";
+	if (access((base + "dst_apply").c_str(), W_OK) != 0)
+		return;
+	procWrite(base + "visible", "0");
+	procWrite(base + "dst_left", "2d0");
+	procWrite(base + "dst_top", "0");
+	procWrite(base + "dst_width", "0");
+	procWrite(base + "dst_height", "0");
+	procWrite(base + "dst_apply", "1");
+}
+
 struct Geometry {
 	int x, y, w, h;
 };
@@ -101,6 +122,10 @@ public:
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
+		// what a run before (evod, neutrino) left on the PiP planes goes,
+		// a stopped decoder's last picture with it (HiSilicon)
+		for (int n = 1; n <= 3; n++)
+			hidePlane(n);
 		if (access(kDecoder, F_OK) != 0) {
 			ctx.log().warn("Kein zweiter Videodecoder für Bild im Bild (" + std::string(kDecoder) + ")");
 			return false;
@@ -295,7 +320,7 @@ private:
 			name = channel_.name;
 			problem_ = reason;
 		}
-		procWrite("/proc/stb/vmpeg/1/visible", "0");
+		hidePlane(1);
 		video_.close(); // stop with blank, demux filter closed
 		if (ca) {
 			Json::Value e;
