@@ -688,8 +688,22 @@ private:
 		ctx_->log().debug("tune " + std::to_string(tp.frequency) + (tp.horizontal() ? " H" : " V") + " sr " +
 				  std::to_string(tp.symbolRate) + " -> " + std::to_string(p.tuneFrequency) + " kHz, " +
 				  std::to_string(p.steps.size()) + " SEC steps");
+		// the LNB (or single-cable switch) only just powered: on the first
+		// tune after boot the hd60's JESS LNB gave no lock in 3 s — once
+		// more with everything sent again, the LNB up by now
+		const auto v = t.fe->secState().voltage;
+		const bool fromOff = v == evo::sec::State::Voltage::Unknown || v == evo::sec::State::Voltage::Off;
 		// a positioner needs its time
-		return t.fe->tuneSat(p, tp, p.moving ? 30000 : 3000, err);
+		if (t.fe->tuneSat(p, tp, p.moving ? 30000 : 3000, err))
+			return true;
+		if (!fromOff || p.moving || !p.ok())
+			return false;
+		ctx_->log().info("tune " + std::to_string(tp.frequency) + (tp.horizontal() ? " H" : " V") + ": " + err +
+				 " gleich nach dem Einschalten des LNB, zweiter Versuch");
+		t.fe->secState() = evo::sec::State();
+		p = evo::sec::plan(c, target, t.fe->secState());
+		err.clear();
+		return t.fe->tuneSat(p, tp, 3000, err);
 	}
 
 	/** reads one section of `pid`/`tableId` (`ext` = table id extension) */
