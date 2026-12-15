@@ -468,9 +468,9 @@ stay as far as their channels are left).
 | logos | `logo_hdd_dir` | `logos.json` `dirs` |
 
 After that evo neither reads nor writes neutrino's files at run time — with
-two exceptions: the satellite names come from neutrino's
-`/var/tuxbox/config/satellites.xml` as it is (read only, setting
-`satellitesXml`), and the channel logos from neutrino's logo directories
+two exceptions: neutrino's `/var/tuxbox/config/satellites.xml` is read
+(as it is) when evo's own `/usr/share/evo/satellites.xml` is missing (see
+"Channel scan"), and the channel logos from neutrino's logo directories
 (see "Channel logos"). `GET /api/channels/import` tells when evo last took the
 lists and whether neutrino's are newer.
 
@@ -565,8 +565,12 @@ The tuner is taken as a recording takes it: from live TV (which zaps back
 afterwards) or from the epg module, not from a recording or picture in
 picture; its state is `scan` and nothing else picks it meanwhile.
 
-- Transponders: the ones neutrino's `satellites.xml` lists for the chosen
-  satellites (enigma2's format, read where it is), and with `network` the
+- Transponders: the ones `satellites.xml` lists for the chosen
+  satellites (enigma2's format, read where it is): setting `satellitesXml`,
+  else `/usr/share/evo/satellites.xml`, which the evo package fetches anew
+  on every build (OpenPLi's tuxbox-xml, regenerated daily; oe-alliance's
+  tuxbox-common when that fails), else neutrino's
+  `/var/tuxbox/config/satellites.xml`; and with `network` the
   ones the NIT's satellite delivery descriptors name on them — the NIT
   read once per original network. What is stored is what locked: the NIT
   only adds transponders (Astra's NIT still said DVB-S/QPSK for an 8PSK

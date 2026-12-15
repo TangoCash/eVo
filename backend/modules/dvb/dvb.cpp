@@ -8,7 +8,8 @@
 // satellites (sat), region (cable/terrestrial: a name of GET
 // /scan/regions?kind, or "full"), network, freeOnly, clear} takes the tuner
 // (from live TV or the epg module too; not from a recording), tunes every
-// transponder neutrino's satellites.xml lists for those satellites — or
+// transponder satellites.xml lists for those satellites (evo's own, from
+// OpenPLi, else neutrino's) — or
 // the cable network of cables.xml / the region of terrestrial.xml (enigma2's
 // files, read where they are; "full": every channel of the band) — and,
 // with `network`, the ones the NIT names (satellite: on those satellites;
@@ -1021,8 +1022,7 @@ private:
 	{
 		Json::Value a(Json::arrayValue);
 		pugi::xml_document doc;
-		// neutrino's list as it is (only read)
-		std::string path = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
+		std::string path = satellitesPath();
 		std::set<int> seen;
 		if (doc.load_file(path.c_str())) {
 			for (auto s : doc.child("satellites").children("sat")) {
@@ -1182,6 +1182,20 @@ private:
 		return out;
 	}
 
+	/** satellites.xml: dvb.json's satellitesXml, else the one the evo package
+	 *  installs (fetched from OpenPLi's tuxbox-xml on every build), else
+	 *  neutrino's; only read */
+	std::string satellitesPath()
+	{
+		if (settings_.isMember("satellitesXml"))
+			return settings_["satellitesXml"].asString();
+		static const char *const paths[] = {"/usr/share/evo/satellites.xml", "/var/tuxbox/config/satellites.xml"};
+		for (const char *p : paths)
+			if (access(p, R_OK) == 0)
+				return p;
+		return paths[1];
+	}
+
 	/** cables.xml / terrestrial.xml (dvb.json: cablesXml, terrestrialXml) */
 	std::string regionsPath(const std::string &kind)
 	{
@@ -1196,7 +1210,7 @@ private:
 		const int demux = 4 + i;
 		std::string err;
 		evo::dvb::setDemuxSource(t.dev.adapter, demux, t.dev.frontend, &err);
-		std::string xml = settings_.get("satellitesXml", "/var/tuxbox/config/satellites.xml").asString();
+		std::string xml = satellitesPath();
 		std::vector<Transponder> queue;
 		std::vector<bool> both; // terrestrial: DVB-T2, then DVB-T
 		auto queued = [&queue](const Transponder &tp) {
