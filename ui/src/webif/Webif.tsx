@@ -452,7 +452,8 @@ function ChannelsPane({
 	fail: (e: unknown) => void;
 	onZap: (c: Current) => void;
 }) {
-	const list = useBouquets(api, fail);
+	// the list the TV zapped from, else one with the channel
+	const list = useBouquets(api, fail, current?.channel ?? null, current?.bouquet);
 	const { bouquet } = list;
 	const [channels, setChannels] = useState<Channel[]>([]);
 	const [now, setNow] = useState<Record<string, NowNext>>({});

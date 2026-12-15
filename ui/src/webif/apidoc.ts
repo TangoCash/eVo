@@ -131,13 +131,14 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/current': {
 		summary: 'What plays now: live channel or file/stream playback, with tracks, signal problem, CA, HbbTV apps.',
 		answer: 'Current',
+		note: 'bouquet: the list the last zap with a bouquet came from (kept in dvb.json); CH +/- step in it, the web interface opens it.',
 	},
 	'POST /api/zap': {
 		summary: 'Switch to a channel, or step through the list.',
 		body: {
 			channel: 'string: channel id',
 			step: 'number: +/- n channels (instead of channel)',
-			bouquet: 'string, optional with step: list to step in (default: the last one used)',
+			bouquet: 'string, optional: with channel the list it was picked from (kept as the last one used), with step the list to step in (default: the last one used)',
 		},
 		answer: 'Current (+ message); 404 unknown channel, 400 neither channel nor step',
 		note: 'A channel that does not play is still the current one: 200 with Current.problem (no-signal, no-tuner, stream-error, scrambled) and why in message.',

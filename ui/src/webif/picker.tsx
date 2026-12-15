@@ -11,7 +11,7 @@ export type ListMode = 'tv' | 'radio' | 'iptv' | 'provider';
 
 /** start: a channel whose list to begin with (the one on air), used once,
  *  when it is known and nothing was chosen yet */
-export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Channel | null) {
+export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Channel | null, startBouquet?: string) {
 	const [mode, setModeState] = useState<ListMode>('tv');
 	const [bouquets, setBouquets] = useState<Bouquet[]>([]);
 	const [bouquet, setBouquetState] = useState('');
@@ -31,14 +31,14 @@ export function useBouquets(api: Backend, fail: (e: unknown) => void, start?: Ch
 		decided.current = true;
 		const m = modeOf(start);
 		api.bouquets(m)
-			.then((l) => listOf(api, start, l))
+			.then((l) => l.find((b) => b.id === startBouquet) ?? listOf(api, start, l))
 			.then((b) => {
 				if (!b) return;
 				setModeState(groupOf(b) === 'provider' ? 'provider' : m);
 				setBouquetState(b.id);
 			})
 			.catch(() => {});
-	}, [api, start]);
+	}, [api, start, startBouquet]);
 
 	useEffect(() => {
 		let gone = false;

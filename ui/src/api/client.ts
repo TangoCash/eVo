@@ -66,7 +66,7 @@ export function createClient(base = '', token = ''): Backend {
 		renameBouquet: (bq, name) => put(b(`/api/bouquets/${encodeURIComponent(bq)}/name`), { name }),
 
 		current: () => get<Current>(b('/api/current')),
-		zap: (id) => post<Current>(b('/api/zap'), { channel: id }),
+		zap: (id, bouquet) => post<Current>(b('/api/zap'), bouquet ? { channel: id, bouquet } : { channel: id }),
 		zapRelative: (step) => post<Current>(b('/api/zap'), { step }),
 		playRecording: (id) => post(b(`/api/recordings/${id}/play`)),
 		stopPlayback: () => post(b('/api/playback/stop')),

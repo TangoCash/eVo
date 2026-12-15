@@ -58,7 +58,7 @@ interface AppState {
 	go(s: Screen): void;
 	back(): void;
 	toTv(list?: ListMode): void;
-	zap(ch: Channel | string): Promise<void>;
+	zap(ch: Channel | string, bouquet?: string): Promise<void>;
 	zapStep(step: number): Promise<void>;
 	showInfobar(): void;
 	changeVolume(delta: number): void;
@@ -254,13 +254,13 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	}, [nowNext, current, loadNowNext]);
 
 	const zap = useCallback(
-		async (ch: Channel | string) => {
+		async (ch: Channel | string, bouquet?: string) => {
 			const id = typeof ch === 'string' ? ch : ch.id;
 			const seq = ++zapSeq.current;
 			if (typeof ch !== 'string') setCurrent((c) => ({ ...(c ?? { state: 'live' }), channel: ch, problem: undefined }) as Current);
 			setInfobarTick((t) => t + 1);
 			try {
-				const c = await api.zap(id);
+				const c = await api.zap(id, bouquet);
 				if (seq !== zapSeq.current) return;
 				setCurrent(c);
 				loadNowNext(c.channel?.id);

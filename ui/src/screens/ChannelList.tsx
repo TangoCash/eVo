@@ -309,7 +309,7 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 								}
 								// a channel picked: zap and close at once
 								if (bouquetId) lastChannel[bouquetId] = c.id;
-								if (current?.channel?.id !== c.id) app.zap(c);
+								if (current?.channel?.id !== c.id) app.zap(c, bouquetId);
 								onClose();
 							}}
 							onAction={(e) => {

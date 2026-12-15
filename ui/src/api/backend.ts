@@ -19,7 +19,9 @@ export interface Backend {
 
 	// playback
 	current(): Promise<Current>;
-	zap(channelId: string): Promise<Current>;
+	/** bouquet: the list it was picked from (CH +/- step in it, the web
+	 *  interface opens it) */
+	zap(channelId: string, bouquet?: string): Promise<Current>;
 	zapRelative(step: number): Promise<Current>;
 	playRecording(id: string): Promise<void>;
 	stopPlayback(): Promise<void>;

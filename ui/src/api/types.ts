@@ -105,6 +105,8 @@ export interface Current {
 	playback?: PlaybackInfo;
 	/** HbbTV applications the live channel signals (module ait) */
 	hbbtv?: AitApp[];
+	/** the list the TV zapped from (POST /api/zap bouquet) */
+	bouquet?: string;
 }
 
 /** an HbbTV application from the channel's AIT (module ait) */

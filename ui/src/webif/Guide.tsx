@@ -31,7 +31,7 @@ export function GuidePane({
 	onZap: (c: Current) => void;
 }) {
 	// starts with the list of the channel on air
-	const list = useBouquets(api, fail, current?.channel ?? null);
+	const list = useBouquets(api, fail, current?.channel ?? null, current?.bouquet);
 	const [channels, setChannels] = useState<Channel[]>([]);
 	const [shown, setShown] = useState(PAGE);
 	const [from, setFrom] = useState(() => halfHour(Date.now() / 1000));

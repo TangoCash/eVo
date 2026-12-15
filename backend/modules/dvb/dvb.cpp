@@ -943,7 +943,19 @@ private:
 	}
 
 	// zap_ held
+	/** the list the interface zapped from (POST /zap bouquet): CH +/- step
+	 *  in it, the web interface opens it; "" = none (zap_ held) */
+	std::string lastBouquet() const { return settings_.get("lastBouquet", "").asString(); }
+
 	Json::Value currentJson()
+	{
+		Json::Value j = currentJsonOf();
+		if (!lastBouquet().empty())
+			j["bouquet"] = lastBouquet();
+		return j;
+	}
+
+	Json::Value currentJsonOf()
 	{
 		if (playbackActive())
 			return playback_->currentJson();
@@ -1382,8 +1394,13 @@ private:
 	void routes(evo::Context &ctx)
 	{
 		ctx.http().add("GET", "/current", [this](const Request &) {
-			if (playbackActive())
-				return Response::json(playback_->currentJson());
+			if (playbackActive()) {
+				Json::Value j = playback_->currentJson();
+				std::lock_guard<std::mutex> l(zap_);
+				if (!lastBouquet().empty())
+					j["bouquet"] = lastBouquet();
+				return Response::json(j);
+			}
 			std::lock_guard<std::mutex> l(zap_);
 			return Response::json(currentJson());
 		});
@@ -1392,13 +1409,25 @@ private:
 			if (r.body.isMember("channel")) {
 				if (!channels_->find(r.body["channel"].asString(), c))
 					return Response::error(404, "unknown-channel", "Unbekannter Sender");
+				// the list it was picked from: kept (dvb.json) for CH +/- and
+				// the web interface
+				std::string b = r.body.get("bouquet", "").asString();
+				std::lock_guard<std::mutex> l(zap_);
+				if (!b.empty() && b != lastBouquet()) {
+					settings_["lastBouquet"] = b;
+					ctx_->settings().save(settings_);
+				}
 			} else if (r.body.isMember("step")) {
 				std::string cur;
 				{
 					std::lock_guard<std::mutex> l(zap_);
 					cur = haveCurrent_ ? current_.id : "";
 				}
-				std::string bouquet = r.body.get("bouquet", settings_.get("lastBouquet", "").asString()).asString();
+				std::string bouquet;
+				{
+					std::lock_guard<std::mutex> l(zap_);
+					bouquet = r.body.get("bouquet", lastBouquet()).asString();
+				}
 				if (cur.empty() ? !channels_->first(c) : !channels_->neighbour(cur, r.body["step"].asInt(), bouquet, c))
 					return Response::error(404, "no-channel", "Kein Sender");
 			} else
