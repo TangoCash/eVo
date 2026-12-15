@@ -1289,11 +1289,19 @@ evod runs two HTTP servers (core/http.cpp, core/main.cpp):
   root / evo, changed with `PUT /api/login`). POST/PUT only with
   `Content-Type: application/json`: a page elsewhere cannot send that
   without a CORS preflight, which evod does not answer — no cross-site
-  writes with the user's cookie. Started only when the module webif runs;
+  writes with the user's cookie. The phone key: Settings → System →
+  "Handy als Fernbedienung" shows a QR code of
+  `http://<box>/webif/?remote=<key>` (`GET /api/phone-remote`, port 8090
+  only); port 80 turns `?remote=` into the cookie `evo_remote` (a year,
+  HttpOnly, SameSite=Strict) and sends the phone on to `/webif/#remote`;
+  with it `POST /api/webif/key` needs no login, nothing else does ("Neuer
+  Code", `POST /api/phone-remote/renew`, locks out every phone with the
+  old key). The QR code is drawn by the interface (`ui/src/lib/qr.ts`,
+  byte mode, level M, versions 1–10). Started only when the module webif runs;
   a taken port (neutrino's nhttpd) leaves it out. `--webif-port 0` turns it
   off.
 
-Tokens and login live in `/var/tuxbox/evo/api.secret.json` (mode 600; the
+Tokens, login and the phone key live in `/var/tuxbox/evo/api.secret.json` (mode 600; the
 password as text, like the other secrets there). Checked on the hd51:
 8090 without a token 401, with one 200, revoked 401; port 80 reads without
 login, a key press without it 401, after the login 204; a POST with

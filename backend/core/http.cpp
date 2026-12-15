@@ -205,6 +205,11 @@ int checkToken(MHD_Connection *c, const Access &access)
 }
 
 const char *SESSION = "evo_session";
+// the phone key's cookie (Access::phoneKey): a year, the QR code need not be
+// scanned again
+const char *PHONE = "evo_remote";
+// what the phone key allows on port 80 besides reading
+const char *const PHONE_ROUTES[] = {"POST /api/webif/key"};
 
 std::string sessionCookie(const std::string &id)
 {
@@ -239,6 +244,8 @@ MHD_Result loginRoute(MHD_Connection *c, Access &access, const std::string &m, c
 	}
 	if (m == "GET") {
 		who["user"] = user.empty() ? Json::Value() : Json::Value(user);
+		// the remote's keys without the login (the QR code of the TV)
+		who["phone"] = access.validPhoneKey(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, PHONE));
 		return sendJson(c, 200, who);
 	}
 	if (m == "POST") {
@@ -307,6 +314,17 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 	// port 80: the web interface's page and its routes only
 	if (!o.allow.empty()) {
 		if (!api) {
+			// the TV's QR code: http://box/webif/?remote=<phone key> — the key
+			// goes into a cookie, the address without it to the remote
+			const char *key = MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "remote");
+			if (key && o.access) {
+				MHD_Response *r = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
+				if (o.access->validPhoneKey(key))
+					MHD_add_response_header(r, "Set-Cookie",
+								(std::string(PHONE) + "=" + key + "; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict").c_str());
+				MHD_add_response_header(r, "Location", "/webif/#remote");
+				return queue(c, 302, r, nullptr);
+			}
 			if (path == "/" || path == "/webif") {
 				MHD_Response *r = MHD_create_response_from_buffer(0, (void *)"", MHD_RESPMEM_PERSISTENT);
 				MHD_add_response_header(r, "Location", "/webif/");
@@ -339,8 +357,12 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 			});
 			if (!ok)
 				return sendJson(c, 403, Response::error(403, "forbidden", "nicht über die Weboberfläche").body);
-			// reading is free, writing needs the login
-			if (write && o.loginToWrite && user.empty())
+			// reading is free, writing needs the login — the remote's keys
+			// the phone key too
+			bool phone = write && user.empty() && o.access &&
+				     std::any_of(std::begin(PHONE_ROUTES), std::end(PHONE_ROUTES), [&](const char *a) { return want == a; }) &&
+				     o.access->validPhoneKey(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, PHONE));
+			if (write && o.loginToWrite && user.empty() && !phone)
 				return sendJson(c, 401, Response::error(401, "login", "Anmeldung nötig").body);
 		}
 	}

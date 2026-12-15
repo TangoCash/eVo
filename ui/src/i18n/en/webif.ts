@@ -48,6 +48,7 @@ const en: Record<string, string> = {
 	'Abgemeldet': 'Logged out',
 	'Abmelden': 'Log out',
 	'Anmelden': 'Log in',
+	'Handy-Fernbedienung': 'Phone remote',
 	'Angemeldet als {user}': 'Logged in as {user}',
 	'Lesen geht ohne Anmeldung; zum Ändern (Tasten, Umschalten, Timer, Löschen, Ein/Aus) ist sie nötig.':
 		'Reading needs no login; changes (keys, switching, timers, deleting, power) do.',

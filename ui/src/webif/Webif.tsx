@@ -85,6 +85,8 @@ export function Webif({ api, base }: Props) {
 	// the login: undefined while asked, null = not logged in
 	const [user, setUser] = useState<string | null | undefined>(undefined);
 	const [loginOpen, setLoginOpen] = useState(false);
+	// the phone key of the TV's QR code: the remote's keys without the login
+	const [phone, setPhone] = useState(false);
 	const noteTimer = useRef(0);
 
 	const notify = useCallback((text: string, error = false) => {
@@ -104,8 +106,11 @@ export function Webif({ api, base }: Props) {
 	);
 
 	useEffect(() => {
-		call<{ user: string | null }>(base, 'GET', '/api/login')
-			.then((w) => setUser(w.user))
+		call<{ user: string | null; phone?: boolean }>(base, 'GET', '/api/login')
+			.then((w) => {
+				setUser(w.user);
+				setPhone(!!w.phone);
+			})
 			// 8090 (development): no login there
 			.catch(() => setUser(null));
 	}, [base]);
@@ -166,9 +171,12 @@ export function Webif({ api, base }: Props) {
 							</button>
 						</>
 					) : user === null ? (
-						<button className="small" onClick={() => setLoginOpen(true)}>
-							{t('Anmelden')}
-						</button>
+						<>
+							{phone && <span className="dim">{t('Handy-Fernbedienung')}</span>}
+							<button className="small" onClick={() => setLoginOpen(true)}>
+								{t('Anmelden')}
+							</button>
+						</>
 					) : null}
 				</div>
 				<div className="wi-now">

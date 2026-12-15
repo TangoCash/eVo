@@ -157,6 +157,7 @@ export function createClient(base = '', token = ''): Backend {
 		refreshEpg: () => post(b('/api/epg/refresh')),
 		network: () => get(b('/api/network')),
 		setNetwork: (n) => put(b('/api/network'), n),
+		phoneRemote: (renew) => (renew ? post(b('/api/phone-remote/renew')) : get(b('/api/phone-remote'))),
 		systemInfo: () => get(b('/api/system')),
 		weather: () => get(b('/api/weather')),
 		system: (action) => post(b(`/api/system/${action}`)),

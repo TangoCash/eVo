@@ -95,7 +95,11 @@ private:
  *   interface; a token is shown once, when made.
  * - the web interface's login (port 80: reading is free, writing needs
  *   it): user and password, default root / evo; sessions live in memory
- *   (an evod restart logs everyone out). */
+ *   (an evod restart logs everyone out).
+ * - the phone key: the TV shows it as a QR code (http://box/webif/?remote=
+ *   key); a phone that opened it keeps it as a cookie and may press the
+ *   remote's keys on port 80 without the login, nothing else. A new key
+ *   locks out every phone that had the old one. */
 class Access {
 public:
 	explicit Access(std::string file);
@@ -114,14 +118,21 @@ public:
 	std::string sessionUser(const char *session) const;
 	bool setPassword(const std::string &password);
 
-	/** GET/POST /api/tokens, DELETE /api/tokens/{id} */
+	/** the phone key, made when there is none (or `renew`); "" on failure */
+	std::string phoneKey(bool renew);
+	/** true when it is the phone key */
+	bool validPhoneKey(const char *key) const;
+
+	/** GET/POST /api/tokens, DELETE /api/tokens/{id}; GET /api/phone-remote,
+	 *  POST /api/phone-remote/renew (not on port 80: the key stays off the
+	 *  web interface) */
 	void addRoutes(RouteTable &routes);
 
 private:
 	bool save() const;
 	std::string file_;
 	mutable std::mutex m_;
-	Json::Value data_{Json::objectValue}; // tokens [{id, name, created, token}], user, password
+	Json::Value data_{Json::objectValue}; // tokens [{id, name, created, token}], user, password, phoneKey
 	std::map<std::string, std::string> sessions_; // id -> user
 };
 

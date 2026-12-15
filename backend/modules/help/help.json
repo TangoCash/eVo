@@ -1867,7 +1867,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Sprache, Bedienung, Netzwerk, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.",
+				"text": "Sprache, Bedienung, Netzwerk, Handy als Fernbedienung, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.",
 				"keys": [
 					{
 						"keys": [
@@ -2198,6 +2198,36 @@
 							"leftright"
 						],
 						"text": "Auswahl ändern"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/system/phone": {
+				"title": "Handy als Fernbedienung",
+				"text": "Der QR-Code öffnet auf dem Handy die Fernbedienung der Weboberfläche, ohne Anmeldung: mit der Kamera scannen, das Handy muss im selben Netz sein. Der Code erlaubt nur die Tasten der Fernbedienung, alles andere in der Weboberfläche braucht weiter die Anmeldung. Das Handy merkt ihn sich ein Jahr. „Neuer Code“ sperrt alle Handys mit dem alten aus.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Neuer Code / Schließen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "Taste ausführen"
 					},
 					{
 						"keys": [
@@ -4203,7 +4233,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Language, operation, network, updates and power. Another language applies at once to the whole interface and the help.",
+				"text": "Language, operation, network, phone as remote, updates and power. Another language applies at once to the whole interface and the help.",
 				"keys": [
 					{
 						"keys": [
@@ -4534,6 +4564,36 @@
 							"leftright"
 						],
 						"text": "change the choice"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/system/phone": {
+				"title": "Phone as remote",
+				"text": "The QR code opens the web interface's remote on a phone, without the login: scan it with the camera, the phone has to be on the same network. The code allows the remote's keys only, everything else in the web interface still needs the login. The phone keeps it for a year. \"New code\" locks out every phone with the old one.",
+				"keys": [
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "New code / Close"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "press the button"
 					},
 					{
 						"keys": [

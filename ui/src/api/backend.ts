@@ -149,6 +149,9 @@ export interface Backend {
 	refreshEpg(): Promise<void>;
 	network(): Promise<NetworkConfig>;
 	setNetwork(n: NetworkConfig): Promise<NetworkConfig>;
+	/** the phone key of the TV's QR code (the remote in the web interface
+	 *  without the login); renew: a new one, phones with the old one are out */
+	phoneRemote(renew?: boolean): Promise<{ key: string }>;
 	systemInfo(): Promise<SystemInfo>;
 	weather(): Promise<Weather | null>;
 	/** the sleep timer (system module): standby at, null = none */

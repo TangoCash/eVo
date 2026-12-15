@@ -1047,6 +1047,7 @@ export function createMock(): Backend {
 			network = { ...n };
 			return delay(network, 400);
 		},
+		phoneRemote: (renew) => delay({ key: renew ? Math.random().toString(16).slice(2).padEnd(32, '0') : '0123456789abcdef0123456789abcdef' }),
 		systemInfo: () =>
 			delay({
 				model: 'AX HD51 4K (Mock)',

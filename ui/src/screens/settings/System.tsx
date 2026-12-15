@@ -1,6 +1,6 @@
 /* System: language, operation, network, updates, power. */
-import { useState } from 'react';
-import { ArrowLeftRight, CloudDownload, Globe2, Hash, Info as InfoIcon, Moon, Network, Power, PowerOff, RefreshCw, RotateCcw, Timer, Wifi } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeftRight, CloudDownload, Globe2, Hash, Info as InfoIcon, Moon, Network, Power, PowerOff, QrCode, RefreshCw, RotateCcw, Timer, Wifi } from 'lucide-react';
 import type { NetworkConfig, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { useAsync } from '../../lib/hooks';
@@ -10,6 +10,7 @@ import { Group } from '../../components/Nav';
 import { Badge, Spinner } from '../../components/display';
 import { Confirm, Dialog } from '../../components/Dialog';
 import { SGroup, SectionLoad, useSettings } from './common';
+import { qrMatrix } from '../../lib/qr';
 
 type PowerAction = 'reboot' | 'restart-ui' | 'standby' | 'shutdown' | 'neutrino' | 'update';
 
@@ -35,6 +36,7 @@ export function SystemSettingsSection() {
 	);
 	const info = useAsync(() => app.api.systemInfo(), [app.api]);
 	const [netOpen, setNetOpen] = useState(false);
+	const [phoneOpen, setPhoneOpen] = useState(false);
 	const [ask, setAsk] = useState<PowerAction | null>(null);
 	const update = info.data?.update;
 
@@ -74,6 +76,7 @@ export function SystemSettingsSection() {
 			{app.has('network') && (
 				<SGroup title={t('Netzwerk')}>
 					<NetworkRow onOpen={() => setNetOpen(true)} />
+					{app.has('webif') && <Row id="sys-phone" icon={QrCode} label={t('Handy als Fernbedienung')} hint={t('QR-Code mit dem Handy scannen')} chevron onOk={() => setPhoneOpen(true)} />}
 				</SGroup>
 			)}
 
@@ -99,6 +102,7 @@ export function SystemSettingsSection() {
 			</SGroup>
 
 			{netOpen && <NetworkSettings onClose={() => setNetOpen(false)} />}
+			{phoneOpen && <PhoneRemote onClose={() => setPhoneOpen(false)} />}
 			{ask && <Confirm title={t(POWER[ask].title)} text={t(POWER[ask].text)} confirm={t(POWER[ask].confirm)} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
 		</Group>
 	);
@@ -118,6 +122,64 @@ function NetworkRow({ onOpen }: { onOpen: () => void }) {
 			chevron
 			onOk={onOpen}
 		/>
+	);
+}
+
+/** the QR code of the web interface's remote with the phone key: a phone
+ *  that opens it presses the remote's keys without the login */
+function PhoneRemote({ onClose }: { onClose: () => void }) {
+	const app = useApp();
+	const net = useAsync(() => app.api.network(), [app.api]);
+	const [key, setKey] = useState<string | null>(null);
+	const [renewing, setRenewing] = useState(false);
+	useEffect(() => {
+		app.api
+			.phoneRemote()
+			.then((r) => setKey(r.key))
+			.catch((e: any) => app.toast(e.message, 'error'));
+	}, [app.api]);
+	const renew = async () => {
+		setRenewing(true);
+		try {
+			setKey((await app.api.phoneRemote(true)).key);
+			app.toast(t('Neuer Code: Handys mit dem alten müssen ihn neu scannen'), 'ok');
+		} catch (e: any) {
+			app.toast(e.message, 'error');
+		}
+		setRenewing(false);
+	};
+	const addr = net.data?.address;
+	const url = addr && key ? `http://${addr}/webif/?remote=${key}` : null;
+	const m = url ? qrMatrix(url) : null;
+	return (
+		<Dialog
+			title={t('Handy als Fernbedienung')}
+			help="settings/system/phone"
+			onClose={onClose}
+			footer={
+				<>
+					<Button id="phone-renew" variant="ghost" disabled={renewing || !key} onOk={renew}>
+						{t('Neuer Code')}
+					</Button>
+					<Button id="phone-close" variant="primary" onOk={onClose} autoFocus>
+						{t('Schließen')}
+					</Button>
+				</>
+			}
+		>
+			<div className="phone-qr">
+				{m ? (
+					<svg className="phone-qr__code" viewBox={`-4 -4 ${m.length + 8} ${m.length + 8}`} shapeRendering="crispEdges" aria-label={url ?? ''}>
+						<rect x={-4} y={-4} width={m.length + 8} height={m.length + 8} fill="#fff" />
+						<path d={m.flatMap((row, y) => row.map((d, x) => (d ? `M${x} ${y}h1v1h-1z` : ''))).join('')} fill="#000" />
+					</svg>
+				) : (
+					<Spinner />
+				)}
+				<p className="sgroup__note">{t('Mit der Kamera des Handys scannen: die Fernbedienung der Weboberfläche öffnet sich, ohne Anmeldung. Das Handy muss im selben Netz sein. Der Code erlaubt nur die Tasten der Fernbedienung.')}</p>
+				{url && <p className="phone-qr__url">{`http://${addr}/webif/`}</p>}
+			</div>
+		</Dialog>
 	);
 }
 

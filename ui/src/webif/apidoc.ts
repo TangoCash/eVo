@@ -27,8 +27,8 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
-		answer: '{ user: string | null }',
-		note: 'Port 80 only.',
+		answer: '{ user: string | null, phone: boolean }',
+		note: 'Port 80 only. phone: the browser has the phone key (cookie evo_remote from the TV\'s QR code), so POST /api/webif/key works without the login.',
 	},
 	'POST /api/login': {
 		summary: 'Log in to the web interface; sets the session cookie evo_session.',
@@ -76,6 +76,16 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'DELETE /api/tokens/{id}': {
 		summary: 'Revoke an API token.',
 		answer: '204; 404 unknown id',
+	},
+	'GET /api/phone-remote': {
+		summary: 'The phone key the TV shows as a QR code (made when there is none).',
+		answer: '{ key }; 500 api.secret.json not written',
+		note: 'Not on port 80. The QR code holds http://<box>/webif/?remote=<key>: port 80 sets the cookie evo_remote (a year) and goes on to /webif/#remote; with it POST /api/webif/key needs no login, everything else does.',
+	},
+	'POST /api/phone-remote/renew': {
+		summary: 'A new phone key; phones with the old one lose the remote.',
+		answer: '{ key }; 500 api.secret.json not written',
+		note: 'Not on port 80.',
 	},
 
 	/* --------------------------------------------------------- channels */

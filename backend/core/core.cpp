@@ -423,8 +423,49 @@ bool Access::setPassword(const std::string &password)
 	return save();
 }
 
+std::string Access::phoneKey(bool renew)
+{
+	std::lock_guard<std::mutex> l(m_);
+	std::string key = data_.get("phoneKey", "").asString();
+	if (!key.empty() && !renew)
+		return key;
+	key = randomHex(16);
+	if (key.empty())
+		return "";
+	Json::Value old = data_.get("phoneKey", Json::Value());
+	data_["phoneKey"] = key;
+	if (!save()) {
+		if (old.isNull())
+			data_.removeMember("phoneKey");
+		else
+			data_["phoneKey"] = old;
+		return "";
+	}
+	return key;
+}
+
+bool Access::validPhoneKey(const char *key) const
+{
+	std::lock_guard<std::mutex> l(m_);
+	return sameSecret(key, data_.get("phoneKey", "").asString());
+}
+
 void Access::addRoutes(RouteTable &routes)
 {
+	routes.add("core", "GET", "/phone-remote", [this](const Request &) {
+		Json::Value j;
+		j["key"] = phoneKey(false);
+		if (j["key"].asString().empty())
+			return Response::error(500, "not-saved", "api.secret.json nicht geschrieben");
+		return Response::json(j);
+	});
+	routes.add("core", "POST", "/phone-remote/renew", [this](const Request &) {
+		Json::Value j;
+		j["key"] = phoneKey(true);
+		if (j["key"].asString().empty())
+			return Response::error(500, "not-saved", "api.secret.json nicht geschrieben");
+		return Response::json(j);
+	});
 	routes.add("core", "GET", "/tokens", [this](const Request &) { return Response::json(tokens()); });
 	routes.add("core", "POST", "/tokens", [this](const Request &r) {
 		std::string name = r.body.get("name", "").asString();
