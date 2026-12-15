@@ -1,6 +1,7 @@
 // The cec module: HDMI-CEC with the television (and an AV receiver) over the
-// kernel's CEC framework, /dev/cec0 (linux/cec.h). Taken from libstb-hal's
-// libarmbox/hdmi_cec.cpp (TangoCash, its /dev/cec0 path) and adapted:
+// kernel's CEC framework, /dev/cec0 (linux/cec.h), or, where the box has
+// none (HiSilicon hd6x), its driver's /dev/hdmi_cec. Taken from libstb-hal's
+// libarmbox/hdmi_cec.cpp (TangoCash, both paths) and adapted:
 //
 // - the box claims a playback address, named "evo" (osd name)
 // - box on (event standby off): the television on and to the box's input
@@ -18,10 +19,20 @@
 //   interface sends its volume keys there when it is not "box")
 //
 // GET /api/cec (state), GET|PUT /api/settings/cec, POST /api/cec/tv/{on,standby}.
-// Event "cec" on a change of the settings. Without /dev/cec0 it does not start.
+// Event "cec" on a change of the settings. Without either device it does not
+// start.
+//
+// /dev/hdmi_cec (as enigma2 and libstb-hal drive it, also Vu+): the driver
+// claims the logical address itself; ioctl 1 reads it with the physical one,
+// ioctl 0 drops queued messages; a message is written and read as {address,
+// length, data} (address: the destination when written, the initiator when
+// read, data[0] the opcode); POLLPRI: the address changed.
 #include "module.h"
 
-#include <linux/cec.h>
+/* always the copy beside this file (libstb-hal's libarmbox), not the
+ * toolchain's linux/cec.h: older kernel headers (hd6x: 4.4) have none,
+ * others an older one; the same include guard as the kernel's */
+#include "linux-uapi-cec.h"
 #include <linux/input.h>
 
 #include <algorithm>
@@ -43,9 +54,24 @@ namespace {
 using evo::Request;
 using evo::Response;
 
-const char *kDevice = "/dev/cec0";
-/* user control codes (CEC 1.4 table 27): our own names, the toolchain's
- * linux/cec.h (4.10) has only some of them */
+const char *kCecDevice = "/dev/cec0";
+const char *kHdmiCecDevice = "/dev/hdmi_cec";
+
+/* /dev/hdmi_cec's message and address (libstb-hal's cec_message_fb and
+ * addressinfo, enigma2's eHdmiCEC) */
+struct HdmiCecMsg {
+	uint8_t address;
+	uint8_t length;
+	uint8_t data[256];
+} __attribute__((packed));
+struct HdmiCecAddress {
+	uint8_t logical;
+	uint8_t physical[2];
+	uint8_t type;
+};
+enum : unsigned long { HDMI_CEC_FLUSH = 0, HDMI_CEC_GET_ADDRESS = 1 };
+/* user control codes (CEC 1.4 table 27): our own names, linux-uapi-cec.h
+ * has only some of them */
 enum Ui : uint8_t {
 	UI_SELECT = 0x00, UI_UP = 0x01, UI_DOWN = 0x02, UI_LEFT = 0x03, UI_RIGHT = 0x04,
 	UI_ROOT_MENU = 0x09, UI_SETUP_MENU = 0x0a, UI_CONTENTS_MENU = 0x0b, UI_FAVORITE_MENU = 0x0c, UI_EXIT = 0x0d,
@@ -131,18 +157,29 @@ public:
 		ctx_ = &ctx;
 		// blocking while the address is claimed, then non-blocking: a
 		// transmit only queues, its result comes back through CEC_RECEIVE
-		fd_ = open(kDevice, O_RDWR | O_CLOEXEC);
+		fd_ = open(kCecDevice, O_RDWR | O_CLOEXEC);
 		if (fd_ < 0) {
-			ctx.log().info(std::string(kDevice) + " fehlt: kein HDMI-CEC");
-			return false;
+			// the driver's own device (HiSilicon hd6x)
+			fd_ = open(kHdmiCecDevice, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+			if (fd_ < 0) {
+				ctx.log().info(std::string(kCecDevice) + " und " + kHdmiCecDevice + " fehlen: kein HDMI-CEC");
+				return false;
+			}
+			hdmiCec_ = true;
+			ioctl(fd_, HDMI_CEC_FLUSH); // old messages
 		}
+		ctx.log().info(std::string("HDMI-CEC über ") + device());
 		settings_ = ctx.settings().load();
-		uint32_t mode = CEC_MODE_INITIATOR | CEC_MODE_FOLLOWER;
-		if (ioctl(fd_, CEC_S_MODE, &mode) < 0)
-			ctx.log().warn(std::string("CEC_S_MODE: ") + strerror(errno));
+		if (!hdmiCec_) {
+			uint32_t mode = CEC_MODE_INITIATOR | CEC_MODE_FOLLOWER;
+			if (ioctl(fd_, CEC_S_MODE, &mode) < 0)
+				ctx.log().warn(std::string("CEC_S_MODE: ") + strerror(errno));
+		}
 		claim(enabled());
-		int fl = fcntl(fd_, F_GETFL);
-		fcntl(fd_, F_SETFL, fl | O_NONBLOCK);
+		if (!hdmiCec_) {
+			int fl = fcntl(fd_, F_GETFL);
+			fcntl(fd_, F_SETFL, fl | O_NONBLOCK);
+		}
 
 		standbyToken_ = ctx.events().subscribe("standby", [this](const Json::Value &e) { boxStandby(e.get("on", false).asBool()); });
 		routes(ctx.http());
@@ -194,9 +231,16 @@ private:
 
 	/* ------------------------------------------------------- the bus */
 
-	/** the logical address: a playback device named evo, or none (off) */
+	const char *device() const { return hdmiCec_ ? kHdmiCecDevice : kCecDevice; }
+
+	/** the logical address: a playback device named evo, or none (off);
+	 *  /dev/hdmi_cec's driver claims its own, it is only read */
 	void claim(bool on)
 	{
+		if (hdmiCec_) {
+			readAddress();
+			return;
+		}
 		struct cec_log_addrs la;
 		memset(&la, 0, sizeof la);
 		if (ioctl(fd_, CEC_ADAP_S_LOG_ADDRS, &la) < 0) // release the old one first
@@ -219,15 +263,29 @@ private:
 	void readAddress()
 	{
 		uint16_t pa = CEC_PHYS_ADDR_INVALID;
-		ioctl(fd_, CEC_ADAP_G_PHYS_ADDR, &pa);
-		struct cec_log_addrs la;
-		memset(&la, 0, sizeof la);
-		ioctl(fd_, CEC_ADAP_G_LOG_ADDRS, &la);
+		uint8_t logical = CEC_LOG_ADDR_INVALID;
+		if (hdmiCec_) {
+			struct HdmiCecAddress a;
+			memset(&a, 0, sizeof a);
+			if (ioctl(fd_, HDMI_CEC_GET_ADDRESS, &a) >= 0) {
+				pa = (uint16_t)(a.physical[0] << 8 | a.physical[1]);
+				// 0.0.0.0 is the television itself, never the box (libstb-hal)
+				if (pa == 0)
+					pa = CEC_PHYS_ADDR_INVALID;
+				logical = a.logical;
+			}
+		} else {
+			ioctl(fd_, CEC_ADAP_G_PHYS_ADDR, &pa);
+			struct cec_log_addrs la;
+			memset(&la, 0, sizeof la);
+			ioctl(fd_, CEC_ADAP_G_LOG_ADDRS, &la);
+			logical = la.num_log_addrs ? la.log_addr[0] : CEC_LOG_ADDR_INVALID;
+		}
 		std::lock_guard<std::mutex> l(m_);
 		if (pa != phys_)
 			ctx_->log().info("CEC: physische Adresse " + (addrText(pa).empty() ? std::string("keine") : addrText(pa)));
 		phys_ = pa;
-		logical_ = la.num_log_addrs ? la.log_addr[0] : CEC_LOG_ADDR_INVALID;
+		logical_ = logical;
 	}
 
 	bool send(uint8_t to, std::initializer_list<uint8_t> data)
@@ -237,7 +295,23 @@ private:
 			std::lock_guard<std::mutex> l(m_);
 			from = logical_;
 		}
-		if (fd_ < 0 || from == CEC_LOG_ADDR_INVALID)
+		if (fd_ < 0)
+			return false;
+		if (hdmiCec_) {
+			// the driver adds the initiator
+			struct HdmiCecMsg m;
+			memset(&m, 0, sizeof m);
+			m.address = to & 15;
+			for (uint8_t b : data)
+				if (m.length < CEC_MAX_MSG_SIZE - 1)
+					m.data[m.length++] = b;
+			if (write(fd_, &m, 2 + m.length) != (ssize_t)(2 + m.length)) {
+				ctx_->log().debug("CEC: Senden an " + std::to_string(to) + " gescheitert: " + strerror(errno));
+				return false;
+			}
+			return true;
+		}
+		if (from == CEC_LOG_ADDR_INVALID)
 			return false;
 		struct cec_msg msg;
 		memset(&msg, 0, sizeof msg);
@@ -456,6 +530,10 @@ private:
 
 	void stateChange()
 	{
+		if (hdmiCec_) {
+			readAddress();
+			return;
+		}
 		for (int i = 0; i < 16; i++) {
 			struct cec_event ev;
 			memset(&ev, 0, sizeof ev);
@@ -468,6 +546,16 @@ private:
 
 	void receive()
 	{
+		if (hdmiCec_) {
+			struct HdmiCecMsg m;
+			memset(&m, 0, sizeof m);
+			if (read(fd_, &m, 2) != 2 || m.length < 1)
+				return;
+			if (read(fd_, m.data, m.length) != (ssize_t)m.length || !enabled())
+				return;
+			handle(m.address & 15, m.data[0], m.data + 1, m.length - 1u);
+			return;
+		}
 		struct cec_msg msg;
 		memset(&msg, 0, sizeof msg);
 		if (ioctl(fd_, CEC_RECEIVE, &msg) < 0)
@@ -481,10 +569,12 @@ private:
 		}
 		if (!(msg.rx_status & CEC_RX_STATUS_OK) || msg.len < 2 || !enabled())
 			return;
-		uint8_t from = cec_msg_initiator(&msg);
-		uint8_t op = msg.msg[1];
-		const uint8_t *d = msg.msg + 2;
-		size_t len = msg.len - 2;
+		handle(cec_msg_initiator(&msg), msg.msg[1], msg.msg + 2, msg.len - 2);
+	}
+
+	/** a message from `from`: its opcode, the operands */
+	void handle(uint8_t from, uint8_t op, const uint8_t *d, size_t len)
+	{
 		switch (op) {
 		case CEC_MSG_GIVE_DEVICE_POWER_STATUS: {
 			bool asleep;
@@ -562,6 +652,7 @@ private:
 			Json::Value j;
 			std::lock_guard<std::mutex> l(m_);
 			j["enabled"] = settings_.get("enabled", true).asBool();
+			j["device"] = device();
 			j["physicalAddress"] = addrText(phys_);
 			j["logicalAddress"] = logical_ == CEC_LOG_ADDR_INVALID ? Json::Value() : Json::Value(logical_);
 			j["tv"] = tvPower_;
@@ -623,6 +714,7 @@ private:
 
 	evo::Context *ctx_ = nullptr;
 	int fd_ = -1;
+	bool hdmiCec_ = false; // /dev/hdmi_cec, not the kernel's CEC framework
 	std::thread thread_;
 	std::atomic<bool> running_{false};
 	evo::Events::Token standbyToken_{};
