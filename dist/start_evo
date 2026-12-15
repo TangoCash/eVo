@@ -13,6 +13,9 @@
 #                        api.secret.json, the web interface on port 80;
 #                        --listen 127.0.0.1 keeps 8090 to the box itself)
 #   EVO_BROWSER_ARGS     evo-browser options (default: none)
+#   EVO_LOG_MAX_KB       size limit of evod's and evo-browser's logs in /tmp
+#                        (RAM) in KiB (default: 1024); a log over it keeps its
+#                        newer half
 
 . /etc/init.d/globals
 . /etc/init.d/functions
@@ -21,9 +24,11 @@ EVO_FLAG=/var/etc/.evo
 EVO_CONFIG=/var/tuxbox/evo
 ACTION_FILE=/tmp/evo.exit-action
 LOG=/tmp/evod.log
+BROWSER_LOG=/tmp/evo-browser.log
 
 EVOD_ARGS=""
 EVO_BROWSER_ARGS=""
+EVO_LOG_MAX_KB=1024
 [ -r $EVO_CONFIG/start.conf ] && . $EVO_CONFIG/start.conf
 
 mkdir -p $EVO_CONFIG
@@ -36,7 +41,19 @@ start_evod() {
 
 start_browser() {
 	LOGINFO "starting evo-browser $EVO_BROWSER_ARGS"
-	evo-browser $EVO_BROWSER_ARGS > /tmp/evo-browser.log 2>&1 &
+	# appended (O_APPEND), so cap_log can cut it while the browser writes
+	evo-browser $EVO_BROWSER_ARGS >> $BROWSER_LOG 2>&1 &
+}
+
+# a log over EVO_LOG_MAX_KB keeps its newer half, from the first whole
+# line on; cut in place: evod and the browser write with O_APPEND and go on
+# at the new end (lines written while it is cut are lost)
+cap_log() {
+	size=$(stat -c %s "$1" 2> /dev/null) || return
+	[ "$size" -gt $((EVO_LOG_MAX_KB * 1024)) ] || return
+	tail -c $((EVO_LOG_MAX_KB * 512)) "$1" | sed 1d > "$1.cut" &&
+		cat "$1.cut" > "$1"
+	rm -f "$1.cut"
 }
 
 # evod ends its modules on SIGTERM (unicable: the user band is freed,
@@ -58,6 +75,7 @@ stop_all() {
 
 # the log of the last run stays for a look, the one before is dropped
 [ -e $LOG ] && mv -f $LOG $LOG.old
+rm -f $BROWSER_LOG
 rm -f $ACTION_FILE
 display_msg "evo"
 
@@ -95,5 +113,7 @@ while true; do
 	if [ -x /usr/bin/evo-browser ] && ! pidof evo-browser > /dev/null; then
 		start_browser
 	fi
+	cap_log $LOG
+	cap_log $BROWSER_LOG
 	sleep 2
 done

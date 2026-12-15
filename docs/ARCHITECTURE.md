@@ -437,7 +437,11 @@ the browser again whenever one ends, and reads an exit action from
 `/tmp/evo.exit-action` as neutrino does: `poweroff`, `reboot`, `restart`, or
 `neutrino` — that removes `/var/etc/.evo` and execs start_neutrino.
 Options in `/var/tuxbox/evo/start.conf` (`EVOD_ARGS`, `EVO_BROWSER_ARGS`,
-default none). Configuration lives in `/var/tuxbox/evo/`, never in
+default none; `EVO_LOG_MAX_KB`, default 1024). evod and the browser log to
+`/tmp/evod.log` (the last run's in `evod.log.old`) and
+`/tmp/evo-browser.log`, not to the serial console; /tmp is RAM, so a log
+over `EVO_LOG_MAX_KB` keeps its newer half (cut in place every 2 s, both
+write with O_APPEND). Configuration lives in `/var/tuxbox/evo/`, never in
 neutrino's files. Tested on the hd51: after `reboot -f` evod, its five
 modules and the browser run 30 s after boot.
 
