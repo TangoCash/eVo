@@ -203,6 +203,15 @@ body.evo-box .crow {
 	transition: none;
 }
 
+/* and no layer of its own for the list: .vlist__inner is as high as all
+   its rows (2892 channels: some 200000 px at 1080p), and WebKit repaints
+   and uploads large parts of such a layer whenever it moves. Measured on
+   the hd60 (1080p, ?keylog): a scrolling move 241-282 ms with the layer,
+   97-128 ms without. */
+body.evo-box .vlist__inner {
+	will-change: auto;
+}
+
 body.evo-box .vlist--focused .crow--sel {
 	transform: none;
 	box-shadow: none;
