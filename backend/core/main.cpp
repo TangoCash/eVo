@@ -93,6 +93,7 @@ static const std::vector<std::string> WEBIF_ROUTES = {
 	"PUT /api/iptv/playlists/*",
 	"DELETE /api/iptv/playlists/*",
 	"POST /api/iptv/playlists/*/refresh",
+	"PUT /api/bouquets/order",
 	"PUT /api/bouquets/*/name",
 	"PUT /api/favorites",
 	"POST /api/bouquets/*/move",

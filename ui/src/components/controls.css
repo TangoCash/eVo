@@ -349,3 +349,9 @@
 .chip:focus .dim {
 	color: rgba(11, 13, 16, 0.6);
 }
+
+/* a row being moved (Senderverwaltung: a list, yellow) */
+.row--moving {
+	outline: 2px dashed var(--c-accent);
+	outline-offset: -2px;
+}

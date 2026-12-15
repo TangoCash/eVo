@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Nav } from './Nav';
+import type { ActionEvent } from '../nav/keys';
 import { Keyboard } from './Keyboard';
 import { Dialog } from './Dialog';
 import './controls.css';
@@ -47,6 +48,8 @@ export function Row({
 	autoFocus,
 	disabled,
 	chevron,
+	onAction,
+	className,
 }: {
 	id: string;
 	label: ReactNode;
@@ -59,15 +62,19 @@ export function Row({
 	autoFocus?: boolean;
 	disabled?: boolean;
 	chevron?: boolean;
+	/** other keys, before left/right */
+	onAction?: (e: ActionEvent) => boolean | void;
+	className?: string;
 }) {
 	return (
 		<Nav
 			id={id}
-			className="row"
+			className={'row' + (className ? ' ' + className : '')}
 			onOk={onOk}
 			autoFocus={autoFocus}
 			disabled={disabled}
 			onAction={(e) => {
+				if (onAction?.(e) === true) return true;
 				if (e.action === 'left' && onLeft) return onLeft(), true;
 				if (e.action === 'right' && onRight) return onRight(), true;
 			}}
@@ -173,11 +180,11 @@ export function Picker<T extends string | number>({ title, options, value, onPic
 }
 
 /* a text value; OK opens the on-screen keyboard */
-export function TextField({ id, label, hint, icon, value, onChange, placeholder, kind = 'text', autoFocus, disabled }: { id: string; label: ReactNode; hint?: ReactNode; icon?: LucideIcon; value: string; onChange: (v: string) => void; placeholder?: string; kind?: 'text' | 'url' | 'ip' | 'number'; autoFocus?: boolean; disabled?: boolean }) {
+export function TextField({ id, label, hint, icon, value, onChange, placeholder, kind = 'text', autoFocus, disabled, onAction }: { id: string; label: ReactNode; hint?: ReactNode; icon?: LucideIcon; value: string; onChange: (v: string) => void; placeholder?: string; kind?: 'text' | 'url' | 'ip' | 'number'; autoFocus?: boolean; disabled?: boolean; onAction?: (e: ActionEvent) => boolean | void }) {
 	const [editing, setEditing] = useState(false);
 	return (
 		<>
-			<Row id={id} label={label} hint={hint} icon={icon} autoFocus={autoFocus} disabled={disabled} onOk={() => setEditing(true)} value={<span className={`field ${value ? '' : 'field--empty'}`}>{value || placeholder || '—'}</span>} />
+			<Row id={id} label={label} hint={hint} icon={icon} autoFocus={autoFocus} disabled={disabled} onAction={onAction} onOk={() => setEditing(true)} value={<span className={`field ${value ? '' : 'field--empty'}`}>{value || placeholder || '—'}</span>} />
 			{editing && (
 				<Keyboard
 					title={label}

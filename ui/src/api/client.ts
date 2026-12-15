@@ -64,6 +64,7 @@ export function createClient(base = '', token = ''): Backend {
 		moveChannel: (bq, ch, to) => post(b(`/api/bouquets/${encodeURIComponent(bq)}/move`), { channel: ch, index: to }),
 		removeChannel: (bq, ch) => del(b(`/api/bouquets/${encodeURIComponent(bq)}/channels/${ch}`)),
 		renameBouquet: (bq, name) => put(b(`/api/bouquets/${encodeURIComponent(bq)}/name`), { name }),
+		setBouquetOrder: (ids) => put(b('/api/bouquets/order'), { ids }),
 
 		current: () => get<Current>(b('/api/current')),
 		zap: (id, bouquet) => post<Current>(b('/api/zap'), bouquet ? { channel: id, bouquet } : { channel: id }),

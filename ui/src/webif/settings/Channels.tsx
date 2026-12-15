@@ -3,7 +3,8 @@
  * and in place of its links to the favourites screen and the channel
  * list's edit mode: the favourites (add, order, remove) and the channels
  * of the user's lists (order, remove) right here. */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { GripVertical } from 'lucide-react';
 import type { Bouquet, Channel } from '../../api/types';
 import { bouquetName, inGroup } from '../../lib/bouquets';
 import { t } from '../../lib/i18n';
@@ -30,17 +31,68 @@ export function ChannelsSection(p: SP) {
 	};
 	const all = tv.data?.find((b) => b.kind === 'all');
 
+	// the user's lists by drag and drop (mouse or finger on the handle):
+	// reordered while dragged, saved when let go (PUT /bouquets/order)
+	const [drag, setDrag] = useState<string | null>(null);
+	const before = useRef<Bouquet[] | null>(null);
+	const dragTo = (x: number, y: number) => {
+		const over = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-bq]')?.dataset.bq;
+		const l = tv.data;
+		if (!drag || !l || !over || over === drag) return;
+		const own = l.filter((b) => b.kind === 'user');
+		const from = own.findIndex((b) => b.id === drag);
+		const to = own.findIndex((b) => b.id === over);
+		if (from < 0 || to < 0) return;
+		const next = [...own];
+		next.splice(from, 1);
+		next.splice(to, 0, own[from]);
+		let k = 0;
+		tv.set(l.map((b) => (b.kind === 'user' ? next[k++] : b)));
+	};
+	const drop = () => {
+		const l = tv.data;
+		setDrag(null);
+		if (!l || !before.current) return;
+		const ids = l.filter((b) => b.kind === 'user').map((b) => b.id);
+		const was = before.current.filter((b) => b.kind === 'user').map((b) => b.id);
+		const prev = before.current;
+		before.current = null;
+		if (ids.join() === was.join()) return;
+		api.setBouquetOrder(ids).then(
+			() => p.notify(t('Reihenfolge gespeichert')),
+			(e) => {
+				tv.set(prev);
+				p.fail(e);
+			},
+		);
+	};
+
 	return (
 		<>
 			<FavoritesCard p={p} allId={all?.id} onChanged={tv.reload} />
 
-			<Card title={t('TV-Listen')} note={tv.data ? t('Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.', { n: inGroup(tv.data, 'provider').length }) : undefined}>
+			<Card title={t('TV-Listen')} note={tv.data ? t('Eigene Listen am Griff ⠿ in die gewünschte Reihenfolge ziehen. Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.', { n: inGroup(tv.data, 'provider').length }) : undefined}>
 				{!tv.data ? (
 					<Loading data={tv.data} />
 				) : (
 					inGroup(tv.data, 'favorites').map((b) =>
 						b.kind === 'user' ? (
-							<div key={b.id}>
+							<div key={b.id} data-bq={b.id} className={'wi-bq' + (drag === b.id ? ' dragging' : '')}>
+								<span
+									className="wi-bq__grip"
+									title={t('Ziehen zum Verschieben')}
+									onPointerDown={(e) => {
+										e.preventDefault();
+										e.currentTarget.setPointerCapture(e.pointerId);
+										before.current = tv.data ?? null;
+										setDrag(b.id);
+									}}
+									onPointerMove={(e) => drag && dragTo(e.clientX, e.clientY)}
+									onPointerUp={drop}
+									onPointerCancel={drop}
+								>
+									<GripVertical size={18} />
+								</span>
 								<TextField label={<small className="dim">{`${t(KIND[b.kind])} · ${count(b.count)}`}</small>} value={b.name} onChange={(v) => rename(b, v)} width="220px" />
 								<div className="wi-row" style={{ justifyContent: 'flex-end', marginTop: -4, marginBottom: 6 }}>
 									<button className="small" onClick={() => setOpen(b)}>

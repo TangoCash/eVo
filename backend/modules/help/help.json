@@ -1543,7 +1543,7 @@
 			},
 			"settings/channels": {
 				"title": "Senderverwaltung",
-				"text": "Favoriten und eigene Listen. Eigene Listen lassen sich hier umbenennen; die Reihenfolge ändert man in der Senderliste mit Rot.",
+				"text": "Favoriten und eigene Listen. Eigene Listen lassen sich hier umbenennen (OK) und in der Reihenfolge verschieben (Gelb, dann ▲ ▼, OK fertig); die Reihenfolge der Sender ändert man in der Senderliste mit Rot.",
 				"keys": [
 					{
 						"keys": [
@@ -1562,6 +1562,12 @@
 							"leftright"
 						],
 						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "eigene Liste verschieben, OK / Gelb / EXIT: fertig"
 					},
 					{
 						"keys": [
@@ -3915,7 +3921,7 @@
 			},
 			"settings/channels": {
 				"title": "Channel management",
-				"text": "Favourites and own lists. Own lists can be renamed here; the order is changed in the channel list with red.",
+				"text": "Favourites and own lists. Own lists can be renamed here (OK) and moved in the order (yellow, then ▲ ▼, OK done); the order of the channels is changed in the channel list with red.",
 				"keys": [
 					{
 						"keys": [
@@ -3934,6 +3940,12 @@
 							"leftright"
 						],
 						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"yellow"
+						],
+						"text": "move an own list, OK / yellow / EXIT: done"
 					},
 					{
 						"keys": [

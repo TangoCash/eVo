@@ -121,6 +121,28 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: '{ mode, channels, lists, ... }',
 		note: 'Favourites stay as far as their channels are left. Publishes event "channels".',
 	},
+	'PUT /api/bouquets/order': {
+		summary: 'The order of the user\'s own lists (kind user); favourites stay first, provider lists in their places.',
+		body: { ids: 'string[], required: list ids in the wanted order (u1-tv or u1-radio: a list holds both); lists left out keep their order after them' },
+		answer: '204; 500 bouquets.json not written',
+		note: 'Saved in bouquets.json. Publishes event "channels".',
+	},
+	'PUT /api/bouquets/{id}/name': {
+		summary: 'Rename one of the user\'s own lists.',
+		body: { name: 'string, required, up to 80 characters' },
+		answer: '204; 409 not a list of the user\'s own',
+		note: 'Saved in bouquets.json. Publishes event "channels".',
+	},
+	'POST /api/bouquets/{id}/move': {
+		summary: 'Move a channel within a list: the favourites (fav) or one of the user\'s own.',
+		body: { channel: 'string, required: channel id', index: 'number, required: its new place (0 = first), clamped' },
+		answer: '204; 409 a list that cannot be sorted',
+		note: 'A list holds TV and radio; the place counts within the part shown (u1-tv or u1-radio).',
+	},
+	'DELETE /api/bouquets/{id}/channels/{channel}': {
+		summary: 'Take a channel out of the favourites (fav) or one of the user\'s own lists.',
+		answer: '204; 409 a list nothing can be deleted from',
+	},
 	'PUT /api/favorites': {
 		summary: 'Replace the favourites list.',
 		body: { channels: 'string[], required: channel ids in order; unknown ids are dropped' },

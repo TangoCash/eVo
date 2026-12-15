@@ -28,6 +28,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <ctime>
@@ -988,6 +990,85 @@ private:
 			return Response::json(j);
 		});
 
+		// the user's own lists (kind user; "fav" for channels): order of the
+		// lists, their names, their channels' order, a channel out
+		ctx.http().add("PUT", "/bouquets/order", [this](const Request &r) {
+			std::vector<std::string> want;
+			for (const auto &v : r.body["ids"])
+				want.push_back(storedId(v.asString()));
+			return edit([&](Stored &st) -> std::string {
+				std::vector<StoredList> own;
+				for (const auto &l : st.lists)
+					if (l.kind == "user")
+						own.push_back(l);
+				// the named ones first, as given; the others keep their order
+				std::stable_sort(own.begin(), own.end(), [&](const StoredList &a, const StoredList &b) {
+					auto rank = [&](const StoredList &l) {
+						auto it = std::find(want.begin(), want.end(), l.id);
+						return it == want.end() ? want.size() : (size_t)(it - want.begin());
+					};
+					return rank(a) < rank(b);
+				});
+				// back into the places the user's lists had (provider lists stay)
+				size_t k = 0;
+				for (auto &l : st.lists)
+					if (l.kind == "user")
+						l = own[k++];
+				return "";
+			});
+		});
+		ctx.http().add("PUT", "/bouquets/{id}/name", [this](const Request &r) {
+			std::string name = r.body.get("name", "").asString();
+			if (name.empty() || name.size() > 80)
+				return Response::error(400, "bad-name", "Name fehlt oder ist zu lang");
+			std::string id = storedId(r.params.at("id"));
+			return edit([&](Stored &st) -> std::string {
+				StoredList *l = ownList(st, id);
+				if (!l)
+					return "Diese Liste kann nicht umbenannt werden";
+				l->name = name;
+				return "";
+			});
+		});
+		ctx.http().add("POST", "/bouquets/{id}/move", [this](const Request &r) {
+			const std::string &bq = r.params.at("id");
+			std::string ch = r.body.get("channel", "").asString();
+			int to = r.body.get("index", -1).asInt();
+			if (bq == "fav")
+				return editFavorites([&](std::vector<std::string> &f) { moveIn(f, ch, to); });
+			const bool radio = bq.size() > 6 && bq.compare(bq.size() - 6, 6, "-radio") == 0;
+			std::string id = storedId(bq);
+			return edit([&](Stored &st) -> std::string {
+				StoredList *l = ownList(st, id);
+				if (!l)
+					return "Diese Liste kann nicht sortiert werden";
+				// the list as shown (TV or radio part), moved, put back in their places
+				std::vector<std::string> part;
+				for (const auto &c : l->channels)
+					if (st.chans.count(c) && st.chans.at(c).radio == radio)
+						part.push_back(c);
+				moveIn(part, ch, to);
+				size_t k = 0;
+				for (auto &c : l->channels)
+					if (st.chans.count(c) && st.chans.at(c).radio == radio)
+						c = part[k++];
+				return "";
+			});
+		});
+		ctx.http().add("DELETE", "/bouquets/{id}/channels/{ch}", [this](const Request &r) {
+			const std::string &bq = r.params.at("id"), &ch = r.params.at("ch");
+			if (bq == "fav")
+				return editFavorites([&](std::vector<std::string> &f) { f.erase(std::remove(f.begin(), f.end(), ch), f.end()); });
+			std::string id = storedId(bq);
+			return edit([&](Stored &st) -> std::string {
+				StoredList *l = ownList(st, id);
+				if (!l)
+					return "Aus dieser Liste kann nichts gelöscht werden";
+				l->channels.erase(std::remove(l->channels.begin(), l->channels.end(), ch), l->channels.end());
+				return "";
+			});
+		});
+
 		ctx.http().add("PUT", "/favorites", [this](const Request &r) {
 			std::vector<std::string> ids;
 			{
@@ -1004,6 +1085,76 @@ private:
 			ctx_->settings().save(s);
 			return Response::noContent();
 		});
+	}
+
+	/** "u1-tv" / "u1-radio" (as shown) → "u1" (as stored) */
+	static std::string storedId(const std::string &id)
+	{
+		for (const char *suf : {"-tv", "-radio"}) {
+			size_t n = strlen(suf);
+			if (id.size() > n && id.compare(id.size() - n, n, suf) == 0)
+				return id.substr(0, id.size() - n);
+		}
+		return id;
+	}
+
+	static StoredList *ownList(Stored &st, const std::string &id)
+	{
+		for (auto &l : st.lists)
+			if (l.id == id && l.kind == "user")
+				return &l;
+		return nullptr;
+	}
+
+	/** `id` to place `to` of `v` (clamped); nothing when it is not in it */
+	static void moveIn(std::vector<std::string> &v, const std::string &id, int to)
+	{
+		auto it = std::find(v.begin(), v.end(), id);
+		if (it == v.end())
+			return;
+		v.erase(it);
+		v.insert(v.begin() + std::max(0, std::min(to, (int)v.size())), id);
+	}
+
+	/** the stored lists changed by `fn` (an error text refuses with 409),
+	 *  written and shown; event "channels" */
+	Response edit(const std::function<std::string(Stored &)> &fn)
+	{
+		Stored st;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			st = stored_;
+		}
+		std::string refused = fn(st);
+		if (!refused.empty())
+			return Response::error(409, "read-only", refused);
+		std::string err;
+		if (!writeStore(st, err))
+			return Response::error(500, "not-saved", err);
+		apply(std::move(st));
+		Json::Value e;
+		e["edited"] = true;
+		ctx_->events().publish("channels", e);
+		return Response::noContent();
+	}
+
+	/** the favourites changed by `fn`, saved (channels.json) */
+	Response editFavorites(const std::function<void(std::vector<std::string> &)> &fn)
+	{
+		std::vector<std::string> f;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			fn(favorites_);
+			f = favorites_;
+		}
+		Json::Value s = ctx_->settings().load();
+		if (!s.isObject())
+			s = Json::Value(Json::objectValue);
+		s["favorites"] = Json::Value(Json::arrayValue);
+		for (const auto &id : f)
+			s["favorites"].append(id);
+		ctx_->settings().save(s);
+		return Response::noContent();
 	}
 
 	evo::Context *ctx_ = nullptr;

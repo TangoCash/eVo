@@ -146,6 +146,9 @@ const en: Record<string, string> = {
 	'{what} entfernen?': 'Remove {what}?',
 	'Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.':
 		'Plus {n} provider lists from the scan (bouquets.xml) – yellow in the channel list; they cannot be renamed. The IPTV playlists\' lists are below.',
+	'Eigene Listen am Griff ⠿ in die gewünschte Reihenfolge ziehen. Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen unten.':
+		'Drag own lists by the handle ⠿ into the order you want. Plus {n} provider lists from the scan (bouquets.xml) – yellow in the channel list; they cannot be renamed. The IPTV playlists\' lists are below.',
+	'Ziehen zum Verschieben': 'Drag to move',
 	'IPTV-Listen': 'IPTV lists',
 	'Eine Liste je Gruppe der Playlists; Playlists hinzufügen, neu laden und löschen unter Empfang.': 'One list per playlist group; add, reload and delete playlists under Reception.',
 	'Keine IPTV-Playlists': 'No IPTV playlists',

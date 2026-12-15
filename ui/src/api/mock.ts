@@ -644,6 +644,13 @@ export function createMock(): Backend {
 			}
 			await delay(null, 60);
 		},
+		async setBouquetOrder(ids) {
+			userBouquets.sort((a, b) => {
+				const r = (x: string) => (ids.indexOf(x) < 0 ? ids.length : ids.indexOf(x));
+				return r(a.id) - r(b.id);
+			});
+			await delay(null, 60);
+		},
 		async renameBouquet(bq, name) {
 			const u = userBouquets.find((b) => b.id === bq);
 			if (!u) throw new ApiError(409, 'read-only', 'Diese Liste kann nicht umbenannt werden');

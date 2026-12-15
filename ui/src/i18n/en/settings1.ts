@@ -141,6 +141,8 @@ const en: Record<string, string> = {
 	'Dazu {n} Anbieter-Listen aus dem Suchlauf (bouquets.xml) – in der Senderliste mit Gelb; sie lassen sich nicht umbenennen. Die Listen der IPTV-Playlists stehen im IPTV-Modus (TV-Taste).':
 		'Plus {n} provider lists from the scan (bouquets.xml) – yellow in the channel list; they cannot be renamed. The IPTV playlists\' lists are in the IPTV mode (TV key).',
 	'OK zum Umbenennen': 'OK to rename',
+	'OK umbenennen, Gelb verschieben': 'OK rename, yellow move',
+	'▲ ▼ verschieben · OK fertig': '▲ ▼ move · OK done',
 	'Radio-Listen': 'Radio lists',
 
 	// NeutrinoImport

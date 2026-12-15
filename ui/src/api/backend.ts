@@ -16,6 +16,8 @@ export interface Backend {
 	moveChannel(bouquetId: string, channelId: string, toIndex: number): Promise<void>;
 	removeChannel(bouquetId: string, channelId: string): Promise<void>;
 	renameBouquet(bouquetId: string, name: string): Promise<void>;
+	/** the user's own lists (kind user) in this order; the others stay */
+	setBouquetOrder(bouquetIds: string[]): Promise<void>;
 
 	// playback
 	current(): Promise<Current>;

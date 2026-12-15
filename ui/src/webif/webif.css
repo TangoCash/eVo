@@ -1149,3 +1149,28 @@ code {
 	padding: 8px 0 0;
 	opacity: 0.6;
 }
+
+/* Senderverwaltung: the user's lists, dragged by the handle */
+.wi-bq {
+	position: relative;
+	padding-left: 30px;
+	border-radius: 8px;
+	transition: background 0.1s;
+}
+.wi-bq.dragging {
+	background: var(--c-accent-soft);
+	outline: 1px dashed var(--c-accent);
+}
+.wi-bq__grip {
+	position: absolute;
+	left: 4px;
+	top: 10px;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	opacity: 0.6;
+}
+.wi-bq.dragging .wi-bq__grip {
+	cursor: grabbing;
+	opacity: 1;
+}
