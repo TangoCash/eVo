@@ -1211,8 +1211,11 @@ event `standby` drives the television (on and to the box's input: Image
 View On, Active Source; off unless it shows another source); the
 television drives the box through the event `standby-request`, which the
 system module carries out (its Standby; Active Source / Set Stream Path /
-Routing Change to the box, or its power key, while the box sleeps). The
-television's remote keys (User Control Pressed/Released) go into the
+Routing Change to the box, or its power key, while the box sleeps). A
+Request Active Source is answered only while the box is awake and the
+source shown (after it announced itself or the television switched to
+it): the answer makes the television switch to the box, so it would take
+the input from another device. The television's remote keys (User Control Pressed/Released) go into the
 remote's input device like the webif's, held keys with auto-repeat, a
 missing release after 600 ms. The settings (`/api/settings/cec`: enabled,
 tvOn, tvOff, followTv, volume) are the module's own; Picture & sound shows

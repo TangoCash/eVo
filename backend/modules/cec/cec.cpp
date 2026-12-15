@@ -592,13 +592,18 @@ private:
 			}
 			break;
 		case CEC_MSG_REQUEST_ACTIVE_SOURCE: {
-			bool asleep, active;
+			// only the source shown answers: the answer makes the
+			// television switch to the box, so an awake box showing
+			// nothing would take the input from another device, and an
+			// asleep one claims no source (as libstb-hal's hdmi_cec
+			// since "answer a request for the source only as the source
+			// shown")
+			bool answer;
 			{
 				std::lock_guard<std::mutex> l(m_);
-				asleep = standby_;
-				active = active_;
+				answer = !standby_ && active_;
 			}
-			if (!asleep || active)
+			if (answer)
 				activeSource();
 			break;
 		}
