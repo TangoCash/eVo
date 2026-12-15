@@ -21,9 +21,12 @@ enum : int {
 	kBeforeMotor = 500,          // voltage change → motor command
 	kMotorFromOff = 900,
 	// single cable (EN 50494 5.3 / EN 50607): 18 V for 4–22 ms before the
-	// telegram, back to 13 V afterwards
+	// telegram, back to 13 V afterwards. The 4-byte telegram itself lasts
+	// ~54 ms, and drivers return before it is out (the hd60's: after 50 ms
+	// the JESS switch got a cut telegram and stayed on the last transponder,
+	// the lock was the old one): 120 ms as neutrino's CMDTIMING
 	kScrRaise = 20,
-	kScrAfterCmd = 50,
+	kScrAfterCmd = 120,
 	kScrIdleFromOff = 200,
 };
 

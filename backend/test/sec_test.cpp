@@ -219,20 +219,20 @@ int main()
 		u.ubFreqMHz = 1210;
 		Plan p = plan(u, tp(11836, true));
 		CHECK(p.ok() && p.tuneFrequency == 1212000 && p.inversion);
-		CHECK(trace(p) == "T0 S25 V13 S200 V18 S20 D[E0 10 5A 0D 06] S50 V13 S10");
+		CHECK(trace(p) == "T0 S25 V13 S200 V18 S20 D[E0 10 5A 0D 06] S120 V13 S10");
 		// next zap: no idle setup, just the telegram
 		Plan p2 = plan(u, tp(11494, false), p.after);
 		// T = (1744 + 1210 + 2) / 4 - 350 = 389 = 0x185 (neutrino sendEN50494TuningCommand)
-		CHECK(trace(p2) == "V18 S20 D[E0 10 5A 01 85] S50 V13 S10");
+		CHECK(trace(p2) == "V18 S20 D[E0 10 5A 01 85] S120 V13 S10");
 		// another user band: the old one is switched off first
 		Config u2 = u;
 		u2.userBand = 2;
 		u2.ubFreqMHz = 1680;
 		Plan p3 = plan(u2, tp(11494, false), p2.after);
-		CHECK(trace(p3).rfind("V18 S20 D[E0 10 5A 00 00] S50 V13 S100 V18 S20 D[E0 10 5A ", 0) == 0);
+		CHECK(trace(p3).rfind("V18 S20 D[E0 10 5A 00 00] S120 V13 S100 V18 S20 D[E0 10 5A ", 0) == 0);
 		// standby frees the user band
 		Plan s = standby(u2, p3.after);
-		CHECK(trace(s) == "V18 S20 D[E0 10 5A 40 00] S50 V13 S100 V0");
+		CHECK(trace(s) == "V18 S20 D[E0 10 5A 40 00] S120 V13 S100 V0");
 
 		Config j;
 		j.sw = Switch::Jess;
@@ -241,7 +241,7 @@ int main()
 		Target t = tp(11836, true);
 		t.position = 2;
 		p = plan(j, t);
-		CHECK(trace(p) == "T0 S25 V13 S200 V18 S20 D[70 2C 70 0B] S50 V13 S10");
+		CHECK(trace(p) == "T0 S25 V13 S200 V18 S20 D[70 2C 70 0B] S120 V13 S10");
 		CHECK(p.tuneFrequency == 1420000);
 	}
 
