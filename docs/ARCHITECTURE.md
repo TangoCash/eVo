@@ -1196,8 +1196,13 @@ evo came back with the package's version and all modules.
 
 ### HDMI-CEC: the cec module
 modules/cec talks to the television over the kernel's CEC framework
-(`/dev/cec0`, linux/cec.h; taken from libstb-hal's libarmbox/hdmi_cec.cpp,
-its /dev/cec0 path). The box claims a playback address named "evo". The
+(`/dev/cec0`) or, where that is missing (HiSilicon hd6x), the driver's own
+`/dev/hdmi_cec` (read/write of address, length, data; ioctl 1 the
+addresses, ioctl 0 flushes, POLLPRI a new address; the driver claims the
+logical address itself) — both taken from libstb-hal's
+libarmbox/hdmi_cec.cpp, the CEC definitions always from its
+linux-uapi-cec.h (the toolchains' headers are too old). On /dev/cec0 the box
+claims a playback address named "evo". The
 event `standby` drives the television (on and to the box's input: Image
 View On, Active Source; off unless it shows another source); the
 television drives the box through the event `standby-request`, which the
@@ -1209,11 +1214,14 @@ missing release after 600 ms. The settings (`/api/settings/cec`: enabled,
 tvOn, tvOff, followTv, volume) are the module's own; Picture & sound shows
 them while it runs, and the interface sends its volume keys to the
 television or AV receiver (`POST /api/cec/volume/{up,down,mute}`) unless
-volume is "box". The toolchain's linux/cec.h (4.10) lacks the user control
-codes: the module has its own table. Checked on the hd51 (HDMI to the USB
-grabber, no CEC television): address 1.0.0.0, logical 4; standby and
-wakeup send Standby / Image View On + Active Source; with volume "tv" the
-box's volume stays. Not checked: a television answering, its keys.
+volume is "box". `GET /api/cec` names the device in use. Checked on the
+hd51 (/dev/cec0, HDMI to the USB grabber, no CEC television): address
+1.0.0.0, logical 4; standby and wakeup send Standby / Image View On +
+Active Source; with volume "tv" the box's volume stays. Checked on the
+hd60 (/dev/hdmi_cec) with a Samsung television: address 1.0.0.0, logical
+4; the television goes off and on with the box and reports its power
+state; switched off, it takes the box to standby (followTv). Not checked:
+the television's keys (its remote has none to pass on), volume to it.
 
 ### The box's picture and sound settings: the stbproc module
 modules/stbproc offers the driver's settings in /proc/stb as neutrino and

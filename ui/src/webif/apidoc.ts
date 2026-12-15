@@ -544,7 +544,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	/* -------------------------------------------------------------- cec */
 	'GET /api/cec': {
 		summary: 'HDMI-CEC state: the box on the bus, the television.',
-		answer: '{ enabled, physicalAddress: "1.0.0.0" | "", logicalAddress: number | null, tv: "on" | "standby" | "unknown", activeSource, audio?: { volume, muted } }',
+		answer: '{ enabled, device: "/dev/cec0" | "/dev/hdmi_cec", physicalAddress: "1.0.0.0" | "", logicalAddress: number | null, tv: "on" | "standby" | "unknown", activeSource, audio?: { volume, muted } }',
 	},
 	'GET /api/settings/stbproc': {
 		summary: "The box's picture and sound settings in /proc/stb (module stbproc); only those its driver has.",
