@@ -16,6 +16,7 @@
 #   EVO_LOG_MAX_KB       size limit of evod's and evo-browser's logs in /tmp
 #                        (RAM) in KiB (default: 1024); a log over it keeps its
 #                        newer half
+#   EVO_DEBUG            non-empty: evod logs its debug messages too
 
 . /etc/init.d/globals
 . /etc/init.d/functions
@@ -29,6 +30,7 @@ BROWSER_LOG=/tmp/evo-browser.log
 EVOD_ARGS=""
 EVO_BROWSER_ARGS=""
 EVO_LOG_MAX_KB=1024
+EVO_DEBUG=""
 [ -r $EVO_CONFIG/start.conf ] && . $EVO_CONFIG/start.conf
 
 mkdir -p $EVO_CONFIG
@@ -36,7 +38,7 @@ mkdir -p $EVO_CONFIG
 start_evod() {
 	LOGINFO "starting evod"
 	# evod's system module writes exit actions only when this script runs it
-	EVO_SUPERVISED=1 evod --config $EVO_CONFIG $EVOD_ARGS >> $LOG 2>&1 &
+	EVO_SUPERVISED=1 EVO_DEBUG=$EVO_DEBUG evod --config $EVO_CONFIG $EVOD_ARGS >> $LOG 2>&1 &
 }
 
 start_browser() {

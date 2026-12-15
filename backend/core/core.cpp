@@ -3,6 +3,7 @@
 #include <chrono>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <dirent.h>
 #include <dlfcn.h>
@@ -484,6 +485,12 @@ void Access::addRoutes(RouteTable &routes)
 }
 
 /* --------------------------------------------------------------- StderrLog */
+
+LogLevel StderrLog::defaultLevel()
+{
+	static const LogLevel level = getenv("EVO_DEBUG") && *getenv("EVO_DEBUG") ? LogLevel::Debug : LogLevel::Info;
+	return level;
+}
 
 void StderrLog::write(LogLevel l, const std::string &msg)
 {

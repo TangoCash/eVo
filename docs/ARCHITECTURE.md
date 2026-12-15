@@ -343,7 +343,13 @@ answer takes ~160 ms (GPU mode); the result matches the HDMI output.
   player).
 - Tuning, DiSEqC, LNB arithmetic, unicable, blind spots: modelled on
   **enigma2** `lib/dvb/frontend.cpp` / `sec.cpp` and neutrino's zapit
-  `frontend.cpp`; scan on enigma2 `lib/dvb/scan.cpp`. Frontends are taken
+  `frontend.cpp`; scan on enigma2 `lib/dvb/scan.cpp`. A single-cable
+  telegram (EN 50494/50607) gets 120 ms before the voltage drops back to
+  13 V, as neutrino's CMDTIMING: the hd60's driver returns before the
+  ~54 ms telegram is out, and with 50 ms the JESS switch got it cut and
+  kept sending the last transponder — the demodulator locked on that one,
+  the channel was missing from its PAT or, after a release of the user
+  band (standby), nothing locked at all. Frontends are taken
   from every `/dev/dvb/adapterN` (USB sticks, second cards), as neutrino's
   femanager walks them.
 - FBC tuners: neutrino's `zapit/fbc.{h,cpp}` (set/root/link from
@@ -437,7 +443,8 @@ the browser again whenever one ends, and reads an exit action from
 `/tmp/evo.exit-action` as neutrino does: `poweroff`, `reboot`, `restart`, or
 `neutrino` — that removes `/var/etc/.evo` and execs start_neutrino.
 Options in `/var/tuxbox/evo/start.conf` (`EVOD_ARGS`, `EVO_BROWSER_ARGS`,
-default none; `EVO_LOG_MAX_KB`, default 1024). evod and the browser log to
+default none; `EVO_LOG_MAX_KB`, default 1024; `EVO_DEBUG`, non-empty:
+evod logs its debug messages too). evod and the browser log to
 `/tmp/evod.log` (the last run's in `evod.log.old`) and
 `/tmp/evo-browser.log`, not to the serial console; /tmp is RAM, so a log
 over `EVO_LOG_MAX_KB` keeps its newer half (cut in place every 2 s, both
