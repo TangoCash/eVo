@@ -7,6 +7,8 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <fcntl.h>
@@ -393,6 +395,18 @@ HttpServer::HttpServer(RouteTable &r, EventBus &e, Log &l) : routes(r), events(e
 
 HttpServer::~HttpServer() { stop(); }
 
+// libmicrohttpd's messages (MHD_USE_ERROR_LOG) went to stderr; most are a
+// client that went away (an event stream closed by a reload): debug
+static void mhdLog(void *cls, const char *fmt, va_list ap)
+{
+	char buf[512];
+	vsnprintf(buf, sizeof(buf), fmt, ap);
+	std::string m(buf);
+	while (!m.empty() && (m.back() == '\n' || m.back() == '\r'))
+		m.pop_back();
+	static_cast<HttpServer *>(cls)->log.debug("HTTP: " + m);
+}
+
 bool HttpServer::start(const Options &o)
 {
 	opts = o;
@@ -409,6 +423,7 @@ bool HttpServer::start(const Options &o)
 				   MHD_OPTION_SOCK_ADDR, &sa,
 				   MHD_OPTION_NOTIFY_COMPLETED, onDone, this,
 				   MHD_OPTION_CONNECTION_TIMEOUT, (unsigned)0,
+				   MHD_OPTION_EXTERNAL_LOGGER, mhdLog, this,
 				   MHD_OPTION_END);
 	if (!daemon_) {
 		log.error("HTTP: Port " + std::to_string(o.port) + " nicht verfügbar");
