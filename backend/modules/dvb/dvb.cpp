@@ -438,7 +438,7 @@ private:
 			}
 		}
 		std::string err;
-		zapTo(c, err);
+		zapTo(c, err, true);
 	}
 
 	/** a file or stream plays (player module) */
@@ -701,9 +701,13 @@ private:
 		return f.readSection(timeoutMs);
 	}
 
-	bool zapTo(const Channel &c, std::string &err)
+	/** again: back to live TV after a playback, which a new playback started
+	 *  meanwhile (stop, then the next file at once) must not end */
+	bool zapTo(const Channel &c, std::string &err, bool again = false)
 	{
 		std::lock_guard<std::mutex> l(zap_);
+		if (again && playbackActive())
+			return true;
 		auto t0 = std::chrono::steady_clock::now();
 		av_->stopAv();
 		current_ = c;
@@ -767,6 +771,8 @@ private:
 			s.audioType = a->decoderType;
 			audioIndex_ = audioIndexOf(a->pid);
 		}
+		if (again && playbackActive())
+			return true; // the decoders belong to the new playback
 		if (!av_->playLive(s, err))
 			ctx_->log().warn("Decoder: " + err);
 		publishPmt(t, c, pmtPid, pmtSec);
