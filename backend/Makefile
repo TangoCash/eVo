@@ -93,7 +93,7 @@ install: all
 
 # ---------------------------------------------------------------- host tests
 
-TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/ait_test $(B)/test/videomode_test $(B)/test/channels_test $(B)/test/ci_test $(B)/test/routes_test
+TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/ait_test $(B)/test/videomode_test $(B)/test/channels_test $(B)/test/ci_test $(B)/test/routes_test $(B)/test/spectrum_test
 
 $(B)/test/core_test: $(B)/test/core_test.o $(CORE_OBJS) $(B)/modules/example.so
 	$(CXX) -rdynamic -o $@ $(B)/test/core_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -138,6 +138,9 @@ $(B)/test/ci_test: $(B)/test/ci_test.o $(B)/modules/ca-ci/en50221.o
 $(B)/test/routes_test: $(B)/test/routes_test.o
 	$(CXX) -o $@ $^
 
+$(B)/test/spectrum_test: $(B)/test/spectrum_test.o $(B)/modules/player/spectrum.o
+	$(CXX) -o $@ $^
+
 # the channels module from its .so, as evod loads it
 $(B)/test/channels_test: $(B)/test/channels_test.o $(CORE_OBJS) $(B)/modules/channels.so
 	$(CXX) -rdynamic -o $@ $(B)/test/channels_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -155,6 +158,7 @@ test: $(TESTS)
 	@echo "== logos"; $(B)/test/logos_test
 	@echo "== ait"; $(B)/test/ait_test
 	@echo "== videomode"; $(B)/test/videomode_test
+	@echo "== spectrum"; $(B)/test/spectrum_test
 	@echo "== channels"; $(B)/test/channels_test $(B)/modules
 	@echo "== ci"; $(B)/test/ci_test
 	@echo "== routes"; $(B)/test/routes_test ..

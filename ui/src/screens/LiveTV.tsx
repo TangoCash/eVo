@@ -32,6 +32,7 @@ import { t } from '../lib/i18n';
 import { ChannelInfo } from './ChannelInfo';
 import { ChannelList } from './ChannelList';
 import { PlaybackBar } from './PlaybackBar';
+import { Spectrum } from './Spectrum';
 import { modeOf } from '../lib/bouquets';
 import './LiveTV.css';
 
@@ -339,6 +340,8 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 					<RadioIcon className="livetv__radio-icon" />
 				</div>
 			)}
+
+			{current?.playback?.active && <Spectrum title={current.playback.title} />}
 
 			{problem && active && !audioPicker && !sourcePicker && !quickPicker && (!list || zappedInList) && (
 				<div className={`livetv__problem ${list ? 'livetv__problem--side' : ''}`}>

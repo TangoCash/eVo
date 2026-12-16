@@ -27,6 +27,7 @@
 #include "decoder.h"
 #include "eplayer.h"
 #include "pcmsink.h"
+#include "spectrum.h"
 #include "evo/services/av.h"
 #include "evo/services/playback.h"
 
@@ -90,6 +91,13 @@ public:
 			ctx.log().info("ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe");
 		running_ = true;
 		watcher_ = std::thread([this] { watch(); });
+		// the spectrum of the PCM libeplayer3 decodes itself
+		spectrumOf_ = &spectrum_;
+		evo::player::setPcmTap([](const unsigned char *d, unsigned len, long long pts, int rate, int ch) {
+			if (evo::player::Spectrum *s = spectrumOf_)
+				s->push((const int16_t *)d, len / (2 * ch), ch, rate, pts);
+		});
+		spectrumWorker_ = std::thread([this] { runSpectrum(); });
 		return true;
 	}
 
@@ -102,6 +110,10 @@ public:
 		wcv_.notify_all();
 		if (watcher_.joinable())
 			watcher_.join();
+		if (spectrumWorker_.joinable())
+			spectrumWorker_.join();
+		evo::player::setPcmTap(nullptr);
+		spectrumOf_ = nullptr;
 		endPlayback("stopped");
 		std::lock_guard<std::mutex> l(m_);
 		video_.stop();
@@ -178,6 +190,7 @@ public:
 			video_.close();
 			audio_.close();
 			audio_.setDeviceAccess(false);
+			spectrum_.reset();
 			ok = ep_.start(r.url, r.headers, r.growingSince > 0, error);
 			if (ok) {
 				playing_ = true;
@@ -357,6 +370,35 @@ private:
 		e["position"] = (Json::Int64)(posMs / 1000);
 		e["duration"] = (Json::Int64)(durMs / 1000);
 		ctx_->events().publish("playback", e);
+	}
+
+	/** event "spectrum" {bands: 32 × 0..100, low to high} every 40 ms while
+	 *  a playback with PCM decoded by libeplayer3 plays, for the moment heard
+	 *  (its PTS); nothing for MP3/AAC/AC3 (hardware decoded), when paused */
+	void runSpectrum()
+	{
+		while (true) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(40));
+			{
+				std::lock_guard<std::mutex> l(wm_);
+				if (!running_)
+					break;
+			}
+			int64_t posMs = -1, durMs = 0;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				if (playing_ && !ep_.paused())
+					ep_.position(posMs, durMs);
+			}
+			std::vector<int> b;
+			if (posMs <= 0 || !spectrum_.bands(posMs * 90, b))
+				continue;
+			Json::Value e;
+			e["bands"] = Json::arrayValue;
+			for (int v : b)
+				e["bands"].append(v);
+			ctx_->events().publish("spectrum", e);
+		}
 	}
 
 	/** end of the file; the resume position once it plays */
@@ -623,6 +665,9 @@ private:
 	std::condition_variable wcv_;
 	bool running_ = false;
 	std::thread watcher_;
+	evo::player::Spectrum spectrum_;
+	std::thread spectrumWorker_;
+	static inline evo::player::Spectrum *spectrumOf_ = nullptr; // for the tap
 };
 
 } // namespace

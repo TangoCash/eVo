@@ -778,6 +778,21 @@ Two changes in libeplayer3 (libstb-hal, `output/linuxdvb_mipsel.c`):
   may not reach it), lip sync of video files with software decoded audio
   (the video decoder runs on its own clock there).
 
+Spectrum: libeplayer3 shows the decoded PCM it writes to a tap
+(`eplayer3_pcm_tap`, `include/output.h`), on every box, whether it goes to
+the sink or the audio decoder. Only what libeplayer3 decodes itself (FLAC,
+Vorbis, Opus, WAV ...): MP3, AAC and AC3 go to the hardware decoder and
+are never seen (no software decoding for it, by choice). `spectrum.cpp`
+keeps 8 s of it, mono, with the PTS; every 40 ms the player takes the
+playback's PTS (what is heard, not what was written: the sink or decoder
+buffer runs ahead), a 2048-point FFT with a Hann window around it, the peak
+per band of 32 log-spaced bands from 40 Hz to 16 kHz, -72..0 dBFS as 0..100,
+falling 4 per frame, and publishes event `spectrum` {bands}. A jump starts
+a new timeline (PTS off by more than 0.5 s). LiveTV shows the bars
+(`screens/Spectrum.tsx`, transforms set straight from the event) while the
+events come. Checked on the hd60 with a sweep: about 24 events/s, the
+sweep's band matches its PTS within a band; an MP3 shows none.
+
 ### Recordings and timers: the recordings module
 A recording takes a tuner from dvb (`Tuners::leaseRecording`): the one
 already on the transponder (live TV's or another recording's) or a free

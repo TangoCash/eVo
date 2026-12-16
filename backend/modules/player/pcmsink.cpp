@@ -139,6 +139,21 @@ bool installPcmSink()
 	return on;
 }
 
+namespace {
+PcmTapFn tapFn = nullptr;
+void tapThunk(const uint8_t *data, uint32_t len, int64_t pts, int rate, int channels)
+{
+	if (PcmTapFn f = tapFn)
+		f(data, len, pts, rate, channels);
+}
+} // namespace
+
+void setPcmTap(PcmTapFn fn)
+{
+	tapFn = fn;
+	eplayer3_pcm_tap = fn ? tapThunk : nullptr;
+}
+
 } // namespace player
 } // namespace evo
 
@@ -147,6 +162,7 @@ bool installPcmSink()
 namespace evo {
 namespace player {
 bool installPcmSink() { return false; }
+void setPcmTap(PcmTapFn) {}
 } // namespace player
 } // namespace evo
 

@@ -536,6 +536,7 @@ export type ServerEvent =
 	| ({ type: 'ait' } & AitState)
 	| ({ type: 'modules' } & Modules)
 	/** a file or stream started or ended (reason: ended, stopped, error, dvb) */
+	| { type: 'spectrum'; bands: number[] }
 	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number }
 	/** picture in picture started, ended or failed (error: why, failed: the channel's name) */
 	| ({ type: 'pip'; error?: string; failed?: string } & PipState);

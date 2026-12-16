@@ -125,7 +125,7 @@ Astra 19.2E, OSCam), and what is still missing.
 
 | Module | Works | Not yet |
 |---|---|---|
-| `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 (video and/or audio; on HiSilicon decoded PCM through ALSA), the media of HbbTV applications (`/api/hbbtv`) | volume and lip sync of the ALSA path (hd6x) unverified |
+| `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 (video and/or audio; on HiSilicon decoded PCM through ALSA), a spectrum of the PCM libeplayer3 decodes (event `spectrum`), the media of HbbTV applications (`/api/hbbtv`) | volume and lip sync of the ALSA path (hd6x) unverified |
 | `logos` | neutrino's logos by its rules (name, special name, channel id, enigma2 picon names), evo's own directory first; 640 of 2896 TV channels on the test box | a settings page for the directories; neutrino's event logos; downloading logos |
 | `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists; a scan's channels merged in (`applyScan`: numbers kept, neutrino's provider lists grown); the user's own lists renamed, reordered (TV: yellow in Senderverwaltung, web interface: drag and drop), their channels moved and removed | – |
 | `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml of OpenPLi, fetched on every build, + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched; cable and terrestrial scan (cables.xml / terrestrial.xml networks and regions or the whole band, NIT, DVB-T2 then DVB-T, antenna power) | cable and terrestrial scan untested on a box; neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
@@ -170,7 +170,7 @@ Astra 19.2E, OSCam), and what is still missing.
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
-matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting) and `channels_test` (the channels
+matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting), `spectrum_test` (the bands of the decoded PCM) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
 channels) and `routes_test` (from the sources: every API call of the
 interface has a route in evod, every `WEBIF_ROUTES` entry names one, and

@@ -1,0 +1,37 @@
+.spectrum {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-5);
+	background: radial-gradient(ellipse at 50% 40%, var(--c-tint) 0%, var(--c-base) 60%, var(--c-void) 100%);
+}
+
+.spectrum__title {
+	font-size: var(--f-2xl);
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	max-width: 80%;
+	text-align: center;
+}
+
+.spectrum__bars {
+	display: flex;
+	align-items: flex-end;
+	gap: 0.35vw;
+	width: 60vw;
+	height: 36vh;
+}
+
+.spectrum__bar {
+	flex: 1;
+	height: 100%;
+	border-radius: 0.2vw 0.2vw 0 0;
+	background: linear-gradient(to top, var(--c-accent), color-mix(in srgb, var(--c-accent) 40%, white));
+	transform-origin: bottom;
+	transform: scaleY(0.02);
+	transition: transform 60ms linear;
+	will-change: transform;
+}
