@@ -3,6 +3,7 @@ import { AudioLines, Captions, Cpu, RotateCcw, SlidersHorizontal, Languages, Mon
 import type { CecSettings, PipPosition, PipSize, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
+import { modeLabel, resolutionOptions } from '../../lib/videomode';
 import { Button, Row, Select, Slider, Toggle } from '../../components/controls';
 import { Dialog } from '../../components/Dialog';
 import { Group } from '../../components/Nav';
@@ -36,15 +37,9 @@ export function PictureSoundSettings() {
 								id="av-res"
 								icon={Monitor}
 								label={t('Auflösung')}
-								hint={s.videoMode ? t('Jetzt {mode} · Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet', { mode: s.videoMode }) : t('Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet')}
+								hint={s.videoMode ? t('Jetzt {mode} · Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet', { mode: modeLabel(s.videoMode) }) : t('Automatisch: das Beste bis 1080p, das der Fernseher über HDMI meldet')}
 								value={s.resolution}
-								options={[
-									{ value: 'auto', label: t('Automatisch') },
-									{ value: '720p50', label: '720p 50 Hz' },
-									{ value: '1080i50', label: '1080i 50 Hz' },
-									{ value: '1080p50', label: '1080p 50 Hz' },
-									{ value: '2160p50', label: '2160p 50 Hz (UHD)' },
-								]}
+								options={resolutionOptions(s)}
 								onChange={(resolution) => sys.patch({ resolution })}
 								autoFocus
 							/>

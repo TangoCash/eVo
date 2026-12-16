@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 using namespace evo::videomode;
 
@@ -16,21 +17,53 @@ int main()
 	const std::string pref = "480p 576p 720p50 720p 1080p50 1080p 480p 576p 480i 576i 480i 576i 1080i 1080i50 2160p25 2160p30";
 	const std::string choices = "pal ntsc 720p 720p24 720p25 720p30 720p50 3d720p 3d720p50 1080i 1080i50 1080p24 1080p25 1080p30 1080p50 1080p "
 				    "3d1080p24 2160p24 2160p25 2160p30 2160p50 2160p 576i 576p 480i 480p";
+	const auto tv = tvModes(pref, "");
+	auto join = [](const std::vector<std::string> &v) {
+		std::string s;
+		for (const auto &x : v)
+			s += (s.empty() ? "" : " ") + x;
+		return s;
+	};
+	CHECK_STR(join(tv), "720p50 720p 1080i50 1080i 1080p50 1080p 2160p25 2160p30");
 
-	// auto: the best the TV takes, at most 1080p
-	CHECK_STR(resolve("auto", pref, choices), "1080p50");
-	CHECK_STR(resolve("", pref, choices), "1080p50");
-	CHECK_STR(resolve("auto", "720p50 576i", choices), "720p50");
-	CHECK_STR(resolve("auto", "1080i50 720p50", choices), "1080i50");
+	// auto: the best the TV takes, at most 1080p, 50 Hz before 60 Hz
+	CHECK_STR(resolve("auto", tv, choices), "1080p50");
+	CHECK_STR(resolve("", tv, choices), "1080p50");
+	CHECK_STR(resolve("auto", {"720p50"}, choices), "720p50");
+	CHECK_STR(resolve("auto", {"1080i50", "720p50"}, choices), "1080i50");
+	CHECK_STR(resolve("auto", {"720p", "1080p", "1080i"}, choices), "1080p");
+	CHECK_STR(resolve("auto", {"720p", "1080p50"}, choices), "1080p50");
 	// a TV that reports nothing usable: leave the mode
-	CHECK_STR(resolve("auto", "", choices), "");
-	CHECK_STR(resolve("auto", "2160p50", choices), "");
+	CHECK_STR(resolve("auto", {}, choices), "");
+	CHECK_STR(resolve("auto", {"2160p50"}, choices), "");
 
-	// a chosen mode, if the driver has it
-	CHECK_STR(resolve("720p50", pref, choices), "720p50");
-	CHECK_STR(resolve("2160p50", pref, choices), "2160p50");
-	CHECK_STR(resolve("4320p50", pref, choices), "");
-	CHECK_STR(resolve("1080p50", pref, ""), "1080p50");
+	// a chosen mode, if the driver has it, whether the TV reports it or not
+	CHECK_STR(resolve("720p50", tv, choices), "720p50");
+	CHECK_STR(resolve("2160p50", tv, choices), "2160p50");
+	CHECK_STR(resolve("1080p24", tv, choices), "1080p24");
+	CHECK_STR(resolve("4320p50", tv, choices), "");
+	CHECK_STR(resolve("1080p50", tv, ""), "1080p50");
+
+	// monitor_modes: hd51 (hex codes only), a UHD TV that runs 2160p50
+	// although it reports 2160p up to 30 Hz, and 1080p100/120 (not offered)
+	CHECK_STR(join(tvModes("", "5f\n10\n1f\n04\n13\n05\n14\n20\n21\n22\n5d\n5e\n07\n16\n03\n12\n3f\n40\n")),
+		  "720p50 720p 1080i50 1080i 1080p24 1080p25 1080p30 1080p50 1080p 2160p24 2160p25 2160p30");
+	// hd6x: code and name per line
+	CHECK_STR(join(tvModes("", "02    480p\n13      720p50\n04      720p\n1f      1080p50\n10      1080p\n5d      2160p24\n")),
+		  "720p50 720p 1080p50 1080p 2160p24");
+	// both sources together, each mode once
+	CHECK_STR(join(tvModes("1080p50 1080p24", "1f 60")), "1080p24 1080p50 2160p50");
+	CHECK_STR(vicName(97), "2160p");
+	CHECK_STR(vicName(2), "");
+
+	// offers: the driver's modes, marked by the TV's
+	auto o = offers(choices, tv);
+	CHECK(o.size() == 14);
+	CHECK(o.front().mode == "720p50" && o.front().tv);
+	CHECK(o[4].mode == "1080p24" && !o[4].tv);
+	CHECK(offers("720p50 1080p50 576i", {"1080p50"}).size() == 2);
+	CHECK(offers("720p50 1080p50 576i", {"1080p50"})[1].tv);
+	CHECK(offers("", {}).size() == 14);
 
 	// the interface's size
 	CHECK(uiHeight("720p50") == 720);

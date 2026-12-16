@@ -448,7 +448,8 @@ export interface NetworkConfig {
 export interface SystemSettings {
 	language: 'de' | 'en';
 	timezone: string;
-	resolution: 'auto' | '720p50' | '1080i50' | '1080p50' | '2160p50';
+	/** 'auto' or a driver mode name ("1080p50", "1080p" = 60 Hz, "2160p24" ...) */
+	resolution: string;
 	aspect: '16:9' | '4:3';
 	aspectMode: 'letterbox' | 'panscan' | 'bestfit' | 'fill';
 	audioDigital: 'pcm' | 'passthrough';
@@ -460,6 +461,8 @@ export interface SystemSettings {
 	videoMode?: string;
 	/** seconds left to confirm a changed resolution, 0: nothing to confirm */
 	resolutionPending?: number;
+	/** the modes to offer (read only), tv: the TV reports it over HDMI */
+	resolutions?: { mode: string; tv: boolean }[];
 }
 
 export interface EpgSettings {

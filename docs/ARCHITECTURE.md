@@ -214,10 +214,18 @@ all. It replaced the Qt browser (and with it Qt 5 on the box) in December
 The box drew the interface on a 1280x720 eglfs surface the nxpl backend
 stretches to the HDMI mode (720p50 then, left by neutrino). evod's system
 module now sets the mode from the setting "resolution" (Bild & Ton:
-auto | 720p50 | 1080i50 | 1080p50 | 2160p50; modules/system/videomode.cpp):
-"auto" takes the best of 1080p50, 1080i50, 720p50 the TV reports
-(`/proc/stb/video/videomode_preferred`), a chosen mode is written if the
-driver has it (`videomode_choices`). evo-browser's `--size auto` (the
+auto or one of 720p, 1080i at 50/60 Hz, 1080p and 2160p at 24/25/30/50/60
+Hz, the drivers' names, "1080p" = 60 Hz; modules/system/videomode.cpp).
+The TV's modes come from its EDID as the driver reports them:
+`/proc/stb/video/videomode_preferred` (names) and `monitor_modes` (hex
+CEA-861 codes; hd51 one per line, hd6x with the name after each). Raw
+EDID is not to be had on either. The lists miss modes: two hd51 with UHD
+TVs run 2160p50 while their TVs report 2160p up to 30 Hz (the HDMI 2.0
+part of the EDID seems unread), so the TV's modes only mark the choices
+(`resolutions` [{mode, tv}] in the settings, "vom Fernseher nicht
+gemeldet") and limit nothing but "auto": the best of 1080p50, 1080i50,
+720p50, then 1080p, 1080i, 720p the TV reports. A chosen mode is written if
+the driver has it (`videomode_choices`). evo-browser's `--size auto` (the
 default) picks its surface from the mode: 1920x1080 for 1080i/p and
 2160p (UHD only scaled), else 1280x720. The UI is in rem of the viewport
 width and the video window in page units, so nothing else depends on it.

@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { CecSettings, PipState, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { t } from '../../lib/i18n';
+import { modeLabel, resolutionOptions } from '../../lib/videomode';
 import { Card, Loading, Modal, RangeField, SelectField, ToggleField, useLoad, useSettingsObj, type SP } from './common';
 
 const LANGS = [
@@ -37,15 +38,9 @@ export function PictureSoundSection(p: SP) {
 			<Card title={t('Bild')}>
 				<SelectField
 					label={t('Auflösung')}
-					hint={s.videoMode ? t('Jetzt {mode}', { mode: s.videoMode }) : undefined}
+					hint={s.videoMode ? t('Jetzt {mode}', { mode: modeLabel(s.videoMode) }) : undefined}
 					value={s.resolution}
-					options={[
-						{ value: 'auto', label: t('Automatisch') },
-						{ value: '720p50', label: '720p 50 Hz' },
-						{ value: '1080i50', label: '1080i 50 Hz' },
-						{ value: '1080p50', label: '1080p 50 Hz' },
-						{ value: '2160p50', label: '2160p 50 Hz (UHD)' },
-					]}
+					options={resolutionOptions(s)}
 					onChange={(resolution) => sys.patch({ resolution }).then(() => sys.reload())}
 				/>
 				{!!s.resolutionPending && (

@@ -19,6 +19,7 @@ import { Settings } from './screens/Settings';
 import { HelpOverlay, helpTopic } from './components/Help';
 import { CiMenu } from './components/CiMenu';
 import { t } from './lib/i18n';
+import { modeLabel } from './lib/videomode';
 import './App.css';
 
 export function App({ api }: { api: Backend }) {
@@ -184,7 +185,7 @@ function VideoModeConfirm() {
 					.map((part, i) =>
 						part === '{mode}' ? (
 							<span key={i} className="num">
-								{mode}
+								{modeLabel(mode)}
 							</span>
 						) : part === '{left}' ? (
 							<span key={i} className="num">

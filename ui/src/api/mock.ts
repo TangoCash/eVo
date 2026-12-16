@@ -567,6 +567,11 @@ let system: SystemSettings = {
 	language: typeof location !== 'undefined' && new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'de',
 	timezone: 'Europe/Berlin',
 	resolution: '1080p50',
+	videoMode: '1080p50',
+	resolutions: ['720p50', '720p', '1080i50', '1080i', '1080p24', '1080p25', '1080p30', '1080p50', '1080p', '2160p24', '2160p25', '2160p30', '2160p50', '2160p'].map((mode) => ({
+		mode,
+		tv: !['2160p50', '2160p'].includes(mode),
+	})),
 	aspect: '16:9',
 	aspectMode: 'letterbox',
 	audioDigital: 'passthrough',

@@ -23,6 +23,8 @@
 //   back at once. Event "videomode" {mode, pending: seconds left}. When the
 //   interface's size changes with it (720 <-> 1080, evo-browser picks its
 //   size from the mode), the browser is ended and start_evo starts it anew.
+//   GET /settings/system lists the modes to offer ("resolutions"), each
+//   marked when the TV reports it (videomode_preferred, monitor_modes)
 #include "module.h"
 
 #include "demux.h"
@@ -44,6 +46,7 @@
 #include <sys/timex.h>
 #include <thread>
 #include <unistd.h>
+#include <vector>
 
 namespace {
 
@@ -56,7 +59,7 @@ const int kConfirmSeconds = 30;
 
 std::string readLine(const std::string &path)
 {
-	char b[256] = "";
+	char b[1024] = "";
 	FILE *f = fopen(path.c_str(), "r");
 	if (!f)
 		return "";
@@ -67,6 +70,27 @@ std::string readLine(const std::string &path)
 	while (!s.empty() && (s.back() == '\n' || s.back() == ' '))
 		s.pop_back();
 	return s;
+}
+
+/** a whole file (monitor_modes has one line per mode) */
+std::string readAll(const std::string &path)
+{
+	std::string s;
+	FILE *f = fopen(path.c_str(), "r");
+	if (!f)
+		return s;
+	char b[512];
+	size_t n;
+	while ((n = fread(b, 1, sizeof b, f)) > 0 && s.size() < 16384)
+		s.append(b, n);
+	fclose(f);
+	return s;
+}
+
+/** the TV's modes from its EDID, as the driver reports them */
+std::vector<std::string> tvModes()
+{
+	return evo::videomode::tvModes(readLine("/proc/stb/video/videomode_preferred"), readAll("/proc/stb/video/monitor_modes"));
 }
 
 /** is the clock synchronised (chrony/ntpd keep STA_UNSYNC cleared) */
@@ -168,8 +192,7 @@ private:
 	{
 		before = after = readLine(kModeFile);
 		std::string want = evo::videomode::resolve(settings_.get("resolution", "auto").asString(),
-							   readLine("/proc/stb/video/videomode_preferred"),
-							   readLine("/proc/stb/video/videomode_choices"));
+							   tvModes(), readLine("/proc/stb/video/videomode_choices"));
 		if (want.empty() || want == before)
 			return false;
 		if (!writeLine(kModeFile, want)) {
@@ -552,6 +575,14 @@ private:
 		// what the box outputs, and seconds left to confirm a change (0: none)
 		j["videoMode"] = readLine(kModeFile);
 		j["resolutionPending"] = pendingSeconds();
+		// the modes to offer, marked when the TV reports them (its EDID)
+		j["resolutions"] = Json::arrayValue;
+		for (const auto &o : evo::videomode::offers(readLine("/proc/stb/video/videomode_choices"), tvModes())) {
+			Json::Value r;
+			r["mode"] = o.mode;
+			r["tv"] = o.tv;
+			j["resolutions"].append(r);
+		}
 		return j;
 	}
 

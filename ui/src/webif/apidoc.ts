@@ -643,7 +643,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 			timeFromBroadcast: 'boolean, optional',
 		},
 		answer: 'SystemSettings',
-		note: 'A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
+		note: 'resolution: "auto" or a mode of "resolutions" in the answer (driver names: "1080p50", "1080p" = 60 Hz, "2160p24"; tv: the TV reports it over HDMI). A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
 	},
 	'POST /api/settings/system/resolution/{action}': {
 		summary: 'Confirm or revert a changed resolution. action: confirm, revert.',
