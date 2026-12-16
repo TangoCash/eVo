@@ -1,5 +1,5 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, Cpu, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
+import { AudioLines, Captions, Cpu, Film, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
 import type { CecSettings, PipPosition, PipSize, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -43,6 +43,7 @@ export function PictureSoundSettings() {
 								onChange={(resolution) => sys.patch({ resolution })}
 								autoFocus
 							/>
+							<Toggle id="av-afr" icon={Film} label={t('Bildrate anpassen')} hint={t('Wiedergabe von Filmen und Streams mit 24 oder 60 Bildern pro Sekunde in ihrer Bildrate, nur in Modi, die der Fernseher meldet')} value={!!s.autoFrameRate} onChange={(autoFrameRate) => sys.patch({ autoFrameRate })} />
 							{!proc && (
 								<>
 									<Select

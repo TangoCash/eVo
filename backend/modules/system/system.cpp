@@ -23,6 +23,11 @@
 //   back at once. Event "videomode" {mode, pending: seconds left}. When the
 //   interface's size changes with it (720 <-> 1080, evo-browser picks its
 //   size from the mode), the browser is ended and start_evo starts it anew.
+//   Automatic frame rate (setting "autoFrameRate", off by default): while
+//   the player plays (event "playback"), the decoder's frame rate
+//   (/proc/stb/vmpeg/0/framerate) picks a mode of the TV at the same lines
+//   (24 fps -> p24, 30/60 -> 60 Hz, 25/50 -> 50 Hz; videomode.cpp), without
+//   asking; at the end of the playback the mode before comes back
 //   GET /settings/system lists the modes to offer ("resolutions"), each
 //   marked when the TV reports it (videomode_preferred, monitor_modes)
 #include "module.h"
@@ -130,6 +135,17 @@ public:
 		// another module asks for standby or wakeup (cec: the television
 		// went off, or switched to the box)
 		standbyReq_ = ctx.events().subscribe("standby-request", [this](const Json::Value &e) { setStandby(e.get("on", false).asBool()); });
+		// automatic frame rate: the player's playback starts and ends
+		playback_ = ctx.events().subscribe("playback", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(m_);
+			afrPlaying_ = e.get("active", false).asBool();
+			afrRate_ = afrSeen_ = 0;
+			// the decoder still shows the rate of what played before
+			afrNext_ = Clock::now() + std::chrono::milliseconds(1500);
+			if (!afrPlaying_)
+				afrRestoreLocked();
+			modeCv_.notify_all();
+		});
 		tuned_ = ctx.events().subscribe("tuned", [this](const Json::Value &e) {
 			std::lock_guard<std::mutex> l(m_);
 			adapter_ = e.get("adapter", -1).asInt();
@@ -166,6 +182,7 @@ public:
 			worker_.join();
 		if (modeWorker_.joinable())
 			modeWorker_.join();
+		ctx_->events().unsubscribe(playback_);
 		ctx_->events().unsubscribe(tuned_);
 		ctx_->events().unsubscribe(updateToken_);
 		ctx_->events().unsubscribe(standbyReq_);
@@ -191,6 +208,8 @@ private:
 	bool applyModeLocked(std::string &before, std::string &after)
 	{
 		before = after = readLine(kModeFile);
+		afrBase_.clear(); // the setting's mode from here on
+		afrRate_ = 0;
 		std::string want = evo::videomode::resolve(settings_.get("resolution", "auto").asString(),
 							   tvModes(), readLine("/proc/stb/video/videomode_choices"));
 		if (want.empty() || want == before)
@@ -264,6 +283,53 @@ private:
 		ctx_->log().info("Videomodus zurück auf " + pendingMode_);
 	}
 
+	/* ------------------------------------------- automatic frame rate */
+
+	// the mode before an automatic switch, back. m_ held
+	void afrRestoreLocked()
+	{
+		if (afrBase_.empty())
+			return;
+		std::string now = readLine(kModeFile), back = afrBase_;
+		afrBase_.clear();
+		if (now != back && writeLine(kModeFile, back))
+			ctx_->log().info("Bildrate: Videomodus zurück auf " + back);
+	}
+
+	// during a playback: the decoder's rate, twice the same in a row, picks
+	// the mode. m_ held
+	void afrCheckLocked()
+	{
+		afrNext_ = Clock::now() + std::chrono::seconds(2);
+		if (!settings_.get("autoFrameRate", false).asBool() || pending_) {
+			afrRestoreLocked();
+			return;
+		}
+		int mHz = 0;
+		{
+			std::string r = readLine("/proc/stb/vmpeg/0/framerate");
+			mHz = atoi(r.c_str());
+		}
+		if (mHz <= 0 || mHz != afrSeen_) {
+			afrSeen_ = mHz;
+			return;
+		}
+		if (mHz == afrRate_)
+			return;
+		afrRate_ = mHz;
+		std::string now = readLine(kModeFile);
+		std::string base = afrBase_.empty() ? now : afrBase_;
+		std::string want = evo::videomode::forFrameRate(base, mHz, tvModes(), readLine("/proc/stb/video/videomode_choices"));
+		if (want == now)
+			return;
+		if (!writeLine(kModeFile, want)) {
+			ctx_->log().warn("Bildrate: Videomodus " + want + ": " + strerror(errno));
+			return;
+		}
+		afrBase_ = want == base ? "" : base;
+		ctx_->log().info("Bildrate " + std::to_string(mHz) + " mHz: Videomodus " + now + " -> " + want);
+	}
+
 	// confirm deadline and the browser restart
 	void runMode()
 	{
@@ -287,7 +353,13 @@ private:
 				l.lock();
 				continue;
 			}
+			if (afrPlaying_ && now >= afrNext_) {
+				afrCheckLocked();
+				continue;
+			}
 			auto until = now + std::chrono::hours(1);
+			if (afrPlaying_ && afrNext_ < until)
+				until = afrNext_;
 			if (restartBrowser_ && restartAt_ < until)
 				until = restartAt_;
 			if (pending_ && pendingUntil_ < until)
@@ -544,10 +616,14 @@ private:
 				for (const char *k : {"infobarSeconds", "zapDigitsSeconds"})
 					if (r.body.isMember(k) && r.body[k].isInt())
 						settings_[k] = r.body[k];
-				for (const char *k : {"timeFromBroadcast"})
+				for (const char *k : {"timeFromBroadcast", "autoFrameRate"})
 					if (r.body.isMember(k) && r.body[k].isBool())
 						settings_[k] = r.body[k];
 				ctx_->settings().save(settings_);
+				if (!settings_.get("autoFrameRate", false).asBool())
+					afrRestoreLocked();
+				else
+					afrRate_ = 0, modeCv_.notify_all(); // look again
 				if (settings_.get("resolution", "auto").asString() != previousResolution && changeModeLocked(previousResolution))
 					modeEvent = modeEventLocked();
 			}
@@ -572,6 +648,7 @@ private:
 		j["infobarSeconds"] = settings_.get("infobarSeconds", 5);
 		j["zapDigitsSeconds"] = settings_.get("zapDigitsSeconds", 2);
 		j["timeFromBroadcast"] = settings_.get("timeFromBroadcast", true);
+		j["autoFrameRate"] = settings_.get("autoFrameRate", false);
 		// what the box outputs, and seconds left to confirm a change (0: none)
 		j["videoMode"] = readLine(kModeFile);
 		j["resolutionPending"] = pendingSeconds();
@@ -670,6 +747,13 @@ private:
 	std::condition_variable modeCv_;
 	std::thread modeWorker_;
 	bool pending_ = false;            // a changed mode waits for confirmation
+	// automatic frame rate
+	evo::Events::Token playback_ = 0;
+	bool afrPlaying_ = false;   // the player plays
+	int afrSeen_ = 0;           // the decoder's rate at the last look (mHz)
+	int afrRate_ = 0;           // the rate the mode was chosen for
+	std::string afrBase_;       // the mode before a switch, "" = not switched
+	Clock::time_point afrNext_;
 	Clock::time_point pendingUntil_;
 	std::string pendingSetting_;      // the setting and mode to go back to
 	std::string pendingMode_;

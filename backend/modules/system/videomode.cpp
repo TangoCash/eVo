@@ -94,6 +94,42 @@ std::string resolve(const std::string &setting, const std::vector<std::string> &
 	return setting;
 }
 
+std::string forFrameRate(const std::string &base, int mHz, const std::vector<std::string> &tv, const std::string &choices)
+{
+	auto near = [mHz](int r) { return mHz >= r - 100 && mHz <= r + 100; };
+	std::string hz;
+	if (near(23976) || near(24000))
+		hz = "24";
+	else if (near(25000) || near(50000))
+		hz = "50";
+	else if (near(29970) || near(30000) || near(59940) || near(60000))
+		hz = "60";
+	else
+		return base;
+	size_t at = base.find_first_of("ip");
+	if (at == std::string::npos || at == 0)
+		return base;
+	std::string lines = base.substr(0, at);
+	char scan = base[at];
+	std::string baseHz = base.substr(at + 1);
+	if ((baseHz.empty() ? "60" : baseHz) == hz)
+		return base;
+	std::vector<std::string> want;
+	auto add = [&](const std::string &l, char s) { want.push_back(l + s + (hz == "60" ? "" : hz)); };
+	if (hz == "24") {
+		// progressive only; the other UHD/HD lines keep the interface's size
+		if (lines == "1080" || lines == "2160") {
+			add(lines, 'p');
+			add(lines == "1080" ? "2160" : "1080", 'p');
+		}
+	} else
+		add(lines, scan);
+	for (const auto &m : want)
+		if (has(tv, m) && (choices.empty() || listed(choices, m)))
+			return m;
+	return base;
+}
+
 int uiHeight(const std::string &mode)
 {
 	return mode.rfind("1080", 0) == 0 || mode.rfind("2160", 0) == 0 ? 1080 : 720;

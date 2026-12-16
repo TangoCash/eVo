@@ -43,6 +43,7 @@ export function PictureSoundSection(p: SP) {
 					options={resolutionOptions(s)}
 					onChange={(resolution) => sys.patch({ resolution }).then(() => sys.reload())}
 				/>
+				<ToggleField label={t('Bildrate anpassen')} hint={t('Wiedergabe von Filmen und Streams mit 24 oder 60 Bildern pro Sekunde in ihrer Bildrate, nur in Modi, die der Fernseher meldet')} value={!!s.autoFrameRate} onChange={(autoFrameRate) => sys.patch({ autoFrameRate })} />
 				{!!s.resolutionPending && (
 					<div className="wi-row wrap">
 						<span className="grow">{t('Neue Auflösung behalten? Sonst schaltet die Box zurück.')}</span>

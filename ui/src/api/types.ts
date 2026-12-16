@@ -463,6 +463,8 @@ export interface SystemSettings {
 	resolutionPending?: number;
 	/** the modes to offer (read only), tv: the TV reports it over HDMI */
 	resolutions?: { mode: string; tv: boolean }[];
+	/** during playback the output follows the video's frame rate (24/50/60 Hz) */
+	autoFrameRate?: boolean;
 }
 
 export interface EpgSettings {

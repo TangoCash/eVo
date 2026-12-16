@@ -225,7 +225,18 @@ part of the EDID seems unread), so the TV's modes only mark the choices
 (`resolutions` [{mode, tv}] in the settings, "vom Fernseher nicht
 gemeldet") and limit nothing but "auto": the best of 1080p50, 1080i50,
 720p50, then 1080p, 1080i, 720p the TV reports. A chosen mode is written if
-the driver has it (`videomode_choices`). evo-browser's `--size auto` (the
+the driver has it (`videomode_choices`).
+
+Automatic frame rate (setting `autoFrameRate`, Bild & Ton "Bildrate
+anpassen", off by default): while the player plays (event `playback`)
+evod reads the decoder's rate every 2 s (`/proc/stb/vmpeg/0/framerate`,
+mHz, the first look 1.5 s after the start, as the decoder still shows what
+played before; a rate counts when two looks agree) and writes the mode
+`videomode::forFrameRate` picks: 24 fps -> p24, 30/60 -> 60 Hz, 25/50 ->
+50 Hz at the lines of the mode before (24 Hz: 1080 and 2160 stand in for
+each other, 720 has none), only modes the TV reports, without the 30 s
+question. The end of the playback, the setting switched off or a new
+resolution bring the mode before back. The interface keeps its size. evo-browser's `--size auto` (the
 default) picks its surface from the mode: 1920x1080 for 1080i/p and
 2160p (UHD only scaled), else 1280x720. The UI is in rem of the viewport
 width and the video window in page units, so nothing else depends on it.

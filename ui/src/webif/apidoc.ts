@@ -640,10 +640,10 @@ export const ROUTES: Record<string, RouteDoc> = {
 		body: {
 			'language, timezone, resolution, aspect, aspectMode, audioDigital, audioLanguage, subtitleLanguage': 'string, optional',
 			'infobarSeconds, zapDigitsSeconds': 'number, optional',
-			timeFromBroadcast: 'boolean, optional',
+			'timeFromBroadcast, autoFrameRate': 'boolean, optional',
 		},
 		answer: 'SystemSettings',
-		note: 'resolution: "auto" or a mode of "resolutions" in the answer (driver names: "1080p50", "1080p" = 60 Hz, "2160p24"; tv: the TV reports it over HDMI). A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
+		note: 'autoFrameRate (default false): during playback the output follows the video frame rate (24 -> p24, 30/60 -> 60 Hz, 25/50 -> 50 Hz) in modes the TV reports, without confirmation; back at the end. resolution: "auto" or a mode of "resolutions" in the answer (driver names: "1080p50", "1080p" = 60 Hz, "2160p24"; tv: the TV reports it over HDMI). A changed resolution must be confirmed within 30 s, else the mode before comes back. Publishes event "videomode".',
 	},
 	'POST /api/settings/system/resolution/{action}': {
 		summary: 'Confirm or revert a changed resolution. action: confirm, revert.',

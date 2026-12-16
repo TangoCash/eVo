@@ -45,6 +45,13 @@ std::vector<Offer> offers(const std::string &choices, const std::vector<std::str
  *  (the driver's). "" = leave it as it is */
 std::string resolve(const std::string &setting, const std::vector<std::string> &tv, const std::string &choices);
 
+/** automatic frame rate: the mode for a video of mHz (decoder framerate,
+ *  23976, 25000, ...) when base is the mode without it. 24 fps -> p24,
+ *  25/50 -> 50 Hz, 30/60 -> 60 Hz, at base's lines (1080 and 2160 may stand
+ *  in for each other: the interface keeps its size). Only modes the TV
+ *  reports and the driver has; else, and for other rates, base */
+std::string forFrameRate(const std::string &base, int mHz, const std::vector<std::string> &tv, const std::string &choices);
+
 /** the interface's height for a mode: 1080 for 1080i/p and 2160p (the
  *  browser draws 1920x1080, the scaler does the rest), else 720 */
 int uiHeight(const std::string &mode);

@@ -65,6 +65,35 @@ int main()
 	CHECK(offers("720p50 1080p50 576i", {"1080p50"})[1].tv);
 	CHECK(offers("", {}).size() == 14);
 
+	// automatic frame rate (the 1080p TV above, no 24 Hz: 1080p24 added)
+	auto afr = tv;
+	afr.push_back("1080p24");
+	CHECK_STR(forFrameRate("1080p50", 23976, afr, choices), "1080p24");
+	CHECK_STR(forFrameRate("1080p50", 24000, afr, choices), "1080p24");
+	CHECK_STR(forFrameRate("1080p50", 25000, afr, choices), "1080p50");
+	CHECK_STR(forFrameRate("1080p50", 50000, afr, choices), "1080p50");
+	CHECK_STR(forFrameRate("1080p50", 29970, afr, choices), "1080p");
+	CHECK_STR(forFrameRate("1080p50", 59940, afr, choices), "1080p");
+	CHECK_STR(forFrameRate("1080i50", 60000, afr, choices), "1080i");
+	CHECK_STR(forFrameRate("1080i50", 23976, afr, choices), "1080p24");
+	CHECK_STR(forFrameRate("720p50", 59940, afr, choices), "720p");
+	CHECK_STR(forFrameRate("1080p", 25000, afr, choices), "1080p50");
+	CHECK_STR(forFrameRate("1080p", 60000, afr, choices), "1080p");
+	// 24 fps: not on 720p (the interface would change size), not without the TV
+	CHECK_STR(forFrameRate("720p50", 23976, afr, choices), "720p50");
+	CHECK_STR(forFrameRate("1080p50", 23976, tv, choices), "1080p50");
+	// a UHD TV with 2160p24 only (.221 without 1080p24): 1080p50 -> 2160p24
+	CHECK_STR(forFrameRate("1080p50", 23976, {"1080p50", "2160p24"}, choices), "2160p24");
+	CHECK_STR(forFrameRate("2160p50", 23976, {"2160p50", "2160p24", "1080p24"}, choices), "2160p24");
+	// 2160p60 the TV does not report: stays
+	CHECK_STR(forFrameRate("2160p50", 59940, {"2160p50", "2160p30"}, choices), "2160p50");
+	// the driver lacks it, odd and unknown rates, unknown base
+	CHECK_STR(forFrameRate("1080p50", 23976, afr, "1080p50"), "1080p50");
+	CHECK_STR(forFrameRate("1080p50", 12500, afr, choices), "1080p50");
+	CHECK_STR(forFrameRate("1080p50", 0, afr, choices), "1080p50");
+	CHECK_STR(forFrameRate("pal", 23976, afr, choices), "pal");
+	CHECK_STR(forFrameRate("", 23976, afr, choices), "");
+
 	// the interface's size
 	CHECK(uiHeight("720p50") == 720);
 	CHECK(uiHeight("576i") == 720);

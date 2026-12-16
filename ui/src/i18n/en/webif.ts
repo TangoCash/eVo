@@ -128,6 +128,8 @@ const en: Record<string, string> = {
 	'In Standby schalten? Laufende Aufnahmen gehen weiter.': 'Switch to standby? Running recordings continue.',
 	'Jetzt {mode}': 'Now {mode}',
 	'vom Fernseher nicht gemeldet': 'not reported by the TV',
+	'Bildrate anpassen': 'Match frame rate',
+	'Wiedergabe von Filmen und Streams mit 24 oder 60 Bildern pro Sekunde in ihrer Bildrate, nur in Modi, die der Fernseher meldet': 'Films and streams at 24 or 60 frames per second play at their frame rate, only in modes the TV reports',
 	'Kostenloser Schlüssel: themoviedb.org → Einstellungen → API': 'Free key: themoviedb.org → Settings → API',
 	'Netzwerk ändern? Die Box ist danach eventuell unter einer anderen Adresse erreichbar.': 'Change the network? The box may then be reachable at another address.',
 	'Neue Auflösung behalten? Sonst schaltet die Box zurück.': 'Keep the new resolution? Otherwise the box switches back.',
