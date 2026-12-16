@@ -6,10 +6,28 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--s-5);
+	overflow: hidden;
 	background: radial-gradient(ellipse at 50% 40%, var(--c-tint) 0%, var(--c-base) 60%, var(--c-void) 100%);
 }
 
+/* the glow behind the bars, swelling with the low bands (Spectrum.tsx) */
+.spectrum__glow {
+	position: absolute;
+	left: 50%;
+	top: 52%;
+	width: 80vw;
+	height: 70vh;
+	border-radius: 50%;
+	background: radial-gradient(closest-side, color-mix(in srgb, var(--c-accent) 35%, transparent), transparent);
+	opacity: 0.25;
+	transform: translate(-50%, -50%) scale(0.85);
+	transition: opacity 120ms linear, transform 120ms linear;
+	will-change: opacity, transform;
+	pointer-events: none;
+}
+
 .spectrum__title {
+	position: relative;
 	font-size: var(--f-2xl);
 	font-weight: 700;
 	letter-spacing: -0.02em;
@@ -17,7 +35,15 @@
 	text-align: center;
 }
 
-.spectrum__bars {
+.spectrum__stage {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.spectrum__bars,
+.spectrum__floor {
 	display: flex;
 	align-items: flex-end;
 	gap: 0.35vw;
@@ -34,4 +60,22 @@
 	transform: scaleY(0.02);
 	transition: transform 60ms linear;
 	will-change: transform;
+}
+
+/* the bars mirrored on the floor, fading out */
+.spectrum__floor {
+	height: 12vh;
+	margin-top: 0.4vh;
+	align-items: flex-start;
+	overflow: hidden;
+	opacity: 0.35;
+	-webkit-mask-image: linear-gradient(to bottom, black, transparent);
+	mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+.spectrum__floor .spectrum__bar {
+	height: 300%;
+	transform-origin: top;
+	border-radius: 0 0 0.2vw 0.2vw;
+	background: linear-gradient(to bottom, var(--c-accent), transparent 35%);
 }
