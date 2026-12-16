@@ -139,7 +139,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: '204; 409 a list that cannot be sorted',
 		note: 'A list holds TV and radio; the place counts within the part shown (u1-tv or u1-radio).',
 	},
-	'DELETE /api/bouquets/{id}/channels/{channel}': {
+	'DELETE /api/bouquets/{id}/channels/{ch}': {
 		summary: 'Take a channel out of the favourites (fav) or one of the user\'s own lists.',
 		answer: '204; 409 a list nothing can be deleted from',
 	},

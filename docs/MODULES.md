@@ -172,7 +172,10 @@ Astra 19.2E, OSCam), and what is still missing.
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
 matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
-channels). `dvb_test` also covers the scan's SDT, NIT and satellites.xml
+channels) and `routes_test` (from the sources: every API call of the
+interface has a route in evod, every `WEBIF_ROUTES` entry names one, and
+`ui/src/webif/apidoc.ts` documents each route with its parameter names and
+nothing else; the example module's routes are left out). `dvb_test` also covers the scan's SDT, NIT and satellites.xml
 reading.
 
 ## What the interface does with it
