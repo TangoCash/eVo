@@ -26,6 +26,7 @@
 #include "module.h"
 #include "decoder.h"
 #include "eplayer.h"
+#include "pcmsink.h"
 #include "evo/services/av.h"
 #include "evo/services/playback.h"
 
@@ -73,6 +74,8 @@ public:
 			std::this_thread::sleep_for(std::chrono::milliseconds(200));
 		}
 		evo::player::EPlayer::setLog([this](const std::string &l) { ctx_->log().info("eplayer3: " + l); });
+		if (evo::player::installPcmSink())
+			ctx.log().info("Dekodierter Ton (PCM) über ALSA");
 		Json::Value s = ctx.settings().load();
 		volume_ = s.get("volume", 50).asInt();
 		muted_ = s.get("muted", false).asBool();

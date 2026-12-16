@@ -1,7 +1,7 @@
 # video and audio decoders (Linux DVB API), volume, video window; file and
 # stream playback with libeplayer3 when EPLAYER3_DIR names its sources
 # (the buildsystem: source/tc-libstb-hal/libeplayer3), else without
-player_SRCS   := eplayer.cpp player.cpp
+player_SRCS   := eplayer.cpp player.cpp pcmsink.cpp
 player_SHARED := demux decoder
 player_CFLAGS :=
 player_LIBS   := -lpthread
@@ -28,7 +28,7 @@ EPLAYER3_OBJS := $(addprefix $(B)/eplayer3/,$(EPLAYER3_SRCS:.c=.o))
 EPLAYER3_INC  := -I$(EPLAYER3_DIR)/include -Imodules/player/eplayer3
 
 player_CFLAGS += -DEVO_EPLAYER3 $(EPLAYER3_INC)
-player_LIBS   += $(EPLAYER3_OBJS) -lavformat -lavcodec -lavutil -lswresample -lswscale -lcurl -lz -lcrypto -ldl
+player_LIBS   += $(EPLAYER3_OBJS) -lavformat -lavcodec -lavutil -lswresample -lswscale -lcurl -lz -lcrypto -ldl -lasound
 
 $(B)/modules/player.so: $(EPLAYER3_OBJS)
 

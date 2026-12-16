@@ -745,7 +745,9 @@ position (resume) once the playback runs, as cPlayback's `init_jump` does.
 Event `playback` `{active, kind, title, ref, reason, position, duration}`
 on start and end; reasons `ended`, `stopped`, `dvb` (live TV took the
 decoders: a zap, standby). After an end that dvb did not cause, dvb tunes
-its channel again (on its worker). While a playback runs, `GET /current`
+its channel again (on its worker) — unless a new playback started
+meanwhile (stop, then the next file at once): `zapTo(.., again)` looks
+before it stops the decoders and before it starts them. While a playback runs, `GET /current`
 answers with the playback (`state` `recording`/`media`/`iptv`,
 `playback {title, paused, position, duration}`, its audio tracks, which
 `PUT /current/audio` switches), so the interface treats it like a channel.
@@ -753,6 +755,28 @@ The interface's LiveTV shows a playback bar instead of the infobar:
 LEFT/RIGHT −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓2 min, PLAY/PAUSE,
 STOP or BACK end it. Checked on the hd51 with recordings (.ts, H.264 + AC3/
 MP2): start with resume, seek, pause, audio track, end of file → live TV.
+
+Audio on the hd60 (HiSilicon), December 2026: its DVB audio decoder takes
+MP3, AAC, AC3 and the like, but gives no PTS for MP3, and takes no PCM
+(software decoded audio, libeplayer3's `A_IPCM`: FLAC, Vorbis, Opus, WAV;
+neither as WAV PCM nor as DVD LPCM — it stops taking data after about 5 s).
+Two changes in libeplayer3 (libstb-hal, `output/linuxdvb_mipsel.c`):
+- the position asks the audio decoder when the video decoder answers 0 (no
+  video stream), and else counts itself: the first audio PTS written plus
+  the time played (pauses and jumps kept), at most the last PTS written.
+  libeplayer3 ends a file once its PTS stops moving after the last packet —
+  without a PTS an MP3 that fits the decoder's buffer ended after 1 s;
+- a PCM sink (`eplayer3_pcm_sink`, `include/output.h`): decoded PCM goes to
+  it instead of the audio decoder; the position is the end of what was
+  written less the sink's delay. evod sets it on HiSilicon boxes
+  (`pcmsink.cpp`, ALSA `default`, 200 ms; `EVO_PCM_SINK=alsa|dvb` forces
+  it either way). Checked on the hd60 with files played to their end:
+  H.264+AAC, H.264 only (mp4, mkv), MPEG-2 only (ts), H.264+Vorbis (mkv),
+  MP3, AAC, FLAC, WAV, Ogg Vorbis, Opus; pause, resume and jumps (which
+  land on the file's seek points: key frames, FLAC's 10 s seek table).
+  Not done: the volume of the ALSA path (`/proc/stb/avs/0/volume` may or
+  may not reach it), lip sync of video files with software decoded audio
+  (the video decoder runs on its own clock there).
 
 ### Recordings and timers: the recordings module
 A recording takes a tuner from dvb (`Tuners::leaseRecording`): the one
