@@ -86,16 +86,30 @@ int main()
 		CHECK(b[k] == top - 4);
 	}
 	{
-		// a jump: the old timeline is gone, the new one answers
+		// a jump: each place keeps its own spectra; between them nothing
 		Spectrum s;
 		std::vector<int> b;
 		feed(s, 1000, 1.0, 48000, 1, t0);
 		feed(s, 5000, 1.0, 48000, 1, t0 + 30 * 90000);
-		CHECK(!s.bands(t0 + 45000, b));
 		CHECK(s.bands(t0 + 30 * 90000 + 45000, b));
 		CHECK(peak(b) == bandOf(5000, 48000));
 		s.reset();
+		feed(s, 1000, 1.0, 48000, 1, t0);
+		feed(s, 5000, 1.0, 48000, 1, t0 + 30 * 90000);
+		CHECK(s.bands(t0 + 45000, b));
+		CHECK(peak(b) == bandOf(1000, 48000));
+		CHECK(!s.bands(t0 + 15 * 90000, b));
+		s.reset();
 		CHECK(!s.bands(t0 + 30 * 90000 + 45000, b));
+	}
+	{
+		// read far ahead (a whole MP3 at once): the start still answers
+		Spectrum s;
+		std::vector<int> b;
+		feed(s, 1000, 1.0, 44100, 60, t0);
+		CHECK(s.bands(t0 + 90000, b));
+		CHECK(peak(b) == bandOf(1000, 44100));
+		CHECK(s.bands(t0 + 59 * 90000, b));
 	}
 
 	if (!failed)

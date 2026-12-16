@@ -373,8 +373,8 @@ private:
 	}
 
 	/** event "spectrum" {bands: 32 × 0..100, low to high} every 40 ms while
-	 *  a playback with PCM decoded by libeplayer3 plays, for the moment heard
-	 *  (its PTS); nothing for MP3/AAC/AC3 (hardware decoded), when paused */
+	 *  a playback without video plays, for the moment heard (its PTS);
+	 *  nothing when paused */
 	void runSpectrum()
 	{
 		while (true) {

@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message, standby, ca, ait, modules, playback, pip, spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback with PCM decoded by libeplayer3 plays: FLAC, Vorbis, Opus, WAV; none for MP3/AAC/AC3). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message, standby, ca, ait, modules, playback, pip, spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',

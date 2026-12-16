@@ -1,8 +1,6 @@
 /* A spectrum while sound alone plays (player module, event "spectrum"):
- * 32 bands, low to high, for the moment heard. Only for what libeplayer3
- * decodes itself (FLAC, Vorbis, Opus, WAV ...); MP3, AAC and AC3 go to the
- * box's decoder unseen and show none. Shown while the events come, gone
- * half a second after the last. */
+ * 32 bands, low to high, for the moment heard; files and streams without
+ * video. Shown while the events come, gone half a second after the last. */
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import './Spectrum.css';

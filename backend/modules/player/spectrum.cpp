@@ -7,13 +7,15 @@
 namespace evo {
 namespace player {
 
-Spectrum::Spectrum(double seconds) : ring_((size_t)(seconds * 48000)) {}
+Spectrum::Spectrum(double seconds) : maxFrames_((size_t)(seconds * 48000 / kHop) + 1) {}
 
 void Spectrum::reset()
 {
 	std::lock_guard<std::mutex> l(m_);
-	validFrom_ = written_;
-	anchorPts_ = -1;
+	frames_.clear();
+	order_.clear();
+	pending_.clear();
+	pendingPts_ = -1;
 	std::fill(level_, level_ + kBands, 0.f);
 }
 
@@ -21,30 +23,46 @@ void Spectrum::push(const int16_t *data, size_t frames, int channels, int rate, 
 {
 	if (!data || !frames || channels <= 0 || rate <= 0)
 		return;
-	std::lock_guard<std::mutex> l(m_);
 	bool valid = pts >= 0 && pts < 0x200000000LL; // libeplayer3's INVALID_PTS_VALUE
+	std::lock_guard<std::mutex> l(m_);
 	if (rate != rate_) {
 		rate_ = rate;
-		validFrom_ = written_;
-		anchorPts_ = -1;
-	} else if (valid && anchorPts_ >= 0) {
-		// where this chunk should be on the timeline: a jump starts a new one
-		int64_t expect = anchorPts_ + (int64_t)(written_ - anchorIdx_) * 90000 / rate_;
-		if (std::llabs(pts - expect) > 45000)
-			validFrom_ = written_;
+		pending_.clear();
+		pendingPts_ = -1;
 	}
 	if (valid) {
-		anchorPts_ = pts;
-		anchorIdx_ = written_;
-	}
-	size_t n = ring_.size();
+		// a gap or a jump: what waits belongs to another place
+		int64_t expect = pendingPts_ + (int64_t)pending_.size() * 90000 / rate_;
+		if (pendingPts_ < 0 || std::llabs(pts - expect) > 4500) {
+			pending_.clear();
+			pendingPts_ = pts;
+		}
+	} else if (pendingPts_ < 0)
+		return; // no time to put it at
 	for (size_t f = 0; f < frames; f++) {
 		int s = 0;
 		for (int c = 0; c < channels; c++)
 			s += data[f * channels + c];
-		ring_[(written_ + f) % n] = (float)s / (32768.f * channels);
+		pending_.push_back((float)s / (32768.f * channels));
 	}
-	written_ += frames;
+	while (pending_.size() >= (size_t)kFft) {
+		float out[kBands];
+		analyse(pending_.data(), rate_, out);
+		Frame fr;
+		for (int b = 0; b < kBands; b++)
+			fr.b[b] = (uint8_t)std::lround(out[b]);
+		int64_t mid = pendingPts_ + (int64_t)(kFft / 2) * 90000 / rate_;
+		if (frames_.emplace(mid, fr).second)
+			order_.push_back(mid);
+		else
+			frames_[mid] = fr;
+		while (order_.size() > maxFrames_) {
+			frames_.erase(order_.front());
+			order_.pop_front();
+		}
+		pending_.erase(pending_.begin(), pending_.begin() + kHop);
+		pendingPts_ += (int64_t)kHop * 90000 / rate_;
+	}
 }
 
 void Spectrum::analyse(const float *mono, int rate, float out[kBands])
@@ -97,29 +115,19 @@ void Spectrum::analyse(const float *mono, int rate, float out[kBands])
 
 bool Spectrum::bands(int64_t pts, std::vector<int> &out)
 {
-	std::vector<float> mono(kFft);
-	int rate;
-	{
-		std::lock_guard<std::mutex> l(m_);
-		if (anchorPts_ < 0 || !rate_)
-			return false;
-		// the sample heard at pts, the window centred on it
-		int64_t idx = (int64_t)anchorIdx_ + (pts - anchorPts_) * rate_ / 90000;
-		int64_t first = idx - kFft / 2, end = first + kFft;
-		uint64_t oldest = written_ > ring_.size() ? written_ - ring_.size() : 0;
-		if (first < (int64_t)std::max(validFrom_, oldest) || end > (int64_t)written_)
-			return false;
-		for (int i = 0; i < kFft; i++)
-			mono[i] = ring_[(size_t)(first + i) % ring_.size()];
-		rate = rate_;
-	}
-	float now[kBands];
-	analyse(mono.data(), rate, now);
 	std::lock_guard<std::mutex> l(m_);
+	auto it = frames_.lower_bound(pts);
+	auto best = frames_.end();
+	if (it != frames_.end())
+		best = it;
+	if (it != frames_.begin() && (best == frames_.end() || pts - std::prev(it)->first < best->first - pts))
+		best = std::prev(it);
+	if (best == frames_.end() || std::llabs(best->first - pts) > 4500)
+		return false;
 	out.resize(kBands);
 	for (int b = 0; b < kBands; b++) {
 		// up at once, down slowly
-		level_[b] = std::max(now[b], level_[b] - 4.f);
+		level_[b] = std::max((float)best->second.b[b], level_[b] - 4.f);
 		out[b] = (int)std::lround(level_[b]);
 	}
 	return true;

@@ -385,7 +385,7 @@
 			},
 			"tv/playback": {
 				"title": "Wiedergabe",
-				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen. Läuft Timeshift, gilt dasselbe; Stop oder Zurück springt zurück zu Live und verwirft den Puffer. Musik ohne Bild zeigt ein Spektrum, wenn die Box den Ton selbst dekodiert (FLAC, Ogg Vorbis, Opus, WAV); MP3, AAC und AC3 dekodiert der Chip der Box, für sie gibt es keins.",
+				"text": "Eine Aufnahme oder Datei läuft. Die Leiste mit Zeit und Fortschritt erscheint bei jeder Taste und bleibt bei Pause stehen. Läuft Timeshift, gilt dasselbe; Stop oder Zurück springt zurück zu Live und verwirft den Puffer. Musik und Internetradio ohne Bild zeigen ein Spektrum des Tons, der gerade zu hören ist.",
 				"keys": [
 					{
 						"keys": [
@@ -2763,7 +2763,7 @@
 			},
 			"tv/playback": {
 				"title": "Playback",
-				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused. In timeshift the same keys work; Stop or Back return to live and drop the buffer. Music without a picture shows a spectrum when the box decodes the sound itself (FLAC, Ogg Vorbis, Opus, WAV); MP3, AAC and AC3 are decoded by the box's chip and show none.",
+				"text": "A recording or file is playing. The bar with time and progress appears with every key and stays while paused. In timeshift the same keys work; Stop or Back return to live and drop the buffer. Music and internet radio without a picture show a spectrum of the sound being heard.",
 				"keys": [
 					{
 						"keys": [

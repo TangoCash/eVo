@@ -778,20 +778,26 @@ Two changes in libeplayer3 (libstb-hal, `output/linuxdvb_mipsel.c`):
   may not reach it), lip sync of video files with software decoded audio
   (the video decoder runs on its own clock there).
 
-Spectrum: libeplayer3 shows the decoded PCM it writes to a tap
-(`eplayer3_pcm_tap`, `include/output.h`), on every box, whether it goes to
-the sink or the audio decoder. Only what libeplayer3 decodes itself (FLAC,
-Vorbis, Opus, WAV ...): MP3, AAC and AC3 go to the hardware decoder and
-are never seen (no software decoding for it, by choice). `spectrum.cpp`
-keeps 8 s of it, mono, with the PTS; every 40 ms the player takes the
-playback's PTS (what is heard, not what was written: the sink or decoder
-buffer runs ahead), a 2048-point FFT with a Hann window around it, the peak
-per band of 32 log-spaced bands from 40 Hz to 16 kHz, -72..0 dBFS as 0..100,
-falling 4 per frame, and publishes event `spectrum` {bands}. A jump starts
-a new timeline (PTS off by more than 0.5 s). LiveTV shows the bars
-(`screens/Spectrum.tsx`, transforms set straight from the event) while the
-events come. Checked on the hd60 with a sweep: about 24 events/s, the
-sweep's band matches its PTS within a band; an MP3 shows none.
+Spectrum: libeplayer3 shows decoded PCM to a tap (`eplayer3_pcm_tap`,
+`include/output.h`) with its PTS, on every box: the PCM it decodes itself
+(FLAC, Vorbis, Opus, WAV ...) as it is written, to the sink or the audio
+decoder alike; and, for playbacks without video, the packets it hands the
+hardware decoder undecoded (MP3, AAC, AC3 ...) decoded a second time with
+ffmpeg only for the tap (`pcmAnalysisFeed` in `container_ffmpeg.c`, mono;
+nothing of it is played: the sound stays the hardware's). The decoders'
+buffers run far ahead (a whole MP3 is read at once), so `spectrum.cpp`
+analyses as it comes — a 2048-point FFT with a Hann window every 1024
+samples, the peak per band of 32 log-spaced bands from 40 Hz to 16 kHz,
+-72..0 dBFS as 0..100 — and keeps the spectra by PTS (180 s ahead, about
+700 kB). Every 40 ms the player takes the playback's PTS (what is heard),
+the spectrum within 50 ms of it, falling 4 per frame, and publishes event
+`spectrum` {bands}. LiveTV shows the bars (`screens/Spectrum.tsx`,
+transforms set straight from the event) while the events come. Checked on
+the hd60 with a sweep in MP3, AAC (m4a), AC3 (.ac3, .mka) and FLAC — the
+same band at the same position in all — and Deutschlandfunk's MP3 and AAC
+streams; about 24 events/s, evod 2-5 % CPU for files, 7 % for a stream;
+a video file shows none. libeplayer3 took no `.ac3`, `.eac3`, `.dts`,
+`.mka`, `.oga` (its container list goes by extension): added.
 
 ### Recordings and timers: the recordings module
 A recording takes a tuner from dvb (`Tuners::leaseRecording`): the one
