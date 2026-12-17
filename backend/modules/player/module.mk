@@ -10,7 +10,7 @@ ifneq ($(EPLAYER3_DIR),)
 # as libeplayer3/Makefile.am lists them (without flv2mpeg4, as libstb-hal)
 EPLAYER3_SRCS := \
 	container/container.c container/container_ffmpeg.c \
-	container/container_drmhandler.c container/container_drm.c \
+	container/container_drmhandler.c container/container_drm.c container/hls_timeline.c \
 	manager/manager.c manager/audio.c manager/video.c manager/chapter.c manager/subtitle.c \
 	output/graphic_window.c output/graphic_subtitle.c output/output_subtitle.c output/output.c \
 	output/writer/common/pes.c output/writer/common/misc.c output/writer/common/writer.c \
