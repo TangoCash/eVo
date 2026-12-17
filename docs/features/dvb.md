@@ -8,7 +8,8 @@
   USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), positioners.
 - FBC tuner sets: roots and links, links in mode auto, loop or twin.
 - Tuner settings taken from neutrino's `frontend.conf` when evo has none,
-  and again on the import (overwrite or merge).
+  and again on the import (overwrite or merge). Changed settings apply at
+  once: a tuner in use tunes its transponder again with them.
 - Settings → Empfang lists the tuners with their state (free, live TV,
   recording, picture in picture, EPG, scan, lent to another box) and
   signal; OK opens the tuner setup.

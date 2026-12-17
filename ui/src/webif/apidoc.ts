@@ -180,13 +180,13 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Set a tuner\'s configuration (i: 0-based index).',
 		body: { '(object)': 'TunerConfig, required; must contain mode' },
 		answer: 'Tuner; 404 unknown tuner',
-		note: 'Replaces the whole config; the DiSEqC/LNB state is sent anew on the next tune.',
+		note: 'Replaces the whole config; the DiSEqC/LNB state is sent anew: a tuner in use (live TV, recording, picture in picture, lent to another box) tunes its transponder again at once, the others on their next tune.',
 	},
 	'POST /api/tuners/import': {
 		summary: 'Import neutrino\'s tuner settings (zapit frontend.conf).',
 		body: IMPORT_MODE,
 		answer: '{ mode, tunersChanged, lnbsAdded }; 404 no neutrino settings',
-		note: 'overwrite: takes neutrino\'s config for every tuner it has; merge: only adds satellites (LNB entries) missing in evo.',
+		note: 'overwrite: takes neutrino\'s config for every tuner it has; merge: only adds satellites (LNB entries) missing in evo. A changed tuner in use tunes again at once.',
 	},
 	'GET /api/satellites': {
 		summary: 'Known satellites.',

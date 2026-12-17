@@ -835,6 +835,7 @@ private:
 					return false;
 				}
 				t.state = "shared";
+				t.recTp = tp; // for a retune after a change of its settings
 				ctx_->log().info("Tuner " + std::to_string(i) + " an eine andere Box (demux " + std::to_string(out.demux) + ")");
 				return true;
 			}
@@ -1028,7 +1029,31 @@ private:
 			shareLost(pick);
 	}
 
-	bool tune(Tuner &t, const Transponder &tp, std::string &err)
+	/** after a change of tuner i's settings (zap_ held): a tuner in use
+	 *  tunes its transponder again with them (live TV, recordings and
+	 *  picture in picture, lent to another box); the others on their next use */
+	void retuneInUse(int i)
+	{
+		Tuner &t = *tuners_[i];
+		const Transponder *tp = nullptr;
+		if (t.recordings > 0 || t.state == "shared")
+			tp = &t.recTp;
+		else if (i == liveTuner_ && haveCurrent_ && !standby_ && t.state == "live")
+			tp = &current_.tp;
+		if (!tp)
+			return;
+		if (!fits(i, *tp)) {
+			ctx_->log().warn("Tuner " + std::to_string(i) + " empfängt mit den neuen Einstellungen seinen Transponder nicht mehr");
+			return;
+		}
+		std::string err;
+		if (tune(t, *tp, err))
+			ctx_->log().info("Tuner " + std::to_string(i) + " mit den neuen Einstellungen neu abgestimmt");
+		else
+			ctx_->log().warn("Tuner " + std::to_string(i) + " mit den neuen Einstellungen: " + err);
+	}
+
+		bool tune(Tuner &t, const Transponder &tp, std::string &err)
 	{
 		if (t.isRemote()) {
 			auto *r = remote();
@@ -1875,6 +1900,7 @@ private:
 			t.fe->secState() = evo::sec::State(); // everything goes out again
 			settings_["tuners"][t.key()] = t.config;
 			ctx_->settings().save(settings_);
+			retuneInUse(i);
 			return Response::json(tunerJson(i));
 		});
 		// neutrino's tuner settings again: "overwrite" takes them for every
@@ -1915,6 +1941,7 @@ private:
 				t.config = c;
 				t.fe->secState() = evo::sec::State(); // everything goes out again
 				settings_["tuners"][t.key()] = c;
+				retuneInUse(int(&tp - tuners_.data()));
 				changed++;
 			}
 			if (changed)
