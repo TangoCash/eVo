@@ -1541,6 +1541,60 @@
 					}
 				]
 			},
+			"settings/tunershare": {
+				"title": "Tuner-Sharing",
+				"text": "evo-Boxen im Heimnetz leihen sich gegenseitig ihre Tuner. Jede Box meldet sich alle 5 Sekunden im Netz; bleibt eine 15 Sekunden still, verschwinden ihre Tuner. Eigene Tuner haben immer Vorrang: der Tuner einer anderen Box wird nur für Live-TV, Aufnahmen oder Bild im Bild genommen, wenn keiner dieser Box den Sender empfängt oder alle belegt sind, und er wird dort freigegeben, sobald er hier nicht mehr gebraucht wird. Braucht die andere Box ihren Tuner selbst, nimmt sie ihn zurück. Koppeln: eine Box im Netz wählen, OK – die andere Box zeigt eine sechsstellige PIN auf ihrem Fernseher, die hier eingegeben wird. Unter »Boxen, die diese Box nutzen« lässt sich einer Box der Zugang wieder entziehen.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
 			"settings/channels": {
 				"title": "Senderverwaltung",
 				"text": "Favoriten und eigene Listen. Eigene Listen lassen sich hier umbenennen (OK) und in der Reihenfolge verschieben (Gelb, dann ▲ ▼, OK fertig); die Reihenfolge der Sender ändert man in der Senderliste mit Rot.",
@@ -2108,6 +2162,42 @@
 							"ok"
 						],
 						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/tunershare/box": {
+				"title": "Gekoppelte Box",
+				"text": "Ob die Tuner dieser Box genutzt werden, und die Kopplung lösen (danach braucht es wieder die PIN).",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / ausführen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Schalter umlegen"
 					},
 					{
 						"keys": [
@@ -3919,6 +4009,60 @@
 					}
 				]
 			},
+			"settings/tunershare": {
+				"title": "Tuner sharing",
+				"text": "evo boxes in the home network lend each other their tuners. Every box announces itself in the network every 5 seconds; when one stays silent for 15 seconds, its tuners disappear. Own tuners always come first: another box's tuner is only taken for live TV, recordings or picture in picture when none of this box receives the channel or all are busy, and it is freed there as soon as it is not needed here any more. When the other box needs its tuner itself, it takes it back. Pairing: choose a box in the network, OK – the other box shows a six-digit PIN on its TV, which is entered here. Under »Boxes that use this box« a box's access can be revoked again.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
 			"settings/channels": {
 				"title": "Channel management",
 				"text": "Favourites and own lists. Own lists can be renamed here (OK) and moved in the order (yellow, then ▲ ▼, OK done); the order of the channels is changed in the channel list with red.",
@@ -4486,6 +4630,42 @@
 							"ok"
 						],
 						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/tunershare/box": {
+				"title": "Paired box",
+				"text": "Whether this box's tuners are used, and unpairing (pairing again needs the PIN again).",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / run"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "flip the switch"
 					},
 					{
 						"keys": [

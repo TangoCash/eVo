@@ -830,7 +830,7 @@ function BoxPane({
 				{current?.channel && (
 					<p>
 						<b>{current.channel.name}</b>
-						{current.tuner !== undefined && <span className="dim"> · {t('Tuner {n}', { n: current.tuner + 1 })}</span>}
+						{current.tuner !== undefined && <span className="dim"> · {t('Tuner {n}', { n: current.tuner + 1 })}{current.remoteTuner && ` (${current.remoteTuner.box})`}</span>}
 						{current.channel.source === 'iptv' && <span className="dim"> · IPTV</span>}
 						{current.video?.width && (
 							<span className="dim">

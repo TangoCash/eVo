@@ -28,6 +28,7 @@ import type {
 	EpgSettings,
 	NetworkConfig,
 	PipState,
+	TunerShareStatus,
 	Playlist,
 	Recording,
 	ScanStatus,
@@ -454,6 +455,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
 	['theme', 'Farbschemata', [], [], ['themes']],
 	['stbproc', 'Bild & Ton der Box (/proc/stb)', [], [], ['stbproc']],
+	['tunershare', 'Tuner-Sharing im Heimnetz', ['dvb'], ['channels'], ['tunershare']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -519,6 +521,28 @@ let playlists: Playlist[] = [
 	{ id: 'pl-1', name: 'Demo-Playlist (Mock)', kind: 'url', location: 'https://example.invalid/demo.m3u8', epgUrl: 'https://example.invalid/epg.xml.gz', autoUpdate: 'daily', updated: now() - 6 * HOUR, channelCount: IPTV.length, groups: ['News', 'Sport', 'Doku', 'Regional', 'Musik'], status: 'ok' },
 	{ id: 'pl-2', name: 'Lokale Liste', kind: 'file', location: '/media/hdd/iptv/sender.m3u', autoUpdate: 'off', updated: now() - 40 * 24 * HOUR, channelCount: 0, groups: [], status: 'error', error: 'Datei nicht gefunden' },
 ];
+
+/* ----------------------------------------------------------- tuner sharing */
+
+let tunerShare: TunerShareStatus = {
+	id: 'a1b2c3d4e5f60718',
+	name: 'wohnzimmer',
+	model: 'hd51',
+	version: '26.12.1',
+	share: true,
+	use: true,
+	vtuner: true,
+	tuners: [
+		{ tuner: 0, name: 'Tuner A · AVL6211', state: 'live', offered: true, types: ['DVB-S2'], satellites: [192] },
+		{ tuner: 1, name: 'Tuner B · AVL6211', state: 'idle', offered: true, types: ['DVB-S2'], satellites: [192, 130] },
+	],
+	boxes: [
+		{ id: '0f1e2d3c4b5a6978', name: 'kueche', online: true, paired: true, use: true, pinWanted: false, model: 'hd60', version: '26.12.1', address: '192.168.178.130', share: true, lastSeen: 2, tuners: [{ tuner: 0, name: 'Tuner A · Si2166', types: ['DVB-S2'], satellites: [192, 235], free: true, inUse: false }] },
+		{ id: '99aa88bb77cc66dd', name: 'schlafzimmer', online: true, paired: false, use: true, pinWanted: false, model: 'vusolo4k', version: '26.12.1', address: '192.168.178.140', share: true, lastSeen: 4, tuners: [] },
+	],
+	clients: [],
+	pairRequests: [],
+};
 
 /* ------------------------------------------------------------ tuners, scan */
 
@@ -825,6 +849,39 @@ export function createMock(): Backend {
 
 		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
 		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
+
+		tunerShare: () => delay(tunerShare),
+		async setTunerShare(c) {
+			tunerShare = {
+				...tunerShare,
+				...(c.share !== undefined ? { share: c.share } : {}),
+				...(c.use !== undefined ? { use: c.use } : {}),
+				...(c.name !== undefined ? { name: c.name } : {}),
+				tuners: c.offer ? tunerShare.tuners.map((t) => ({ ...t, offered: c.offer!.includes(t.tuner) })) : tunerShare.tuners,
+			};
+			return delay(tunerShare);
+		},
+		async pairBox(id) {
+			tunerShare = { ...tunerShare, boxes: tunerShare.boxes.map((b) => (b.id === id ? { ...b, pinWanted: true } : b)) };
+			return delay(tunerShare);
+		},
+		async pairPin(id, pin) {
+			if (pin !== '123456') throw new ApiError(403, 'pin-refused', 'falsche PIN (Mock: 123456)');
+			tunerShare = { ...tunerShare, boxes: tunerShare.boxes.map((b) => (b.id === id ? { ...b, pinWanted: false, paired: true } : b)) };
+			return delay(tunerShare);
+		},
+		async useBox(id, use) {
+			tunerShare = { ...tunerShare, boxes: tunerShare.boxes.map((b) => (b.id === id ? { ...b, use } : b)) };
+			return delay(tunerShare);
+		},
+		async forgetBox(id) {
+			tunerShare = { ...tunerShare, boxes: tunerShare.boxes.map((b) => (b.id === id ? { ...b, paired: false } : b)) };
+			await delay(null);
+		},
+		async revokeClient(id) {
+			tunerShare = { ...tunerShare, clients: tunerShare.clients.filter((c) => c.id !== id) };
+			await delay(null);
+		},
 
 		// picture in picture: the state only (no second picture in a browser)
 		pip: () => delay(pip),

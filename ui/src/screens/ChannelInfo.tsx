@@ -122,7 +122,7 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 						)}
 						{current?.tuner !== undefined && (
 							<span>
-								<SignalIcon className="infobar__sig" /> Tuner {String.fromCharCode(65 + current.tuner)}
+								<SignalIcon className="infobar__sig" /> Tuner {String.fromCharCode(65 + current.tuner)}{current.remoteTuner && ` · ${current.remoteTuner.box}`}
 							</span>
 						)}
 					</div>

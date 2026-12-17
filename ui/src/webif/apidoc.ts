@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message, standby, ca, ait, modules, playback, pip, spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message, standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time, remote-tuners, remote-tuner-lost, share-lost).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
@@ -172,7 +172,9 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'GET /api/tuners': {
 		summary: 'The tuners with state, configuration, signal and FBC info.',
+		query: { remote: '"true": also the other boxes\' tuners this box uses now (module tunershare; state, types, remote {box, boxName, tuner, free}, no configuration)' },
 		answer: 'Tuner[]',
+		note: 'state: idle, live, epg, recording, pip, scan, shared (lent to another box), off. Remote tuners come after the own ones and are taken only when none of the own fits.',
 	},
 	'PUT /api/tuners/{i}': {
 		summary: 'Set a tuner\'s configuration (i: 0-based index).',
@@ -415,6 +417,63 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Play a video or audio file from a medium.',
 		body: { path: 'string, required', start: 'number, optional, seconds (default: last position)' },
 		answer: '204; 404 no file, 415 not playable',
+	},
+
+	/* ------------------------------------------------------- tunershare */
+	'GET /api/tunershare': {
+		summary: 'Tuner sharing: this box, its tuners and which it offers, the boxes in the LAN (heartbeat), paired boxes, boxes that use this one, pairing requests.',
+		answer: 'TunerShareStatus',
+		note: 'Boxes announce themselves by UDP broadcast on port 8095 every 5 s and are gone after 15 s without one; only private IPv4 addresses (LAN). Tokens and PINs are never in the answer.',
+	},
+	'PUT /api/tunershare': {
+		summary: 'Tuner sharing settings.',
+		body: {
+			share: 'boolean, optional: offer tuners to paired boxes',
+			use: 'boolean, optional: use the tuners of paired boxes (only when no own tuner fits)',
+			offer: 'number[], optional: the tuners (index) offered',
+			name: 'string, optional: the name the other boxes see (default: host name)',
+		},
+		answer: 'TunerShareStatus',
+		note: 'Saved (tunershare.json); announced at once.',
+	},
+	'POST /api/tunershare/boxes/{id}/pair': {
+		summary: 'Ask box id to pair: it shows a six-digit PIN on its TV (event "message").',
+		answer: 'TunerShareStatus (the box with pinWanted); 404 not in the LAN, 409 refused (sharing off there, ...)',
+	},
+	'POST /api/tunershare/boxes/{id}/pin': {
+		summary: 'Finish pairing with the PIN the other box shows.',
+		body: { pin: 'string, required: six digits' },
+		answer: 'TunerShareStatus; 400 not six digits, 403 wrong or expired PIN (three tries, two minutes), 404 not in the LAN',
+		note: 'The other box creates an API token "Tuner-Sharing: <name>" (its token list); this box keeps it in tunershare.secret.json and uses it for the leases.',
+	},
+	'PUT /api/tunershare/boxes/{id}': {
+		summary: 'Use a paired box\'s tuners or not.',
+		body: { use: 'boolean' },
+		answer: 'TunerShareStatus; 404 not paired',
+	},
+	'DELETE /api/tunershare/boxes/{id}': {
+		summary: 'Forget a paired box (its token is deleted here).',
+		answer: '204; 404 not paired',
+	},
+	'DELETE /api/tunershare/clients/{id}': {
+		summary: 'Revoke a box that uses this one: its API token goes, its streams end.',
+		answer: '204; 404 unknown box',
+	},
+	'POST /api/tunershare/lease': {
+		summary: 'For another box (with its token): reserve and tune one of the offered tuners.',
+		body: {
+			from: 'string, required: the asking box\'s id (paired)',
+			name: 'string, optional: its name',
+			tuner: 'number, optional: the tuner wanted (another offered one when that one is busy)',
+			tp: 'object, required: transponder {delivery S|S2|C|T|T2, position, frequency, symbolRate, polarization H|V|L|R, modulation, fec, inversion, bandwidth, onid, tsid}',
+			channel: 'string, optional: channel id; when this box knows it, its own tuning data is used',
+		},
+		answer: '201 { lease, key, tuner, stream }; 403 sharing off / not paired, 409 no tuner free or no lock',
+		note: 'Below everything this box does itself: live TV, a recording or picture in picture take the tuner back (internal event "share-lost"). The TS comes over TCP (port stream): "STREAM {lease, key}", then "PIDS <pid> ..." lines from the other box; the tuner is free again when that connection closes, or after 10 s when it is not opened.',
+	},
+	'DELETE /api/tunershare/lease/{id}': {
+		summary: 'End a lease (its stream closes, the tuner is free).',
+		answer: '204; 404 unknown lease',
 	},
 
 	/* -------------------------------------------------------------- pip */
@@ -809,6 +868,7 @@ export const GROUPS: Record<string, string> = {
 	player: 'Playback & volume',
 	media: 'Media files',
 	pip: 'Picture in picture',
+	tunershare: 'Tuner sharing',
 	iptv: 'IPTV',
 	logos: 'Logos',
 	metadata: 'Metadata',

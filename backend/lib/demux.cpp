@@ -156,6 +156,13 @@ bool DemuxFilter::addPid(uint16_t pid)
 	return true;
 }
 
+bool DemuxFilter::removePid(uint16_t pid)
+{
+	if (::ioctl(fd_, DMX_REMOVE_PID, &pid) < 0)
+		return fail("DMX_REMOVE_PID");
+	return true;
+}
+
 bool DemuxFilter::stop()
 {
 	return fd_ >= 0 && ::ioctl(fd_, DMX_STOP) == 0;

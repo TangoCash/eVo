@@ -25,6 +25,16 @@
 // = the interface's ScanStatus. Cable and terrestrial are untested on a
 // box (the hd51 has DVB-S2 tuners only).
 //
+// Remote tuners (service "remote-tuners", module tunershare): other boxes'
+// tuners, added behind the own ones while their box is there (event
+// "remote-tuners"). Live TV, recordings and picture in picture take one only
+// when no tuner of this box fits; it is tuned on the other box, the TS comes
+// through a virtual frontend, and it is freed there as soon as nothing here
+// uses it. They are not lent on (epg, leaseShared), not scanned, not in GET
+// /tuners (unless ?remote=true). leaseShared lends a tuner of this box to
+// another box (state "shared"): live TV, a recording or picture in picture
+// take it back ("share-lost").
+//
 // Settings (dvb.json): tuners keyed "a<adapter>f<frontend>" with the
 // interface's TunerConfig, lastChannel. Tuners without a configuration are
 // taken from neutrino's frontend.conf when there is one.
@@ -41,12 +51,14 @@
 #include "evo/services/av.h"
 #include "evo/services/channels.h"
 #include "evo/services/playback.h"
+#include "evo/services/remotetuners.h"
 #include "evo/services/tuners.h"
 
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <cstdlib>
+#include <dirent.h>
 #include <fcntl.h>
 #include <functional>
 #include <linux/dvb/frontend.h>
@@ -98,7 +110,7 @@ struct Tuner {
 	evo::dvb::FrontendDev dev;
 	std::unique_ptr<evo::dvb::Frontend> fe;
 	Json::Value config;
-	std::string state = "idle"; // idle | live | epg | recording | pip
+	std::string state = "idle"; // idle | live | epg | recording | pip | scan | shared
 	/** holds on this tuner (leaseRecording, leasePip) and their
 	 *  transponder; `pips` of them are picture in picture */
 	int recordings = 0;
@@ -107,8 +119,19 @@ struct Tuner {
 	bool fbc = false;
 	int fbcSet = -1, fbcNumber = 0;
 	bool fbcRoot = false;
+	/** a remote tuner: its key (service "remote-tuners"), what it receives;
+	 *  `gone` while its box is away (the slot is reused); `tuned` while it
+	 *  is reserved on the other box; `demux` its recordings' demux */
+	std::string remote;
+	evo::services::RemoteTuner rinfo;
+	bool gone = false, tuned = false;
+	int holdDemux = -1;
+	bool isRemote() const { return !remote.empty(); }
 	std::string key() const { return "a" + std::to_string(dev.adapter) + "f" + std::to_string(dev.frontend); }
 };
+
+/** own and remote tuners together (the tuner letters go up to Z) */
+constexpr size_t MAX_TUNERS = 26;
 
 class DvbModule : public evo::Module, public evo::services::Tuners {
 public:
@@ -145,6 +168,9 @@ public:
 		std::string feConf = settings_.get("neutrinoFrontendConf", "/var/tuxbox/config/zapit/frontend.conf").asString();
 		auto neutrino = evo::dvb::readKeyValueFile(feConf);
 		bool changed = false;
+		// remote tuners come later (syncRemotes): no reallocation under the
+		// threads that hold a Tuner& (the scan)
+		tuners_.reserve(MAX_TUNERS);
 		for (auto &d : devs) {
 			auto t = std::make_unique<Tuner>();
 			t->dev = d;
@@ -152,6 +178,8 @@ public:
 			std::string err;
 			if (!t->fe->open(err))
 				ctx.log().warn("tuner " + std::to_string(d.index) + ": " + err);
+			else if (t->fe->name().rfind("evo remote", 0) == 0)
+				continue; // a virtual frontend of the tunershare module
 			const Json::Value &saved = settings_["tuners"][t->key()];
 			if (saved.isObject())
 				t->config = saved;
@@ -170,6 +198,10 @@ public:
 		}
 		if (changed)
 			ctx.settings().save(settings_);
+		localTuners_ = (int)tuners_.size();
+		for (int d = 0; d < 32; d++)
+			if (access(evo::dvb::demuxPath(0, d).c_str(), F_OK) == 0)
+				demuxCount_ = d + 1;
 		probeFbc(ctx);
 		routes(ctx);
 		ctx.services().provide<evo::services::Tuners>("tuners", this);
@@ -197,6 +229,19 @@ public:
 			wcv_.notify_all();
 		});
 
+		// the tunershare module: other boxes' tuners came or went, or one
+		// of them was taken back by its box
+		remoteToken_ = ctx.events().subscribe("remote-tuners", [this](const Json::Value &) {
+			std::lock_guard<std::mutex> l(wm_);
+			remoteSync_ = true;
+			wcv_.notify_all();
+		});
+		remoteLostToken_ = ctx.events().subscribe("remote-tuner-lost", [this](const Json::Value &e) {
+			std::lock_guard<std::mutex> l(wm_);
+			remoteLost_.push_back(e.get("key", "").asString());
+			wcv_.notify_all();
+		});
+
 		worker_ = std::thread([this] { run(); });
 		return true;
 	}
@@ -216,6 +261,8 @@ public:
 		ctx_->events().unsubscribe(standbyToken_);
 		ctx_->events().unsubscribe(playbackToken_);
 		ctx_->events().unsubscribe(zapRequestToken_);
+		ctx_->events().unsubscribe(remoteToken_);
+		ctx_->events().unsubscribe(remoteLostToken_);
 		std::lock_guard<std::mutex> l(zap_);
 		av_->stopAv();
 		pmtFilter_.close();
@@ -263,6 +310,13 @@ private:
 	evo::Events::Token playbackToken_ = 0;
 	std::string zapWanted_; // under wm_: channel id (event zap-request)
 	evo::Events::Token zapRequestToken_ = 0;
+	bool remoteSync_ = false;              // under wm_: event remote-tuners
+	std::vector<std::string> remoteLost_;  // under wm_: event remote-tuner-lost
+	evo::Events::Token remoteToken_ = 0, remoteLostToken_ = 0;
+	int localTuners_ = 0, demuxCount_ = 8;
+	std::string tuneChannel_; // under zap_: the channel a zap tunes for (remote tuners)
+	std::mutex infoM_;
+	std::vector<evo::services::TunerInfo> lastInfo_; // under infoM_: tunerInfo() while zap_ is taken
 	bool standby_ = false;   // under zap_
 	std::chrono::steady_clock::time_point iptvStarted_; // under zap_
 
@@ -277,7 +331,7 @@ private:
 		fbc_.log = [&ctx](const std::string &l) { ctx.log().info(l); };
 		fbc_.Clear();
 		for (auto &t : tuners_) {
-			if (!evo::dvb::fbcCapable(t->dev))
+			if (t->isRemote() || !evo::dvb::fbcCapable(t->dev))
 				continue;
 			if (fbc_.Init(t->dev.frontend, t->fe->canSat())) {
 				t->fbc = true;
@@ -311,7 +365,17 @@ private:
 			rezapWanted_ = false;
 			std::string zapId;
 			zapId.swap(zapWanted_);
+			bool sync = remoteSync_;
+			remoteSync_ = false;
+			std::vector<std::string> lost;
+			lost.swap(remoteLost_);
 			l.unlock();
+			bool rezapLost = false;
+			for (const auto &k : lost)
+				rezapLost |= remoteLost(k);
+			if (sync)
+				rezapLost |= syncRemotes();
+			freeIdleRemotes();
 			if (sb == 1)
 				enterStandby();
 			else if (sb == 0)
@@ -321,13 +385,13 @@ private:
 				std::string err;
 				if (channels_->find(zapId, zc))
 					zapTo(zc, err);
-			} else if (rezap)
+			} else if (rezap || rezapLost)
 				zapAgain();
 			Json::Value s, video;
 			{
 				std::lock_guard<std::mutex> z(zap_);
 				if (liveTuner_ >= 0)
-					s = signalJson(tuners_[liveTuner_]->fe->signal());
+					s = signalJson(signalOf(*tuners_[liveTuner_]));
 				video = videoChange();
 			}
 			if (!video.isNull())
@@ -354,7 +418,7 @@ private:
 		if (liveTuner_ >= 0) {
 			Tuner &t = *tuners_[liveTuner_];
 			if (t.recordings == 0)
-				t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+				park(t); // unicable: the user band free
 			leaveTuner(liveTuner_);
 		}
 		liveTuner_ = -1;
@@ -389,7 +453,7 @@ private:
 		if (liveTuner_ >= 0) {
 			Tuner &t = *tuners_[liveTuner_];
 			if (t.recordings == 0)
-				t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
+				park(t); // unicable: the user band free
 			leaveTuner(liveTuner_);
 			liveTuner_ = -1;
 		}
@@ -450,6 +514,17 @@ private:
 	bool fits(int i, const Transponder &tp)
 	{
 		const Tuner &t = *tuners_[i];
+		if (t.isRemote()) {
+			// free on its box, or ours already
+			if (t.gone || !(t.rinfo.free || t.tuned))
+				return false;
+			const std::string want = tp.isSat() ? "DVB-S2" : tp.delivery == Transponder::Delivery::DvbC ? "DVB-C" : "DVB-T2";
+			const auto &ty = t.rinfo.types;
+			if (std::find(ty.begin(), ty.end(), want) == ty.end())
+				return false;
+			const auto &sats = t.rinfo.satellites;
+			return !tp.isSat() || std::find(sats.begin(), sats.end(), tp.orbitalPosition) != sats.end();
+		}
 		std::string mode = t.config.get("mode", "sat").asString();
 		if (!t.fe->isOpen() || mode == "off" || mode == "loop" || t.state == "scan")
 			return false;
@@ -460,29 +535,45 @@ private:
 		return mode == "terrestrial" && t.fe->canTerr();
 	}
 
-	/** a tuner that can receive `tp`: the live one first, then the idle
-	 *  ones, a lent one (epg) last — live TV takes it back */
+	/** a tuner that can receive `tp`: the box's own ones, a remote one only
+	 *  when none of them fits */
 	int pickTuner(const Transponder &tp)
 	{
+		int i = pickTunerOf(tp, false);
+		return i >= 0 ? i : pickTunerOf(tp, true);
+	}
+
+	/** of the own (remote: the remote) tuners: the live one first, then
+	 *  the idle ones, a lent one (epg, then another box's) last — live TV
+	 *  takes it back */
+	int pickTunerOf(const Transponder &tp, bool remote)
+	{
+		auto mine = [&](int i) { return tuners_[i]->isRemote() == remote; };
 		// a recording's tuner on this transponder: shared, no retune
 		for (int i = 0; i < (int)tuners_.size(); i++)
-			if (tuners_[i]->recordings > 0 && sameTp(tuners_[i]->recTp, tp))
+			if (mine(i) && tuners_[i]->recordings > 0 && sameTp(tuners_[i]->recTp, tp))
 				return i;
-		if (liveTuner_ >= 0 && tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
+		if (liveTuner_ >= 0 && mine(liveTuner_) && tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
 			return liveTuner_;
-		int lent = -1;
+		int lent = -1, shared = -1;
 		for (int i = 0; i < (int)tuners_.size(); i++)
-			if (tuners_[i]->recordings == 0 && fits(i, tp)) {
-				if (tuners_[i]->state != "epg")
+			if (mine(i) && tuners_[i]->recordings == 0 && fits(i, tp)) {
+				if (tuners_[i]->state == "epg") {
+					if (lent < 0)
+						lent = i;
+				} else if (tuners_[i]->state == "shared") {
+					if (shared < 0)
+						shared = i;
+				} else
 					return i;
-				if (lent < 0)
-					lent = i;
 			}
 		if (lent >= 0)
 			return lent;
+		if (shared >= 0)
+			return shared;
 		// picture in picture gives its tuner up
 		for (int i = 0; i < (int)tuners_.size(); i++)
-			if (pipOnly(*tuners_[i]) && fits(i, tp)) {
+			if (mine(i) && pipOnly(*tuners_[i]) && fits(i, tp)) {
 				dropPip(i);
 				return i;
 			}
@@ -494,6 +585,145 @@ private:
 	{
 		Tuner &t = *tuners_[i];
 		t.state = t.recordings > 0 ? heldState(t) : "idle";
+		if (t.state == "idle" && t.isRemote())
+			park(t); // free on the other box
+	}
+
+	/** a tuner nothing here uses any more: the user band of a unicable
+	 *  tuner free; a remote one freed on its box */
+	void park(Tuner &t)
+	{
+		if (t.isRemote()) {
+			if (t.tuned)
+				if (auto *r = remote())
+					r->release(t.remote);
+			t.tuned = false;
+			t.holdDemux = -1;
+			return;
+		}
+		t.fe->standby(evo::dvb::secConfig(t.config));
+	}
+
+	evo::services::RemoteTuners *remote() { return ctx_->services().get<evo::services::RemoteTuners>("remote-tuners"); }
+
+	evo::dvb::SignalInfo signalOf(const Tuner &t)
+	{
+		if (!t.isRemote())
+			return t.fe->signal();
+		evo::dvb::SignalInfo s;
+		auto *r = remote();
+		s.locked = t.tuned && r && r->active(t.remote);
+		return s;
+	}
+
+	/* --------------------------------------------------- remote tuners */
+
+	/** the remote tuners as the tunershare module lists them: new ones
+	 *  added (into a gone one's slot), the ones gone marked; true when live
+	 *  TV lost its tuner (zap again) */
+	bool syncRemotes()
+	{
+		auto *r = remote();
+		std::vector<evo::services::RemoteTuner> list;
+		if (r)
+			list = r->list();
+		std::lock_guard<std::mutex> l(zap_);
+		bool rezap = false;
+		std::set<std::string> seen;
+		for (const auto &rt : list) {
+			seen.insert(rt.key);
+			int slot = -1;
+			for (int i = localTuners_; i < (int)tuners_.size() && slot < 0; i++)
+				if (tuners_[i]->remote == rt.key)
+					slot = i;
+			for (int i = localTuners_; i < (int)tuners_.size() && slot < 0; i++)
+				if (tuners_[i]->gone && tuners_[i]->state == "idle" && tuners_[i]->recordings == 0)
+					slot = i;
+			if (slot < 0 && tuners_.size() >= MAX_TUNERS)
+				continue;
+			if (slot < 0) {
+				auto t = std::make_unique<Tuner>();
+				t->dev.adapter = 0;
+				t->dev.frontend = -1;
+				t->dev.index = (int)tuners_.size();
+				t->fe.reset(new evo::dvb::Frontend(0, -1)); // never opened
+				tuners_.push_back(std::move(t));
+				slot = (int)tuners_.size() - 1;
+			}
+			Tuner &t = *tuners_[slot];
+			if (t.remote != rt.key || t.gone)
+				ctx_->log().info("Tuner " + std::to_string(slot) + ": " + rt.boxName + " Tuner " + std::to_string(rt.tuner) + " (Netz)");
+			t.remote = rt.key;
+			t.rinfo = rt;
+			t.gone = false;
+		}
+		for (int i = localTuners_; i < (int)tuners_.size(); i++) {
+			Tuner &t = *tuners_[i];
+			if (t.gone || seen.count(t.remote))
+				continue;
+			ctx_->log().info("Tuner " + std::to_string(i) + " (" + t.rinfo.boxName + ") nicht mehr im Netz");
+			t.gone = true;
+			rezap |= loseRemote(i);
+		}
+		return rezap;
+	}
+
+	/** the other box took remote tuner `key` back */
+	bool remoteLost(const std::string &key)
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		for (int i = localTuners_; i < (int)tuners_.size(); i++)
+			if (tuners_[i]->remote == key) {
+				tuners_[i]->rinfo.free = false; // until its box says otherwise
+				return loseRemote(i);
+			}
+		return false;
+	}
+
+	/** remote tuner `i` gives no TS any more (zap_ held): live TV stops on
+	 *  it (true: zap again, to another tuner), picture in picture lets go */
+	bool loseRemote(int i)
+	{
+		Tuner &t = *tuners_[i];
+		bool live = i == liveTuner_;
+		dropPip(i);
+		if (t.recordings > 0)
+			ctx_->log().warn("Tuner " + std::to_string(i) + ": die Aufnahme darauf bekommt keine Daten mehr");
+		if (live) {
+			av_->stopAv();
+			pmtFilter_.close();
+			liveTuner_ = -1;
+			problem_ = "no-tuner";
+			publishTuned(nullptr, current_);
+		}
+		if (t.recordings == 0) {
+			t.state = "idle";
+			park(t);
+		}
+		return live && haveCurrent_ && !standby_;
+	}
+
+	/** remote tuners nothing here uses: free on their box */
+	void freeIdleRemotes()
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		for (int i = localTuners_; i < (int)tuners_.size(); i++)
+			if (tuners_[i]->tuned && tuners_[i]->state == "idle" && tuners_[i]->recordings == 0 && i != liveTuner_)
+				park(*tuners_[i]);
+	}
+
+	/** a demux for a remote tuner's recording or picture in picture: one
+	 *  past the lent ones (4 + own tuners) no other remote tuner holds */
+	int remoteDemux(int i)
+	{
+		for (int d = 4 + localTuners_; d < demuxCount_; d++) {
+			bool taken = false;
+			for (int k = localTuners_; k < (int)tuners_.size(); k++)
+				taken |= k != i && tuners_[k]->holdDemux == d;
+			if (!taken)
+				return d;
+		}
+		return -1;
 	}
 
 	static const char *heldState(const Tuner &t) { return t.recordings > t.pips ? "recording" : "pip"; }
@@ -529,7 +759,7 @@ private:
 		std::lock_guard<std::mutex> l(zap_);
 		for (int i = 0; i < (int)tuners_.size(); i++) {
 			Tuner &t = *tuners_[i];
-			if (i == liveTuner_ || t.state != "idle" || !fits(i, tp))
+			if (t.isRemote() || i == liveTuner_ || t.state != "idle" || !fits(i, tp))
 				continue;
 			if (!tune(t, tp, err))
 				return false;
@@ -570,6 +800,110 @@ private:
 
 	void releasePip(const evo::services::TunerLease &lease) override { unhold(lease, true); }
 
+	// tuner sharing: a tuner of this box for another one, below everything
+	// this box does (an epg lease is taken back for it)
+	bool leaseShared(const Transponder &tp, const std::vector<int> &allowed, evo::services::TunerLease &out, std::string &err) override
+	{
+		// a zap here may be waiting for the asking box (it zaps to a tuner
+		// of this one at the same moment): give up after a while rather
+		// than wait for each other until the call times out
+		std::unique_lock<std::mutex> l(zap_, std::defer_lock);
+		for (int i = 0; !l.try_lock(); i++) {
+			if (i >= 100) {
+				err = "die Box ist gerade beschäftigt";
+				return false;
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+		}
+		for (const char *want : {"idle", "epg"})
+			for (int i : allowed) {
+				if (i < 0 || i >= (int)tuners_.size())
+					continue;
+				Tuner &t = *tuners_[i];
+				if (t.isRemote() || i == liveTuner_ || t.recordings > 0 || t.state != want || !fits(i, tp))
+					continue;
+				takeTuner(i);
+				if (!tune(t, tp, err)) {
+					t.state = "idle";
+					return false;
+				}
+				out.tuner = i;
+				out.adapter = t.dev.adapter;
+				out.demux = 4 + i;
+				if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err)) {
+					t.state = "idle";
+					return false;
+				}
+				t.state = "shared";
+				ctx_->log().info("Tuner " + std::to_string(i) + " an eine andere Box (demux " + std::to_string(out.demux) + ")");
+				return true;
+			}
+		err = "kein freier Tuner für diesen Transponder";
+		return false;
+	}
+
+	void releaseShared(const evo::services::TunerLease &lease) override
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		if (lease.tuner < 0 || lease.tuner >= (int)tuners_.size() || tuners_[lease.tuner]->state != "shared")
+			return; // taken back
+		Tuner &t = *tuners_[lease.tuner];
+		t.state = "idle";
+		park(t);
+	}
+
+	std::vector<evo::services::TunerInfo> tunerInfo() override
+	{
+		// the heartbeat asks: during a zap (which may wait for another box)
+		// the last answer
+		std::unique_lock<std::mutex> l(zap_, std::try_to_lock);
+		if (!l) {
+			std::lock_guard<std::mutex> c(infoM_);
+			return lastInfo_;
+		}
+		std::vector<evo::services::TunerInfo> out;
+		for (int i = 0; i < (int)tuners_.size(); i++) {
+			const Tuner &t = *tuners_[i];
+			if (t.gone)
+				continue;
+			evo::services::TunerInfo x;
+			x.tuner = i;
+			x.remote = t.isRemote();
+			x.name = tunerName(i);
+			if (t.isRemote()) {
+				x.types = t.rinfo.types;
+				x.satellites = t.rinfo.satellites;
+			} else {
+				std::string mode = t.config.get("mode", "sat").asString();
+				if (t.fe->canSat() && mode == "sat")
+					x.types.push_back("DVB-S2");
+				if (t.fe->canCable() && mode == "cable")
+					x.types.push_back("DVB-C");
+				if (t.fe->canTerr() && mode == "terrestrial")
+					x.types.push_back("DVB-T2");
+				if (mode == "sat")
+					for (const auto &lnb : t.config["lnbs"])
+						if (lnb.isMember("satellite"))
+							x.satellites.push_back(lnb["satellite"].asInt());
+			}
+			std::string mode = t.config.get("mode", "sat").asString();
+			x.state = !t.isRemote() && (!t.fe->isOpen() || mode == "off" || mode == "loop") ? "off" : t.state;
+			out.push_back(x);
+		}
+		std::lock_guard<std::mutex> c(infoM_);
+		lastInfo_ = out;
+		return out;
+	}
+
+	/** another box loses tuner `i` (zap_ held) */
+	void shareLost(int i)
+	{
+		Json::Value e;
+		e["tuner"] = i;
+		ctx_->events().publish("share-lost", e);
+		ctx_->log().info("Tuner " + std::to_string(i) + " von der anderen Box zurückgenommen");
+	}
+
 	bool hold(const Transponder &tp, evo::services::TunerLease &out, std::string &err, bool pip)
 	{
 		std::lock_guard<std::mutex> l(zap_);
@@ -581,19 +915,23 @@ private:
 		    tuners_[liveTuner_]->state == "live" && sameTp(current_.tp, tp))
 			pick = liveTuner_;
 		bool retune = false;
-		if (pick < 0) {
-			// free tuners first, a lent one next, the live one (in standby or
-			// when nothing else fits) last
-			for (const char *want : {"idle", "epg"})
+		// the own tuners first, remote ones when none of them fits
+		for (bool rem : {false, true}) {
+			if (pick >= 0)
+				break;
+			auto mine = [&](int i) { return tuners_[i]->isRemote() == rem; };
+			// free tuners first, a lent one next (epg, another box), the
+			// live one (in standby or when nothing else fits) last
+			for (const char *want : {"idle", "epg", "shared"})
 				for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
-					if (i != liveTuner_ && tuners_[i]->recordings == 0 && tuners_[i]->state == want && fits(i, tp))
+					if (mine(i) && i != liveTuner_ && tuners_[i]->recordings == 0 && tuners_[i]->state == want && fits(i, tp))
 						pick = i;
 			// a recording takes picture in picture's tuner, then live TV's
 			for (int i = 0; i < (int)tuners_.size() && pick < 0 && !pip; i++)
-				if (i != liveTuner_ && pipOnly(*tuners_[i]) && fits(i, tp))
+				if (mine(i) && i != liveTuner_ && pipOnly(*tuners_[i]) && fits(i, tp))
 					pick = i;
-			if (pick < 0 && !pip && liveTuner_ >= 0 && (tuners_[liveTuner_]->recordings == 0 || pipOnly(*tuners_[liveTuner_])) &&
-			    fits(liveTuner_, tp))
+			if (pick < 0 && !pip && liveTuner_ >= 0 && mine(liveTuner_) &&
+			    (tuners_[liveTuner_]->recordings == 0 || pipOnly(*tuners_[liveTuner_])) && fits(liveTuner_, tp))
 				pick = liveTuner_;
 			retune = true;
 		}
@@ -612,6 +950,19 @@ private:
 		out.tuner = pick;
 		out.adapter = t.dev.adapter;
 		out.demux = 1 + pick;
+		if (t.isRemote()) {
+			if (t.holdDemux < 0)
+				t.holdDemux = remoteDemux(pick);
+			if (t.holdDemux < 0) {
+				err = "kein Demux frei für den Tuner der anderen Box";
+				if (t.recordings == 0 && pick != liveTuner_) {
+					t.state = "idle";
+					park(t);
+				}
+				return false;
+			}
+			out.demux = t.holdDemux;
+		}
 		// the first hold routes the demux; setting it again while picture
 		// in picture or a recording reads there stops the section filters
 		// running on it (the softcam's ECM filter)
@@ -641,8 +992,9 @@ private:
 		}
 		if (t.recordings > 0 && --t.recordings == 0 && lease.tuner != liveTuner_) {
 			t.state = "idle";
-			t.fe->standby(evo::dvb::secConfig(t.config)); // unicable: the user band free
-		} else if (t.recordings > 0 && lease.tuner != liveTuner_)
+			park(t); // unicable: the user band free; a remote one freed
+		} else if (t.recordings == 0)
+			t.holdDemux = -1; else if (t.recordings > 0 && lease.tuner != liveTuner_)
 			t.state = heldState(t);
 	}
 
@@ -672,11 +1024,26 @@ private:
 			e["tsid"] = current_.tp.tsid;
 			e["idPrefix"] = current_.id.substr(0, current_.id.find('-'));
 			ctx_->events().publish("tuned", e);
-		}
+		} else if (t.state == "shared")
+			shareLost(pick);
 	}
 
 	bool tune(Tuner &t, const Transponder &tp, std::string &err)
 	{
+		if (t.isRemote()) {
+			auto *r = remote();
+			int adapter = 0, frontend = -1;
+			if (!r || !r->tune(t.remote, tp, tuneChannel_, adapter, frontend, err)) {
+				if (err.empty())
+					err = "Tuner-Sharing läuft nicht";
+				t.tuned = false;
+				return false;
+			}
+			t.dev.adapter = adapter;
+			t.dev.frontend = frontend;
+			t.tuned = true;
+			return true;
+		}
 		if (!tp.isSat())
 			return t.fe->tuneTerrestrialOrCable(tp, 3000, err, t.config.get("antennaPower", false).asBool());
 		const Json::Value *lnb = evo::dvb::lnbFor(t.config, tp.orbitalPosition);
@@ -729,10 +1096,15 @@ private:
 			leaveTuner(liveTuner_);
 		liveTuner_ = ti;
 		Tuner &t = *tuners_[ti];
+		if (t.state == "shared")
+			shareLost(ti); // this box needs it itself
 		t.state = "live";
 
 		// a recording holds the tuner on this transponder: no retune
-		if (!(t.recordings > 0 && sameTp(t.recTp, c.tp)) && !tune(t, c.tp, err)) {
+		tuneChannel_ = c.id;
+		bool tuned = (t.recordings > 0 && sameTp(t.recTp, c.tp)) || tune(t, c.tp, err);
+		tuneChannel_.clear();
+		if (!tuned) {
 			problem_ = "no-signal";
 			publishTuned(nullptr, c);
 			finishZap(err);
@@ -781,7 +1153,7 @@ private:
 		auto ms = [](std::chrono::steady_clock::time_point a, std::chrono::steady_clock::time_point b) {
 			return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count());
 		};
-		ctx_->log().info("zap " + c.name + ": tuner " + std::to_string(ti) + ", lock " + ms(t0, tLock) + " ms, ab Sendebeginn " +
+		ctx_->log().info("zap " + c.name + ": tuner " + std::to_string(ti) + (t.isRemote() ? " (" + t.rinfo.boxName + ")" : "") + ", lock " + ms(t0, tLock) + " ms, ab Sendebeginn " +
 				 ms(t0, std::chrono::steady_clock::now()) + " ms, v " + std::to_string(s.videoPid) + " a " +
 				 std::to_string(s.audioPid) + " pcr " + std::to_string(s.pcrPid));
 		err.clear();
@@ -956,8 +1328,14 @@ private:
 		j["state"] = haveCurrent_ ? "live" : "none";
 		if (!problem_.empty())
 			j["problem"] = problem_;
-		if (liveTuner_ >= 0)
+		if (liveTuner_ >= 0) {
 			j["tuner"] = liveTuner_;
+			const Tuner &lt = *tuners_[liveTuner_];
+			if (lt.isRemote()) {
+				j["remoteTuner"]["box"] = lt.rinfo.boxName;
+				j["remoteTuner"]["tuner"] = lt.rinfo.tuner;
+			}
+		}
 		int w = 0, h = 0, fps = 0;
 		av_->videoInfo(w, h, fps);
 		const auto *v = pmt_.video();
@@ -1015,10 +1393,21 @@ private:
 		j["index"] = t.dev.index;
 		j["adapter"] = t.dev.adapter;
 		j["frontend"] = t.dev.frontend;
-		std::string name = std::string("Tuner ") + char('A' + i);
-		if (!t.fe->name().empty())
-			name += " · " + t.fe->name();
-		j["name"] = name;
+		j["name"] = tunerName(i);
+		if (t.isRemote()) {
+			Json::Value types(Json::arrayValue);
+			for (const auto &x : t.rinfo.types)
+				types.append(x);
+			j["types"] = types;
+			j["state"] = t.state;
+			j["remote"]["box"] = t.rinfo.box;
+			j["remote"]["boxName"] = t.rinfo.boxName;
+			j["remote"]["tuner"] = t.rinfo.tuner;
+			j["remote"]["free"] = t.rinfo.free;
+			if (i == liveTuner_)
+				j["signal"] = signalJson(signalOf(t));
+			return j;
+		}
 		Json::Value types(Json::arrayValue);
 		if (t.fe->canSat()) types.append("DVB-S2");
 		if (t.fe->canCable()) types.append("DVB-C");
@@ -1034,6 +1423,17 @@ private:
 			j["fbc"]["number"] = t.fbcNumber;
 		}
 		return j;
+	}
+
+	std::string tunerName(int i) const
+	{
+		const Tuner &t = *tuners_[i];
+		std::string name = std::string("Tuner ") + char('A' + i);
+		if (t.isRemote())
+			return name + " · " + t.rinfo.boxName + " (Tuner " + std::string(1, char('A' + t.rinfo.tuner)) + ")";
+		if (!t.fe->name().empty())
+			name += " · " + t.fe->name();
+		return name;
 	}
 
 	Json::Value satellitesJson()
@@ -1453,16 +1853,19 @@ private:
 			}
 			return Response::error(404, "unknown-track", "Unbekannte Tonspur");
 		});
-		ctx.http().add("GET", "/tuners", [this](const Request &) {
+		ctx.http().add("GET", "/tuners", [this](const Request &r) {
+			auto q = r.query.find("remote");
+			bool withRemote = q != r.query.end() && q->second == "true";
 			std::lock_guard<std::mutex> l(zap_);
 			Json::Value a(Json::arrayValue);
 			for (int i = 0; i < (int)tuners_.size(); i++)
-				a.append(tunerJson(i));
+				if (!tuners_[i]->isRemote() || (withRemote && !tuners_[i]->gone))
+					a.append(tunerJson(i));
 			return Response::json(a);
 		});
 		ctx.http().add("PUT", "/tuners/{i}", [this](const Request &r) {
 			int i = std::atoi(r.params.at("i").c_str());
-			if (i < 0 || i >= (int)tuners_.size())
+			if (i < 0 || i >= localTuners_)
 				return Response::error(404, "unknown-tuner", "Unbekannter Tuner");
 			if (!r.body.isObject() || !r.body.isMember("mode"))
 				return Response::error(400, "bad-request", "Ungültige Einstellungen");
@@ -1489,6 +1892,8 @@ private:
 			int changed = 0, lnbsAdded = 0;
 			for (auto &tp : tuners_) {
 				Tuner &t = *tp;
+				if (t.isRemote())
+					continue;
 				Json::Value n = evo::dvb::importNeutrino(neutrino, t.dev.adapter, t.dev.frontend);
 				if (n.isNull())
 					continue;

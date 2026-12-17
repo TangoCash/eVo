@@ -10,7 +10,7 @@ import { dayLabel, hhmm } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { Card, Field, Loading, Modal, SelectField, TextField, ToggleField, useLoad, type Opt, type SP } from './common';
 
-const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
+const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
 
 export function ReceptionSection(p: SP) {
 	const { api, has } = p;

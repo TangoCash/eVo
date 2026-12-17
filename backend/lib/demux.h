@@ -43,6 +43,7 @@ public:
 	/** TS packets of `pids` (DMX_OUT_TSDEMUX_TAP), for recordings */
 	bool tsTap(const std::vector<uint16_t> &pids, size_t bufferSize = 4 << 20);
 	bool addPid(uint16_t pid);
+	bool removePid(uint16_t pid);
 	bool stop();
 
 	const std::string &error() const { return error_; }

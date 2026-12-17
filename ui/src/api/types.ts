@@ -95,6 +95,8 @@ export interface Current {
 	/** POST /api/zap: why the channel does not play (with problem) */
 	message?: string;
 	tuner?: number;
+	/** live TV comes through another box's tuner (tuner sharing) */
+	remoteTuner?: { box: string; tuner: number };
 	/** no size before the decoder has a picture (event video follows) */
 	video?: { width?: number; height?: number; fps?: number; codec?: string };
 	audio?: { tracks: AudioTrack[]; selected: number };
@@ -388,12 +390,61 @@ export interface Tuner {
 	frontend: number;
 	name: string;
 	types: TunerType[];
-	state: 'idle' | 'live' | 'recording' | 'pip' | 'epg' | 'scan' | 'off';
+	/** shared: lent to another box (tuner sharing) */
+	state: 'idle' | 'live' | 'recording' | 'pip' | 'epg' | 'scan' | 'shared' | 'off';
 	config: TunerConfig;
 	signal?: Signal;
 	/** FBC (full band capture) tuners: one set shares the inputs of its
 	 *  roots; only built-in ones (adapter 0) */
 	fbc?: FbcInfo;
+	/** another box's tuner (GET /tuners?remote=true; no config then) */
+	remote?: { box: string; boxName: string; tuner: number; free: boolean };
+}
+
+/** tuner sharing (module tunershare): GET /api/tunershare */
+export interface TunerShareStatus {
+	id: string;
+	name: string;
+	model: string;
+	version: string;
+	/** offer tuners to paired boxes */
+	share: boolean;
+	/** use the tuners of paired boxes (only when no own tuner fits) */
+	use: boolean;
+	/** the driver has virtual tuners (needed to use other boxes' tuners) */
+	vtuner: boolean;
+	tuners: { tuner: number; name: string; state: Tuner['state']; offered: boolean; types?: TunerType[]; satellites: number[] }[];
+	boxes: TunerShareBox[];
+	/** boxes that use this one */
+	clients: { id: string; name: string; online: boolean; tuners: number[] }[];
+	/** boxes that asked to pair; the PIN is shown on the TV only */
+	pairRequests: { id: string; name: string; expires: number }[];
+}
+
+export interface TunerShareBox {
+	id: string;
+	name: string;
+	online: boolean;
+	paired: boolean;
+	/** this box uses its tuners */
+	use: boolean;
+	/** asked to pair: the PIN it shows is wanted */
+	pinWanted: boolean;
+	model?: string;
+	version?: string;
+	address?: string;
+	/** it offers tuners */
+	share?: boolean;
+	/** seconds since its last heartbeat */
+	lastSeen?: number;
+	tuners?: { tuner: number; name?: string; types?: TunerType[]; satellites: number[]; free: boolean; inUse: boolean }[];
+}
+
+export interface TunerShareChange {
+	share?: boolean;
+	use?: boolean;
+	offer?: number[];
+	name?: string;
 }
 
 export interface FbcInfo {
@@ -539,7 +590,9 @@ export type ServerEvent =
 	| { type: 'spectrum'; bands: number[] }
 	| { type: 'playback'; active: boolean; kind?: string; title?: string; ref?: string; reason?: string; position?: number; duration?: number }
 	/** picture in picture started, ended or failed (error: why, failed: the channel's name) */
-	| ({ type: 'pip'; error?: string; failed?: string } & PipState);
+	| ({ type: 'pip'; error?: string; failed?: string } & PipState)
+	/** tuner sharing changed (boxes, pairing, leases): GET /api/tunershare again */
+	| { type: 'tunershare' };
 
 /** what neutrino's lists are, and when evo last took them (GET /channels/import) */
 export interface NeutrinoImportInfo {

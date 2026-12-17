@@ -16,6 +16,8 @@ struct FetchOptions {
 	/** POST this body instead of GET (with a Content-Type in headers) */
 	std::string postBody;
 	bool post = false;
+	/** another method ("DELETE", "PUT"), with postBody when set */
+	std::string method;
 };
 
 /** GET (or POST) `url` into `out`; false + reason (curl's, or "HTTP 404";

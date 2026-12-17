@@ -14,7 +14,7 @@ import { dayLabel, hhmm } from '../../lib/format';
 import { SGroup, SectionLoad } from './common';
 import { t } from '../../lib/i18n';
 
-const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', off: 'aus' };
+const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
 
 export function ReceptionSettings() {
 	const app = useApp();

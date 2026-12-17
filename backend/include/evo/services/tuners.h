@@ -13,10 +13,17 @@
 //
 // Picture in picture holds a tuner like a recording, with the lowest
 // priority of the three: leasePip.
+//
+// Tuner sharing (module tunershare): another box in the LAN borrows a tuner
+// with leaseShared — below everything this box does itself (live TV, a
+// recording, picture in picture take it back: event "share-lost" {tuner}),
+// above the epg module's background reading. Remote tuners (other boxes'
+// tuners this box uses, service "remote-tuners") are never lent on.
 #pragma once
 #include "evo/services/channels.h"
 
 #include <string>
+#include <vector>
 
 namespace evo {
 namespace services {
@@ -27,6 +34,21 @@ struct TunerLease {
 	int adapter = 0;
 	/** demux the lent tuner feeds (one of its own, not live TV's) */
 	int demux = 0;
+};
+
+/** what a tuner can receive and whether it is free, for the announce of
+ *  tuner sharing */
+struct TunerInfo {
+	int tuner = -1;
+	std::string name;
+	/** "DVB-S2", "DVB-C", "DVB-T2" */
+	std::vector<std::string> types;
+	/** satellites its LNBs are set up for (tenths of a degree, east positive) */
+	std::vector<int> satellites;
+	/** idle, live, epg, recording, pip, scan, shared, off */
+	std::string state;
+	/** a tuner of another box (never offered on) */
+	bool remote = false;
 };
 
 class Tuners {
@@ -48,6 +70,15 @@ public:
 	 *  no-op afterwards */
 	virtual bool leasePip(const Transponder &tp, TunerLease &out, std::string &error) = 0;
 	virtual void releasePip(const TunerLease &l) = 0;
+	/** the box's own tuners and remote ones */
+	virtual std::vector<TunerInfo> tunerInfo() = 0;
+	/** a tuner for another box (module tunershare): one of `allowed` (in
+	 *  that order) that is idle or read by the epg module, tuned to `tp`, on
+	 *  a demux of its own (4 + tuner); taken back by live TV, a recording or
+	 *  picture in picture — event "share-lost" {tuner}, releaseShared is a
+	 *  no-op afterwards */
+	virtual bool leaseShared(const Transponder &tp, const std::vector<int> &allowed, TunerLease &out, std::string &error) = 0;
+	virtual void releaseShared(const TunerLease &l) = 0;
 };
 
 } // namespace services

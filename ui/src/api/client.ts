@@ -108,6 +108,13 @@ export function createClient(base = '', token = ''): Backend {
 		setCec: (change) => put(b('/api/settings/cec'), change),
 		cecVolume: (action) => post(b(`/api/cec/volume/${action}`)),
 		setTheme: (change) => put(b('/api/settings/theme'), change),
+		tunerShare: () => get(b('/api/tunershare')),
+		setTunerShare: (c) => put(b('/api/tunershare'), c),
+		pairBox: (id) => post(b(`/api/tunershare/boxes/${encodeURIComponent(id)}/pair`)),
+		pairPin: (id, pin) => post(b(`/api/tunershare/boxes/${encodeURIComponent(id)}/pin`), { pin }),
+		useBox: (id, use) => put(b(`/api/tunershare/boxes/${encodeURIComponent(id)}`), { use }),
+		forgetBox: (id) => del(b(`/api/tunershare/boxes/${encodeURIComponent(id)}`)),
+		revokeClient: (id) => del(b(`/api/tunershare/clients/${encodeURIComponent(id)}`)),
 		pip: () => get(b('/api/pip')),
 		startPip: (channel) => post(b('/api/pip'), channel ? { channel } : {}),
 		stopPip: () => del(b('/api/pip')),
@@ -168,7 +175,7 @@ export function createClient(base = '', token = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep', 'ci', 'spectrum'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep', 'ci', 'spectrum', 'tunershare'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

@@ -87,6 +87,7 @@ Rules:
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
 | `media` | player | – | `media` | – (/proc/mounts) |
 | `pip` | dvb, channels | ca-softcam | `pip` | – (second video decoder, /proc/stb/vmpeg/1); lib decoder, demux, psi |
+| `tunershare` | dvb | channels | `tunershare` | libcurl (lease and pairing calls); lib demux, fetch; the drivers' virtual frontends (/dev/misc/vtunerN) |
 | `theme` | – | – | `themes` | – (theme.json) |
 | `help` | – | – | `help` | – (texts built in from help.json) |
 | `ait` | – | dvb | `hbbtv` | – (AIT section filter on the live demux); lib demux, psi, eit |
@@ -138,6 +139,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `recordings` | DVB and IPTV recordings (IPTV remuxed with libavformat) and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP; timeshift (PLAY/PAUSE: live TV paused into a buffer on the disk, played delayed) | timeshift for IPTV, a buffer that drops its oldest part (it grows until stopped); cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
+| `tunershare` | boxes find each other (UDP broadcast heartbeat, 5 s, gone after 15 s), pairing by PIN (an API token of the other box), lending tuners (TS of the PIDs asked for over TCP, below everything the lending box does itself), using them through a virtual frontend behind the own tuners (live TV, recordings, PiP, softcam); vtuner data path checked on the hd51 | a test between two boxes; a box without virtual tuners (/dev/misc/vtuner*) only lends; recordings on a remote tuner end without data when its box takes it back; channel lists of the other box |
 | `theme` | seven themes (eVo, Glut, Nordlicht; Cupertino, Borg and Neutrino also with their own layout, Borg, Steampunk and Neutrino with their own fonts, Borg and Steampunk with ornaments; Neutrino after the box's NI neutrino), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS; Neutrino: no footer button hints in settings, no mini TV in the channel list) |
 | `help` | HELP explains the place the user is at (40 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | DSMCC object carousels (the applications run in evo-browser's HbbTV view, ARCHITECTURE.md) |
@@ -163,7 +165,12 @@ Astra 19.2E, OSCam), and what is still missing.
   satellite/polarisation/band), `loop` (fixed to one root, LNB left to it),
   `twin` (single cable on a root's input with its own user band),
 - demuxes: 0 live TV, 1 + tuner recordings and PIP (shared; the first hold
-  sets the source), 4 + tuner the EPG and the channel scan,
+  sets the source), 4 + tuner the EPG, the channel scan and a tuner lent to
+  another box (tunershare); a remote tuner's recordings and PIP take a free
+  one past those (4 + own tuners and up),
+- remote tuners (module tunershare, service `remote-tuners`): behind the
+  own ones, added and dropped as their boxes come and go; every choice of a
+  tuner (live TV, recordings, PIP) goes over the own ones first,
 - the channel scan (`scan.cpp`: SDT, NIT satellite delivery descriptors,
   satellites.xml; run and API in `dvb.cpp`), see ARCHITECTURE "Channel scan".
 
@@ -191,6 +198,7 @@ asks once at start and again on the `modules` event:
 | `recordings` / `timers` | no Aufnahmen tile/tab, no record buttons and keys |
 | `media` | no Mediathek tile/tab |
 | `pip` | PIP keys say "nicht verfügbar", no "Bild im Bild" group in Bild & Ton |
+| `tunershare` | section "Tuner-Sharing" hidden |
 | `tmdb` and `tvdb` | no artwork, section "Film- & Serieninfos" hidden |
 | `softcam` and `ci` | section "Entschlüsselung" hidden |
 | `tuners` | no tuner rows (`scan`: no scan row); with `iptv` also missing, "Empfang" is hidden |

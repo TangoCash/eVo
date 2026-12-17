@@ -906,6 +906,59 @@ Checked on the hd51: Das Erste HD in the window over ZDFinfo HD (tuner 1,
 live zap each taking the PIP's tuner, the PIP sharing live TV's tuner while
 live TV zaps away.
 
+### Tuner sharing: the tunershare module
+evo boxes in the LAN lend each other their tuners. Protocol in
+`backend/modules/tunershare/wire.h`:
+
+- **Heartbeat**: UDP broadcast (255.255.255.255 and every interface's
+  broadcast address) to port 8095 every 5 s and at once after a change
+  (zap, lease): id (made once, `tunershare.json`), name, model, evo version,
+  API and stream port, whether it shares, and the offered tuners with their
+  delivery systems, satellites and whether they are free. A box is gone 15 s
+  after its last heartbeat. Only from private IPv4 addresses; the address
+  is the packet's source, not what it says.
+- **Pairing**: A sends `PAIR {id, name}` to B's stream port (TCP 8096); B
+  shows a six-digit PIN on its TV (event `message`), two minutes, three
+  tries; A sends `PIN {id, name, pin}`, B creates an API token "Tuner-Sharing:
+  A" through the core's `POST /api/tokens` (loopback) and answers it. A keeps
+  it in `tunershare.secret.json`; B's token list shows it, revoking it there
+  or under clients ends the pairing.
+- **Lease**: A calls `POST /api/tunershare/lease` on B's port 8090 with the
+  token (Bearer: the core checks it as for every off-box call). B leases one
+  of its offered tuners through the dvb module (`Tuners::leaseShared`: idle
+  or EPG tuners only, demux 4 + tuner, state `shared`), tunes it — with its
+  own tuning data when it knows the channel — and answers a lease id and a
+  key. A opens the stream port with `STREAM {lease, key}` within 10 s,
+  otherwise B frees it. B sends the TS (a TS tap on the lease's demux) of the
+  PIDs A asks for in `PIDS` lines; the tuner is B's again when the
+  connection closes. When B needs it itself (live TV, a recording, PiP take
+  it, before the EPG's and after idle ones), dvb publishes `share-lost`, B
+  closes the connection, A publishes `remote-tuner-lost`.
+- **Using it**: A's TS goes into a virtual frontend of the STB driver
+  (`/dev/misc/vtunerN`, as enigma2's `eDVBUsbAdapter` attaches USB tuners;
+  `vtuner.cpp`): opened and described (name, type, delivery systems) it is
+  one more frontend of adapter0, the demuxes routed to it get the written TS,
+  and the driver reports the PIDs they filter (`MSG_PIDLIST`) — those go to
+  B. So live TV (PAT/PMT, decoders), the EPG on the live transponder,
+  recordings, PiP and the softcam work as on an own tuner. dvb adds the
+  remote tuners (service `remote-tuners`) behind its own ones on event
+  `remote-tuners` and marks them gone with their box; every pick (zap,
+  recording, PiP) tries all own tuners first. A remote tuner is reserved
+  only while something here uses it. Remote tuners are not lent on, not
+  scanned and not in `GET /tuners` (unless `?remote=true`).
+
+Checked on the hd51: a vtuner frontend appears (frontend2), TS written to
+it reaches a section filter on a demux routed there, and `MSG_PIDLIST`
+names the filtered PIDs. Not yet between two boxes. Checked from a host
+standing in for a second box: pairing (PIN on the TV, a second try refused),
+a lease without the token refused (401), a lease tuned in 0.45 s, PAT and
+SDT streamed and a PID change applied, the tuner idle again after the
+connection closed, revoking the client deleting its token. Known: two boxes
+that zap to each other's tuners at the same moment hold their zaps while the
+other's lease waits: `leaseShared` gives up after 5 s ("busy"), and the
+heartbeat takes the last tuner states meanwhile; a recording on a remote
+tuner gets no data when its box takes the tuner back.
+
 ### Media: the media module
 `GET /api/media?path=` lists a directory (`{path, parent, entries: [{name,
 path, kind, size, mtime}]}`, kind by extension: dir, video, audio, image,

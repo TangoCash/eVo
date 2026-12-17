@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -83,6 +83,15 @@ export interface Backend {
 	/** ends what an HbbTV application played, the live picture whole again (module player) */
 	hbbtvStop(): Promise<void>;
 
+	// tuner sharing (module tunershare)
+	tunerShare(): Promise<TunerShareStatus>;
+	setTunerShare(change: TunerShareChange): Promise<TunerShareStatus>;
+	/** the other box shows a PIN on its TV */
+	pairBox(id: string): Promise<TunerShareStatus>;
+	pairPin(id: string, pin: string): Promise<TunerShareStatus>;
+	useBox(id: string, use: boolean): Promise<TunerShareStatus>;
+	forgetBox(id: string): Promise<void>;
+	revokeClient(id: string): Promise<void>;
 	// picture in picture (module pip)
 	pip(): Promise<PipState>;
 	/** a channel in the window (without one: the live channel) */
