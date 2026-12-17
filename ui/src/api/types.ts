@@ -575,7 +575,7 @@ export type ServerEvent =
 	/** the weather module has new data */
 	| ({ type: 'weather' } & Weather)
 	/** a message to the viewer (module webif) */
-	| { type: 'message'; text: string }
+	| { type: 'message'; text: string; seconds?: number; key?: string }
 	| { type: 'sleep'; at: number | null; warn?: boolean }
 	| ({ type: 'cec' } & CecSettings)
 	| { type: 'standby'; on: boolean }

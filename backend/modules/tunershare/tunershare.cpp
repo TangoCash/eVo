@@ -814,13 +814,23 @@ private:
 			p.tries = 0;
 			text = "Tuner-Sharing: " + p.name + " möchte die Tuner dieser Box nutzen. PIN: " + p.pin;
 		}
-		Json::Value e;
-		e["text"] = text;
-		e["source"] = "tunershare";
-		ctx_->events().publish("message", e); // the TV shows it
+		// the TV shows it while the PIN is valid; pinCheck replaces it
+		pinMessage(id, text, 120);
 		ctx_->log().info("Kopplungsanfrage von " + name);
 		ping();
 		return "OK\n";
+	}
+
+	/** event "message" of a pairing (key per box: a later one replaces it on the TV); seconds 0: the usual time */
+	void pinMessage(const std::string &id, const std::string &text, int seconds)
+	{
+		Json::Value e;
+		e["text"] = text;
+		e["source"] = "tunershare";
+		e["key"] = "tunershare-pin-" + id;
+		if (seconds > 0)
+			e["seconds"] = seconds;
+		ctx_->events().publish("message", e);
 	}
 
 	std::string pinCheck(const Json::Value &j, uint32_t addr)
@@ -833,7 +843,9 @@ private:
 				return errLine("no-request", "keine Kopplungsanfrage (abgelaufen?)");
 			if (it->second.pin != pin) {
 				if (++it->second.tries >= 3) {
+					std::string who = it->second.name;
 					pairs_.erase(it);
+					pinMessage(id, "Tuner-Sharing: Kopplung mit " + who + " verworfen (falsche PIN)", 0);
 					return errLine("wrong-pin", "falsche PIN, Anfrage verworfen");
 				}
 				return errLine("wrong-pin", "falsche PIN");
@@ -866,6 +878,7 @@ private:
 			ctx_->settings().save(settings_);
 		}
 		ctx_->log().info("Gekoppelt mit " + name + " (" + ipText(addr) + ")");
+		pinMessage(id, "Tuner-Sharing: gekoppelt mit " + name, 0);
 		ping();
 		Json::Value a;
 		a["token"] = t["token"];

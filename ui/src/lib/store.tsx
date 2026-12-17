@@ -20,6 +20,8 @@ export interface Toast {
 	id: number;
 	kind: 'info' | 'ok' | 'error';
 	text: string;
+	/** a later toast with the same key replaces this one */
+	key?: string;
 }
 
 interface AppState {
@@ -68,7 +70,8 @@ interface AppState {
 	togglePip(channelId?: string): void;
 	/** live TV and picture in picture change channels */
 	swapPip(): void;
-	toast(text: string, kind?: Toast['kind']): void;
+	/** seconds: how long it stays (else 3.5 s, errors 6 s); key: replaces the toast with that key */
+	toast(text: string, kind?: Toast['kind'], opts?: { seconds?: number; key?: string }): void;
 	/** one of the live channel's HbbTV applications (only in evo-browser) */
 	startHbbtv(app: AitApp): void;
 	refreshNowNext(): void;
@@ -140,10 +143,12 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const toastId = useRef(0);
 	const zapSeq = useRef(0);
 
-	const toast = useCallback((text: string, kind: Toast['kind'] = 'info') => {
+	const toast = useCallback((text: string, kind: Toast['kind'] = 'info', opts: { seconds?: number; key?: string } = {}) => {
 		const id = ++toastId.current;
-		setToasts((t) => [...t.slice(-2), { id, kind, text }]);
-		window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 6000 : 3500);
+		const { key } = opts;
+		setToasts((t) => [...t.filter((x) => !key || x.key !== key).slice(-2), { id, kind, text, key }]);
+		const ms = opts.seconds && opts.seconds > 0 ? Math.min(opts.seconds, 600) * 1000 : kind === 'error' ? 6000 : 3500;
+		window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ms);
 	}, []);
 
 	const loadNowNext = useCallback(
@@ -192,7 +197,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
 			// after each update of the module (at start its first answer comes late)
-			else if (e.type === 'message') toast(e.text);
+			else if (e.type === 'message') toast(e.text, 'info', { seconds: e.seconds, key: e.key });
 			else if (e.type === 'cec') cecVolume.current = e.enabled ? e.volume : 'box';
 			else if (e.type === 'weather') setWeather({ location: e.location, temperature: e.temperature, condition: e.condition });
 			else if (e.type === 'theme') applyTheme({ theme: e.theme, text: e.text, titles: e.titles });

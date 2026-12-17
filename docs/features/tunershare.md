@@ -7,8 +7,9 @@ evo boxes in the home network lend each other their tuners.
   offers. A box that stays silent for 15 s is gone, and its tuners with it.
   Only boxes in the local network (private addresses) count.
 - **Pairing, once**: choose a box under Settings → Tuner-Sharing (or in
-  the web interface); it shows a six-digit PIN on its TV, which is entered
-  on this box. The other box then hands out an API token ("Tuner-Sharing:
+  the web interface); it shows a six-digit PIN on its TV for two minutes
+  (until it is entered), which is entered on this box; three wrong PINs
+  discard the request. The other box then hands out an API token ("Tuner-Sharing:
   <name>" in its token list) that stays valid until the pairing is
   undone.
 - **Own tuners first**: another box's tuner is only used for live TV, a

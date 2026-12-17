@@ -949,7 +949,14 @@ evo boxes in the LAN lend each other their tuners. Protocol in
 
 Checked on the hd51: a vtuner frontend appears (frontend2), TS written to
 it reaches a section filter on a demux routed there, and `MSG_PIDLIST`
-names the filtered PIDs. Not yet between two boxes. Checked from a host
+names the filtered PIDs. Between an hd51 (two tuners) and an hd60 (one
+tuner, vtuner devices too): both find each other within one heartbeat; the
+PIN stays on the TV while it is valid and goes on pairing; with its own
+tuner recording, the hd60 zapped live to another transponder on the hd51's
+free tuner in 2 s (picture decoded); the hd51 starting a recording of its
+own took that tuner back at once (stream ended, the hd60 without a free
+tuner: no-tuner); with its own tuner free again the hd60 zapped on it,
+the hd51's free tuner left alone. Checked from a host
 standing in for a second box: pairing (PIN on the TV, a second try refused),
 a lease without the token refused (401), a lease tuned in 0.45 s, PAT and
 SDT streamed and a PID change applied, the tuner idle again after the
