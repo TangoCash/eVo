@@ -14,8 +14,9 @@ evo boxes in the home network lend each other their tuners.
   undone.
 - **Own tuners first**: another box's tuner is only used for live TV, a
   recording or picture in picture when none of this box receives the
-  channel or all are busy; it is freed on the other box as soon as it is
-  not needed here. When the other box needs its tuner itself, it takes it
+  channel or all are busy; a recording takes it before it would take
+  live TV's or picture in picture's tuner away. It is freed on the other
+  box as soon as it is not needed here. When the other box needs its tuner itself, it takes it
   back.
 - **How it plays**: the other box tunes and sends the TS of the PIDs this
   box filters over TCP (port 8096); it enters a virtual frontend of the

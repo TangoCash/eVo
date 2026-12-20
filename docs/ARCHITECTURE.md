@@ -802,8 +802,9 @@ a video file shows none. libeplayer3 took no `.ac3`, `.eac3`, `.dts`,
 ### Recordings and timers: the recordings module
 A recording takes a tuner from dvb (`Tuners::leaseRecording`): the one
 already on the transponder (live TV's or another recording's) or a free
-one, an EPG lease taken back if needed, the live one only when nothing
-else receives it (in standby always free). It records from a demux of its
+one, an EPG lease taken back if needed, a free tuner of another box
+next, picture in picture's and then the live one only when nothing else
+receives it (in standby the live one is free). It records from a demux of its
 own (1 + tuner), so live TV moving demux 0 to another tuner does not touch
 it. dvb keeps such a tuner on its transponder: live TV shares it when it
 wants that transponder (no retune) and takes another tuner otherwise; in
@@ -943,7 +944,8 @@ evo boxes in the LAN lend each other their tuners. Protocol in
   recordings, PiP and the softcam work as on an own tuner. dvb adds the
   remote tuners (service `remote-tuners`) behind its own ones on event
   `remote-tuners` and marks them gone with their box; every pick (zap,
-  recording, PiP) tries all own tuners first. A remote tuner is reserved
+  recording, PiP) tries all own tuners first - a recording or PiP all
+  free ones: a free remote tuner comes before taking PiP's or live TV's. A remote tuner is reserved
   only while something here uses it. Remote tuners are not lent on, not
   scanned and not in `GET /tuners` (unless `?remote=true`).
 

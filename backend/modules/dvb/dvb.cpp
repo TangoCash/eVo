@@ -28,7 +28,9 @@
 // Remote tuners (service "remote-tuners", module tunershare): other boxes'
 // tuners, added behind the own ones while their box is there (event
 // "remote-tuners"). Live TV, recordings and picture in picture take one only
-// when no tuner of this box fits; it is tuned on the other box, the TS comes
+// when no tuner of this box fits (recordings and picture in picture: no free
+// one - a free remote tuner comes before taking picture in picture's or live
+// TV's away); it is tuned on the other box, the TS comes
 // through a virtual frontend, and it is freed there as soon as nothing here
 // uses it. They are not lent on (epg, leaseShared), not scanned, not in GET
 // /tuners (unless ?remote=true). leaseShared lends a tuner of this box to
@@ -915,27 +917,36 @@ private:
 		if (pick < 0 && liveTuner_ >= 0 && haveCurrent_ && !standby_ && tuners_[liveTuner_]->recordings == 0 &&
 		    tuners_[liveTuner_]->state == "live" && sameTp(current_.tp, tp))
 			pick = liveTuner_;
-		bool retune = false;
-		// the own tuners first, remote ones when none of them fits
-		for (bool rem : {false, true}) {
-			if (pick >= 0)
-				break;
-			auto mine = [&](int i) { return tuners_[i]->isRemote() == rem; };
-			// free tuners first, a lent one next (epg, another box), the
-			// live one (in standby or when nothing else fits) last
-			for (const char *want : {"idle", "epg", "shared"})
-				for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
-					if (mine(i) && i != liveTuner_ && tuners_[i]->recordings == 0 && tuners_[i]->state == want && fits(i, tp))
+		bool retune = pick < 0;
+		// A free tuner first, the own ones before the remote ones: free
+		// ones, then a lent one (epg, another box). Only when none fits
+		// does a recording take picture in picture's tuner, then live TV's
+		// (in standby or when nothing else fits) - a free tuner of another
+		// box comes before that, or live TV is left without one.
+		for (int stage = 0; stage < 2 && pick < 0; stage++)
+			for (bool rem : {false, true}) {
+				if (pick >= 0)
+					break;
+				auto mine = [&](int i) { return tuners_[i]->isRemote() == rem; };
+				if (stage == 0) {
+					for (const char *want : {"idle", "epg", "shared"})
+						for (int i = 0; i < (int)tuners_.size() && pick < 0; i++)
+							if (mine(i) && i != liveTuner_ && tuners_[i]->recordings == 0 &&
+							    tuners_[i]->state == want && fits(i, tp))
+								pick = i;
+					// in standby or without live TV its tuner is free too
+					if (pick < 0 && !pip && (standby_ || !haveCurrent_) && liveTuner_ >= 0 && mine(liveTuner_) &&
+					    tuners_[liveTuner_]->recordings == 0 && fits(liveTuner_, tp))
+						pick = liveTuner_;
+					continue;
+				}
+				for (int i = 0; i < (int)tuners_.size() && pick < 0 && !pip; i++)
+					if (mine(i) && i != liveTuner_ && pipOnly(*tuners_[i]) && fits(i, tp))
 						pick = i;
-			// a recording takes picture in picture's tuner, then live TV's
-			for (int i = 0; i < (int)tuners_.size() && pick < 0 && !pip; i++)
-				if (mine(i) && i != liveTuner_ && pipOnly(*tuners_[i]) && fits(i, tp))
-					pick = i;
-			if (pick < 0 && !pip && liveTuner_ >= 0 && mine(liveTuner_) &&
-			    (tuners_[liveTuner_]->recordings == 0 || pipOnly(*tuners_[liveTuner_])) && fits(liveTuner_, tp))
-				pick = liveTuner_;
-			retune = true;
-		}
+				if (pick < 0 && !pip && liveTuner_ >= 0 && mine(liveTuner_) &&
+				    (tuners_[liveTuner_]->recordings == 0 || pipOnly(*tuners_[liveTuner_])) && fits(liveTuner_, tp))
+					pick = liveTuner_;
+			}
 		if (pick < 0) {
 			err = pip ? "kein freier Tuner für Bild im Bild" : "kein freier Tuner für die Aufnahme";
 			return false;
