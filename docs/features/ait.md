@@ -9,3 +9,6 @@
   live TV comes back; volume and mute stay the box's.
 - The application's view has its own web process and no access to the
   box's API or the home network.
+- Applications keep their cookies, local storage and IndexedDB in
+  `/var/tuxbox/evo/hbbtv` (logins stay across starts); the interface's
+  session stays separate and keeps nothing.

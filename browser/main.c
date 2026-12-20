@@ -12,8 +12,10 @@
  * wpe-browser), with a web process and network session of its own (a crash
  * of the application leaves the interface alone, no cookies shared), evod's
  * /api/hbbtv as its player and the local network out of its reach
- * (hbbtv_filter_new: evod's API has no login). Its window lies above the
- * interface's (wpebackend-stb: the next free nxpl client ID).
+ * (hbbtv_filter_new: evod's API has no login). The applications' session
+ * keeps its cookies, local storage and IndexedDB in /var/tuxbox/evo/hbbtv,
+ * so their logins stay (the interface's stays ephemeral). Its window lies
+ * above the interface's (wpebackend-stb: the next free nxpl client ID).
  * While it is open the keys are the application's; MENU closes it, volume,
  * mute and POWER stay the interface's. red: the channel's start
  * application, which shows itself on red only, gets that key once loaded.
@@ -54,6 +56,12 @@ static WebKitUserContentFilter *hbbtv_filter;
 static gboolean hbbtv_red; /* red to the start application once it loaded */
 static guint hbbtv_red_id;
 static void hbbtv_close(void);
+
+/* the applications' data: kept across starts, beside evod's config */
+#define HBBTV_PROFILE_DIR "/var/tuxbox/evo/hbbtv"
+/* their HTTP cache in RAM: no flash writes for what is fetched again anyway */
+#define HBBTV_CACHE_DIR "/tmp/evo-hbbtv-cache"
+static WebKitNetworkSession *hbbtv_session;
 
 /* ---- page -------------------------------------------------------- */
 
@@ -376,6 +384,29 @@ static char *string_property(JSCValue *o, const char *name)
 	return r;
 }
 
+/* The session of the HbbTV views, made with the first: cookies (SQLite,
+ * written as they change), local storage and IndexedDB in
+ * HBBTV_PROFILE_DIR. Without a usable directory NULL, an ephemeral one per
+ * view (hbbtv_view_new). */
+static WebKitNetworkSession *hbbtv_session_get(void)
+{
+	static gboolean tried;
+
+	if (tried)
+		return hbbtv_session;
+	tried = TRUE;
+	if (g_mkdir_with_parents(HBBTV_PROFILE_DIR, 0700) < 0) {
+		fprintf(stderr, "hbbtv: %s: %s, nothing is kept\n", HBBTV_PROFILE_DIR, strerror(errno));
+		return NULL;
+	}
+	hbbtv_session = webkit_network_session_new(HBBTV_PROFILE_DIR, HBBTV_CACHE_DIR);
+	char *cookies = g_build_filename(HBBTV_PROFILE_DIR, "cookies.sqlite", NULL);
+	webkit_cookie_manager_set_persistent_storage(webkit_network_session_get_cookie_manager(hbbtv_session), cookies,
+						     WEBKIT_COOKIE_PERSISTENT_STORAGE_SQLITE);
+	g_free(cookies);
+	return hbbtv_session;
+}
+
 static void hbbtv_open(JSCValue *m)
 {
 	char *url = string_property(m, "url"), *lang = string_property(m, "lang");
@@ -403,7 +434,7 @@ static void hbbtv_open(JSCValue *m)
 	o.filter = hbbtv_filter;
 	/* the HbbTV size, nxpl scales each window to the display */
 	WebKitWebViewBackend *backend = webkit_web_view_backend_new(wpe_stb_view_backend_create(1280, 720), NULL, NULL);
-	hbbtv = hbbtv_view_new(backend, NULL, NULL, &o);
+	hbbtv = hbbtv_view_new(backend, NULL, hbbtv_session_get(), &o);
 	JSCValue *red = jsc_value_object_get_property(m, "red");
 	hbbtv_red = red && jsc_value_to_boolean(red);
 	if (red)
@@ -535,6 +566,7 @@ int main(int argc, char **argv)
 	}
 	g_list_free(paths);
 	hbbtv_close();
+	g_clear_object(&hbbtv_session);
 	g_object_unref(view);
 	return 0;
 }
