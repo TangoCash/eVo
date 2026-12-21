@@ -34,6 +34,85 @@ evo boxes in the home network lend each other their tuners.
   unpair; boxes that use this one: revoke access.
 - A box without virtual tuners in its driver lends its tuners but does
   not use others'.
-- **Versions**: the heartbeat carries the protocol's version. A box with
-  another one is listed with which box needs an update (this one or the
-  other) and is neither used nor paired.
+- **Versions**: boxes of different versions work together as long as
+  their protocol versions overlap (see below); new abilities are used
+  between two boxes only when both have them. Only a box with no common
+  version is listed with which box needs an update (this one or the
+  other), neither used nor paired.
+
+## Protocol
+
+Every implementation (evo, neutrino) follows this; it is the reference.
+JSON is compact UTF-8; lines end with `\n`. A reader ignores fields it
+does not know and takes defaults for missing ones.
+
+### Versions and features
+
+- `v`: the version a box speaks best, `vmin`: the oldest it still speaks
+  (a heartbeat without `vmin` counts as `vmin = v`). Two boxes A, B talk
+  in `min(vA, vB)` when it is at least `max(vminA, vminB)`; otherwise they
+  are not compatible: the one whose `v` is below the other's `vmin` needs
+  an update.
+- `features`: names of abilities beyond the base. One is used between two
+  boxes only when both list it; without it both stay on the base.
+- Additions never raise `v`: new optional fields, new features, new
+  commands (an unknown command is answered with `ERR`, so a sender can
+  fall back). `v` goes up only for a change older boxes cannot follow (a
+  field's meaning, the TS or PIDS framing, the transport); `vmin` goes up
+  when the code for an old version is dropped.
+- Now: `v` 1, `vmin` 1, no features.
+
+### Heartbeat (UDP 8095, every 5 s)
+
+Broadcast to 255.255.255.255 and each interface's broadcast address; only
+packets from private IPv4 addresses count, the address is the packet's
+source. A box silent for 15 s is gone.
+
+```json
+{"evo":"tunershare","v":1,"vmin":1,"features":[],"id":"<16 hex>","name":"hd51",
+ "model":"hd51","version":"26.12.91","api":8090,"stream":8096,"share":true,
+ "tuners":[{"tuner":1,"name":"Tuner B · DVB-S2","types":["DVB-S2"],"satellites":[192,130],"free":true}]}
+```
+
+`id` stays the same for a box; `api` is the port of the lease call,
+`stream` the TCP port below; `tuners` lists only offered tuners (empty
+when `share` is false); `free`: not in use by the box itself.
+
+### Pairing (TCP `stream` port)
+
+One line each way:
+
+- `PAIR {"id","name"}` → `OK`; the box shows a six-digit PIN on its TV
+  for 2 minutes.
+- `PIN {"id","name","pin"}` → `OK {"token","name"}` (three wrong PINs
+  discard the request).
+- Errors: `ERR {"error","message"}` (e.g. `share-off`, `busy`,
+  `no-request`, `wrong-pin`).
+
+The token may only call the lease below (evo: a token limited to
+`POST /api/tunershare/lease`, `DELETE /api/tunershare/lease/*`).
+
+### Lease (HTTP on the `api` port)
+
+`POST /api/tunershare/lease` with `Authorization: Bearer <token>`:
+
+```json
+{"from":"<own id>","name":"hd60","v":1,"tuner":1,"channel":"<channel id, optional>",
+ "tp":{"delivery":"S2","position":192,"frequency":11953000,"symbolRate":27500000,
+       "polarization":"H","modulation":-1,"fec":-1,"inversion":2,"bandwidth":0,"onid":1,"tsid":1011}}
+```
+
+`v`: the common version (missing: 1; outside the box's range: 409
+`incompatible`). `delivery` S, S2, C, T, T2; `position` tenths of a
+degree east; `frequency` kHz; `polarization` H, V, L, R. The box takes
+`tuner` if it can, else another offered one, tunes, and answers `201
+{"lease","key","tuner","stream"}`; 401 bad token, 403 sharing off or not
+paired, 409 no tuner free or no lock. An unclaimed lease ends after 10 s.
+
+### Stream (TCP `stream` port)
+
+`STREAM {"lease","key"}` → `OK`, then the box sends whole 188-byte TS
+packets of the PIDs asked for. The client sends `PIDS <pid> <pid> …` lines
+(decimal, up to 64) whenever its filters change; `PIDS` alone stops the
+data. Closing the connection ends the lease; the lending box closes it
+when it takes its tuner back.

@@ -426,7 +426,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/tunershare': {
 		summary: 'Tuner sharing: this box, its tuners and which it offers, the boxes in the LAN (heartbeat), paired boxes, boxes that use this one, pairing requests.',
 		answer: 'TunerShareStatus',
-		note: 'Boxes announce themselves by UDP broadcast on port 8095 every 5 s and are gone after 15 s without one; only private IPv4 addresses (LAN). Tokens and PINs are never in the answer. A box with another protocol version has compatible: false and update: "this" | "other" (which box needs an update); it is neither used nor paired (pair: 409 incompatible).',
+		note: 'Boxes announce themselves by UDP broadcast on port 8095 every 5 s and are gone after 15 s without one; only private IPv4 addresses (LAN). Tokens and PINs are never in the answer. Per box protocol (the version both speak: the lower v while not below either vmin; 0 none) and features (its abilities beyond the base; used only when both have one). Without a common version: compatible: false and update: "this" | "other" (which box needs an update), neither used nor paired (pair: 409 incompatible). The protocol: docs/features/tunershare.md.',
 	},
 	'PUT /api/tunershare': {
 		summary: 'Tuner sharing settings.',
@@ -466,6 +466,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'For another box (with its token): reserve and tune one of the offered tuners.',
 		body: {
 			from: 'string, required: the asking box\'s id (paired)',
+			v: 'number, optional: the protocol version both speak (default 1); outside this box\'s range 409 incompatible',
 			name: 'string, optional: its name',
 			tuner: 'number, optional: the tuner wanted (another offered one when that one is busy)',
 			tp: 'object, required: transponder {delivery S|S2|C|T|T2, position, frequency, symbolRate, polarization H|V|L|R, modulation, fec, inversion, bandwidth, onid, tsid}',

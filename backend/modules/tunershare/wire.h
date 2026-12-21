@@ -20,13 +20,33 @@
 
 #include <json/json.h>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 namespace evo {
 namespace tunershare {
 
-/** the protocol's version ("v" of the heartbeat): boxes with another one
- *  are listed, but neither used nor paired */
+/** the protocol's version this box speaks best ("v" of the heartbeat) and
+ *  the oldest it still speaks ("vmin"): two boxes talk in the lower of
+ *  their v while it is not below either's vmin, else they are not
+ *  compatible (listed, neither used nor paired). Additions (fields,
+ *  commands, features) raise neither: v goes up only for a change old
+ *  boxes cannot follow, vmin only when the old code goes */
 constexpr int PROTOCOL = 1;
+constexpr int PROTOCOL_MIN = 1;
+/** what this box can beyond the base ("features" of the heartbeat): one is
+ *  used between two boxes only when both name it */
+inline const std::vector<std::string> &features()
+{
+	static const std::vector<std::string> f = {};
+	return f;
+}
+/** the version two boxes talk in, 0 when there is none */
+inline int commonProtocol(int v, int vmin)
+{
+	int lo = std::max(vmin, PROTOCOL_MIN), hi = std::min(v, PROTOCOL);
+	return lo <= hi ? hi : 0;
+}
 constexpr int HEARTBEAT_PORT = 8095;
 constexpr int STREAM_PORT = 8096;
 constexpr int HEARTBEAT_SECONDS = 5;

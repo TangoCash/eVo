@@ -984,9 +984,14 @@ Checked hd60 (evo) with the hd51 (neutrino's tuner sharing): the hd51
 taking its tuner back moved the hd60's recording to its own tuner in
 about 4 s (live TV gave way, came back 3 s after the recording ended).
 
-The heartbeat's `v` is the protocol's version (`ts::PROTOCOL`, 1): a box
-with another one is listed (`compatible: false`, `update`: "this" when it
-is newer, "other" when older) and neither used nor paired.
+Versions (`wire.h`): the heartbeat carries `v` (`ts::PROTOCOL`), `vmin`
+(`ts::PROTOCOL_MIN`) and `features` (`ts::features()`); `Peer::common()`
+is the version both speak (`commonProtocol`: the lower `v` while not below
+either `vmin`), sent as `v` with each lease (kept on the lease, for
+answers in that version), `Peer::has()` a feature both name. Without a
+common version a box is listed (`compatible: false`, `update` "this" /
+"other") and neither used nor paired. The wire protocol is written down in
+docs/features/tunershare.md (also for neutrino's implementation).
 
 ### Media: the media module
 `GET /api/media?path=` lists a directory (`{path, parent, entries: [{name,

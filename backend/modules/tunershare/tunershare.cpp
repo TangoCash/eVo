@@ -103,9 +103,20 @@ std::string ipText(uint32_t hostOrder)
 struct Peer {
 	std::string id, name, model, version, address;
 	int api = 8090, stream = ts::STREAM_PORT;
-	int protocol = ts::PROTOCOL;
+	int protocol = ts::PROTOCOL, protocolMin = ts::PROTOCOL;
+	std::vector<std::string> features;
 	bool share = false;
-	bool compatible() const { return protocol == ts::PROTOCOL; }
+	/** the version both speak, 0: none */
+	int common() const { return ts::commonProtocol(protocol, protocolMin); }
+	bool compatible() const { return common() > 0; }
+	/** not compatible: "this" box needs an update (the other dropped what
+	 *  this one speaks) or the "other" */
+	const char *needsUpdate() const { return protocolMin > ts::PROTOCOL ? "this" : "other"; }
+	bool has(const std::string &f) const
+	{
+		return std::find(features.begin(), features.end(), f) != features.end() &&
+		       std::find(ts::features().begin(), ts::features().end(), f) != ts::features().end();
+	}
 	Json::Value tuners; // the heartbeat's
 	Clock::time_point seen;
 	bool online() const { return Clock::now() - seen < std::chrono::seconds(ts::GONE_SECONDS); }
@@ -128,6 +139,7 @@ struct Session {
 struct Lease {
 	std::string id, key, from, fromName;
 	TunerLease tl;
+	int v = 1; // the protocol version the lease and its stream talk in
 	bool claimed = false;
 	Clock::time_point created;
 	std::atomic<bool> stop{false};
@@ -300,6 +312,7 @@ public:
 		Json::Value req;
 		req["from"] = selfId_;
 		req["name"] = selfName();
+		req["v"] = peer.common(); // the version the other box answers in
 		req["tuner"] = tuner;
 		req["tp"] = ts::tpToJson(tp);
 		if (!channel.empty())
@@ -511,6 +524,10 @@ private:
 		Json::Value j;
 		j["evo"] = "tunershare";
 		j["v"] = ts::PROTOCOL;
+		j["vmin"] = ts::PROTOCOL_MIN;
+		j["features"] = Json::Value(Json::arrayValue);
+		for (const auto &f : ts::features())
+			j["features"].append(f);
 		Json::Value tuners(Json::arrayValue);
 		std::vector<evo::services::TunerInfo> info = tuners_->tunerInfo(); // dvb: not under m_
 		{
@@ -578,6 +595,12 @@ private:
 		p.model = j.get("model", "").asString().substr(0, 30);
 		p.version = j.get("version", "").asString().substr(0, 30);
 		p.protocol = j["v"].asInt();
+		// without vmin (the first boxes): only its v
+		p.protocolMin = j["vmin"].isInt() ? j["vmin"].asInt() : p.protocol;
+		p.features.clear();
+		for (const auto &f : j["features"])
+			if (f.isString() && p.features.size() < 64)
+				p.features.push_back(f.asString().substr(0, 40));
 		p.address = ipText(from); // where it came from, not what it says
 		p.api = j.get("api", 8090).asInt();
 		p.stream = j.get("stream", ts::STREAM_PORT).asInt();
@@ -1042,10 +1065,13 @@ private:
 				b["model"] = p->second.model;
 				b["version"] = p->second.version;
 				b["compatible"] = p->second.compatible();
-				// which one needs an update: "this" (the other speaks a newer
-				// protocol) or "other"
+				b["protocol"] = p->second.common(); // 0: none
+				b["features"] = Json::Value(Json::arrayValue);
+				for (const auto &f : p->second.features)
+					b["features"].append(f);
+				// which one needs an update: "this" or "other"
 				if (!p->second.compatible())
-					b["update"] = p->second.protocol > ts::PROTOCOL ? "this" : "other";
+					b["update"] = p->second.needsUpdate();
 				b["address"] = p->second.address;
 				b["share"] = p->second.share;
 				b["lastSeen"] = (Json::Int64)std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - p->second.seen).count();
@@ -1129,7 +1155,7 @@ private:
 			if (!peerOf(r.params.at("id"), p))
 				return Response::error(404, "no-such-box", "Box nicht im Netz");
 			if (!p.compatible())
-				return Response::error(409, "incompatible", p.protocol > ts::PROTOCOL
+				return Response::error(409, "incompatible", p.protocolMin > ts::PROTOCOL
 										    ? "Diese Box braucht ein Update, um die Tuner von " + p.name + " zu nutzen"
 										    : p.name + " braucht ein Update für das Tuner-Sharing mit dieser Box");
 			Json::Value q, a;
@@ -1259,6 +1285,11 @@ private:
 	Response leaseRequest(const Json::Value &b)
 	{
 		std::string from = b.get("from", "").asString(), fromName;
+		// the version the asking box talks in (without one: 1, the first boxes)
+		int v = b.get("v", 1).asInt();
+		if (v < ts::PROTOCOL_MIN || v > ts::PROTOCOL)
+			return Response::error(409, "incompatible", "Protokollversion " + std::to_string(v) + " nicht unterstützt (" +
+								 std::to_string(ts::PROTOCOL_MIN) + "–" + std::to_string(ts::PROTOCOL) + ")");
 		std::vector<int> allowed;
 		std::vector<evo::services::TunerInfo> info = tuners_->tunerInfo();
 		{
@@ -1286,6 +1317,7 @@ private:
 		std::string err;
 		if (allowed.empty() || !tuners_->leaseShared(tp, allowed, le->tl, err))
 			return Response::error(409, "no-tuner", allowed.empty() ? "kein Tuner freigegeben" : err);
+		le->v = v;
 		le->id = randomHex(8);
 		le->key = randomHex(16);
 		le->from = from;

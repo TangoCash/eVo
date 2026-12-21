@@ -435,6 +435,10 @@ export interface TunerShareBox {
 	address?: string;
 	/** speaks this box's version of the protocol (else neither used nor paired) */
 	compatible?: boolean;
+	/** the protocol version both speak, 0 none */
+	protocol?: number;
+	/** its abilities beyond the base protocol */
+	features?: string[];
 	/** not compatible: which box needs an update */
 	update?: 'this' | 'other';
 	/** it offers tuners */
