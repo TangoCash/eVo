@@ -67,7 +67,7 @@ Rules:
 - **Switched off** without removing: `/var/tuxbox/evo/modules.json`
   (`{"disabled": ["weather"]}`), from Settings → Info → Module. Takes effect
   when evod restarts.
-- Buildsystem: `package/evo/evo.mk` builds the core and the modules selected
+- Buildsystem: `package/evo/backend/evo.mk` builds the core and the modules selected
   in menuconfig (one option per module, with its library dependencies).
 
 ## Modules and features

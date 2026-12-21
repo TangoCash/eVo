@@ -730,7 +730,7 @@ for the recordings, media and iptv modules; any URL with
 `POST /api/playback/play`): **libeplayer3** from libstb-hal's source tree
 (`source/tc-libstb-hal/libeplayer3`), compiled with `-fPIC` into
 `player.so` (libstb-hal's own archive is not PIC). The buildsystem hands
-its path over (`EPLAYER3_DIR` in `package/evo/evo.mk`); without it the
+its path over (`EPLAYER3_DIR` in `package/evo/backend/evo.mk`); without it the
 module builds without playback (host builds) and `play` says so.
 `eplayer.cpp` makes the calls libstb-hal's `cPlayback`
 (`libarmbox/playback_libeplayer3.cpp`) makes — OUTPUT_ADD, PLAYBACK_OPEN,
@@ -1304,7 +1304,7 @@ Entschlüsselung. Untested with a CAM: the hd51 test box has none.
 
 ### Updates: the update module
 evo updates itself the way neutrino-images ships addons. The buildsystem
-target `evo-update` (`package/evo/evo-update.mk`) packs evod, the modules,
+target `evo-update` (`package/evo/backend/evo-update.mk`) packs evod, the modules,
 the interface, evo-browser, evo-grab, start_evo and the neutrino plugin
 into `<image>-evo.bin` (`u-update-bin`, type A; `temp_inst/inst` +
 `ctrl/`) and adds its line to the box model's list
@@ -1468,8 +1468,8 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
                   CA PMT, HTTP(S) GET (fetch)
   test/           host tests (make test)
-browser/   evo-browser on WPE WebKit (C; package/evo-browser)
-grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo-grab)
+browser/   evo-browser on WPE WebKit (C; package/evo/browser)
+grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo/grab)
 ui/        React + TypeScript app (esbuild)
   src/api/        client.ts (real HTTP), mock.ts (MOCK DATA), types.ts
   src/nav/        focus engine and key handling

@@ -3,7 +3,7 @@
 // setting "lists" hold lines
 //   <address of the .bin> <version string> <md5> <description…>
 // (make/flash-updates.mk, u-update-bin); an evo package is one whose file
-// name has "-evo" (package/evo/evo-update.mk: "<image>-evo.bin", type A,
+// name has "-evo" (package/evo/backend/evo-update.mk: "<image>-evo.bin", type A,
 // version string A<major><minor><YYYYMMDDHHMM>, the description "evo
 // YY.MM.build [...] Addon"). Newer than the installed /usr/share/evo/version
 // ("YY.MM.build YYYYMMDDHHMM": evo's version, the date of the build; an older
