@@ -17,7 +17,7 @@
 // Terrestrial transponders without a system try DVB-T2, then DVB-T; the
 // tuner's `antennaPower` puts 5 V on the antenna input. Per transponder the SDT (the
 // services: name, provider, type, free_CA_mode) on a demux of its own
-// (4 + tuner). TV and radio services go to the channels module
+// (from the pool, freeDemux). TV and radio services go to the channels module
 // (ChannelList::applyScan: added or brought up to date, provider lists;
 // `clear` removes the scanned satellites' channels not found again). GET
 // /scan, DELETE /scan (stops; nothing is written), GET /scan/regions?kind
@@ -123,11 +123,14 @@ struct Tuner {
 	bool fbcRoot = false;
 	/** a remote tuner: its key (service "remote-tuners"), what it receives;
 	 *  `gone` while its box is away (the slot is reused); `tuned` while it
-	 *  is reserved on the other box; `demux` its recordings' demux */
+	 *  is reserved on the other box */
 	std::string remote;
 	evo::services::RemoteTuner rinfo;
 	bool gone = false, tuned = false;
-	int holdDemux = -1;
+	/** demuxes from the pool (freeDemux): the recordings' and PiP's while
+	 *  `recordings` > 0, the epg's, the scan's or another box's while
+	 *  `state` says so; stale values otherwise */
+	int holdDemux = -1, auxDemux = -1;
 	bool isRemote() const { return !remote.empty(); }
 	std::string key() const { return "a" + std::to_string(dev.adapter) + "f" + std::to_string(dev.frontend); }
 };
@@ -320,6 +323,7 @@ private:
 	std::mutex infoM_;
 	std::vector<evo::services::TunerInfo> lastInfo_; // under infoM_: tunerInfo() while zap_ is taken
 	bool standby_ = false;   // under zap_
+	std::chrono::steady_clock::time_point lastRetry_; // worker thread only
 	std::chrono::steady_clock::time_point iptvStarted_; // under zap_
 
 	/* ------------------------------------------------------------- FBC */
@@ -387,7 +391,7 @@ private:
 				std::string err;
 				if (channels_->find(zapId, zc))
 					zapTo(zc, err);
-			} else if (rezap || rezapLost)
+			} else if (rezap || rezapLost || retryDue())
 				zapAgain();
 			Json::Value s, video;
 			{
@@ -489,6 +493,20 @@ private:
 
 	/** the current channel again (after a file playback; an IPTV stream
 	 *  that ended — not when it ended right after its start) */
+	/** live TV without a tuner ("no-tuner") tries again every 5 s once one
+	 *  receives its transponder (a recording ended, another box's tuner
+	 *  free again) */
+	bool retryDue()
+	{
+		auto now = std::chrono::steady_clock::now();
+		if (now - lastRetry_ < std::chrono::seconds(5))
+			return false;
+		lastRetry_ = now;
+		std::lock_guard<std::mutex> l(zap_);
+		return haveCurrent_ && !standby_ && problem_ == "no-tuner" && liveTuner_ < 0 && current_.source != "iptv" &&
+		       pickTuner(current_.tp) >= 0;
+	}
+
 	void zapAgain()
 	{
 		Channel c;
@@ -600,7 +618,6 @@ private:
 				if (auto *r = remote())
 					r->release(t.remote);
 			t.tuned = false;
-			t.holdDemux = -1;
 			return;
 		}
 		t.fe->standby(evo::dvb::secConfig(t.config));
@@ -689,8 +706,13 @@ private:
 		Tuner &t = *tuners_[i];
 		bool live = i == liveTuner_;
 		dropPip(i);
-		if (t.recordings > 0)
+		if (t.recordings > 0) {
+			// the recordings module moves them to another tuner
 			ctx_->log().warn("Tuner " + std::to_string(i) + ": die Aufnahme darauf bekommt keine Daten mehr");
+			Json::Value e;
+			e["tuner"] = i;
+			ctx_->events().publish("recording-tuner-lost", e);
+		}
 		if (live) {
 			av_->stopAv();
 			pmtFilter_.close();
@@ -714,14 +736,19 @@ private:
 				park(*tuners_[i]);
 	}
 
-	/** a demux for a remote tuner's recording or picture in picture: one
-	 *  past the lent ones (4 + own tuners) no other remote tuner holds */
-	int remoteDemux(int i)
+	/** a demux nobody reads (zap_ held): live TV has demux 0, every other
+	 *  reader takes one from the rest while it reads (recordings and PiP
+	 *  of a tuner share theirs) — no fixed layout, boxes have 5 (hd60) to
+	 *  8 or more; -1 when all are taken */
+	int freeDemux()
 	{
-		for (int d = 4 + localTuners_; d < demuxCount_; d++) {
+		for (int d = 1; d < demuxCount_; d++) {
 			bool taken = false;
-			for (int k = localTuners_; k < (int)tuners_.size(); k++)
-				taken |= k != i && tuners_[k]->holdDemux == d;
+			for (const auto &tp : tuners_) {
+				const Tuner &k = *tp;
+				taken |= k.recordings > 0 && k.holdDemux == d;
+				taken |= k.auxDemux == d && (k.state == "epg" || k.state == "scan" || k.state == "shared");
+			}
 			if (!taken)
 				return d;
 		}
@@ -753,8 +780,7 @@ private:
 	/* ------------------------------------------------- lent tuners (epg) */
 
 	// service "tuners": a tuner live TV does not use, tuned for someone
-	// else on a demux of its own (4 + tuner: 0 is live TV, 1–3 are left for
-	// recordings). Under zap_, so a zap waits for the tune (a lock takes
+	// else on a demux of its own (freeDemux). Under zap_, so a zap waits for the tune (a lock takes
 	// well under a second).
 	bool lease(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
 	{
@@ -763,11 +789,15 @@ private:
 			Tuner &t = *tuners_[i];
 			if (t.isRemote() || i == liveTuner_ || t.state != "idle" || !fits(i, tp))
 				continue;
+			if ((t.auxDemux = freeDemux()) < 0) {
+				err = "kein Demux frei";
+				return false;
+			}
 			if (!tune(t, tp, err))
 				return false;
 			out.tuner = i;
 			out.adapter = t.dev.adapter;
-			out.demux = 4 + i;
+			out.demux = t.auxDemux;
 			if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err))
 				return false;
 			t.state = "epg";
@@ -786,7 +816,8 @@ private:
 
 	// recordings: the tuner already on `tp` (live TV or another recording),
 	// else a free one (an epg lease is taken back: "tuned" tells the epg
-	// module); demux 1 + tuner, whatever live TV does on demux 0
+	// module); a demux of its own (freeDemux), shared by the tuner's
+	// recordings and PiP, whatever live TV does on demux 0
 	bool leaseRecording(const Transponder &tp, evo::services::TunerLease &out, std::string &err) override
 	{
 		return hold(tp, out, err, false);
@@ -824,14 +855,20 @@ private:
 				Tuner &t = *tuners_[i];
 				if (t.isRemote() || i == liveTuner_ || t.recordings > 0 || t.state != want || !fits(i, tp))
 					continue;
+				int d = freeDemux(); // not the epg's, should it still read
+				if (d < 0) {
+					err = "kein Demux frei";
+					return false;
+				}
 				takeTuner(i);
 				if (!tune(t, tp, err)) {
 					t.state = "idle";
 					return false;
 				}
+				t.auxDemux = d;
 				out.tuner = i;
 				out.adapter = t.dev.adapter;
-				out.demux = 4 + i;
+				out.demux = d;
 				if (!evo::dvb::setDemuxSource(t.dev.adapter, out.demux, t.dev.frontend, &err)) {
 					t.state = "idle";
 					return false;
@@ -961,20 +998,15 @@ private:
 		}
 		out.tuner = pick;
 		out.adapter = t.dev.adapter;
-		out.demux = 1 + pick;
-		if (t.isRemote()) {
-			if (t.holdDemux < 0)
-				t.holdDemux = remoteDemux(pick);
-			if (t.holdDemux < 0) {
-				err = "kein Demux frei für den Tuner der anderen Box";
-				if (t.recordings == 0 && pick != liveTuner_) {
-					t.state = "idle";
-					park(t);
-				}
-				return false;
+		if (t.recordings == 0 && (t.holdDemux = freeDemux()) < 0) {
+			err = "kein Demux frei";
+			if (pick != liveTuner_) {
+				t.state = "idle";
+				park(t);
 			}
-			out.demux = t.holdDemux;
+			return false;
 		}
+		out.demux = t.holdDemux;
 		// the first hold routes the demux; setting it again while picture
 		// in picture or a recording reads there stops the section filters
 		// running on it (the softcam's ECM filter)
@@ -1005,8 +1037,7 @@ private:
 		if (t.recordings > 0 && --t.recordings == 0 && lease.tuner != liveTuner_) {
 			t.state = "idle";
 			park(t); // unicable: the user band free; a remote one freed
-		} else if (t.recordings == 0)
-			t.holdDemux = -1; else if (t.recordings > 0 && lease.tuner != liveTuner_)
+		} else if (t.recordings > 0 && lease.tuner != liveTuner_)
 			t.state = heldState(t);
 	}
 
@@ -1580,8 +1611,12 @@ private:
 				if (positions.empty())
 					return Response::error(400, "no-satellite", "Kein Satellit gewählt, den der Tuner empfängt");
 			}
+			int d = freeDemux();
+			if (d < 0)
+				return Response::error(409, "no-demux", "Kein Demux frei für den Suchlauf");
 			tookLive = i == liveTuner_;
 			takeTuner(i);
+			t.auxDemux = d;
 			t.state = "scan";
 		}
 		scanStop_ = false;
@@ -1661,7 +1696,7 @@ private:
 		     bool tookLive)
 	{
 		Tuner &t = *tuners_[i];
-		const int demux = 4 + i;
+		const int demux = t.auxDemux; // set with state "scan", fixed while it runs
 		std::string err;
 		evo::dvb::setDemuxSource(t.dev.adapter, demux, t.dev.frontend, &err);
 		std::string xml = satellitesPath();

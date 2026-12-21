@@ -38,7 +38,9 @@ public:
 class TsRecorder : public Recorder {
 public:
 	~TsRecorder() override { stop(); }
-	bool start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error);
+	/** append: on at the file's end (the recording moved to another tuner) */
+	bool start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error,
+		   bool append = false);
 	void stop() override;
 	bool running() const override { return running_; }
 	uint64_t bytes() const override { return bytes_; }

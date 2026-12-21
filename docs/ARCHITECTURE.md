@@ -285,7 +285,7 @@ neutrino's sectionsd and enigma2's epgcache do, from three places:
   the schedule of this and the others (0x50–0x5f, 0x60–0x6f; ARD, ZDF and
   Sky send their whole bouquet's).
 - **free tuners:** the dvb module lends tuners live TV does not use
-  (service `tuners`, include/evo/services/tuners.h; demux 4 + tuner). The
+  (service `tuners`, include/evo/services/tuners.h; a demux from the pool). The
   epg module visits the transponders of the channel list, most channels
   first (`ChannelList::transponders()`), each until no new section came for
   6 s (at least 10 s, at most 90 s), and repeats the pass every
@@ -605,7 +605,7 @@ picture; its state is `scan` and nothing else picks it meanwhile.
   read once per original network. What is stored is what locked: the NIT
   only adds transponders (Astra's NIT still said DVB-S/QPSK for an 8PSK
   transponder the list tunes).
-- Per transponder the SDT actual on a demux of its own (4 + tuner): TV and
+- Per transponder the SDT actual on a demux of its own (from the pool): TV and
   radio services (types 1, 2, 0x0a, 0x11, 0x16, 0x19, 0x1f, 0x20) with a
   name; `freeOnly` leaves out the ones with free_CA_mode set. Texts without
   a table selector are read as ISO 8859-1, as neutrino's convertDVBUTF8
@@ -805,7 +805,7 @@ already on the transponder (live TV's or another recording's) or a free
 one, an EPG lease taken back if needed, a free tuner of another box
 next, picture in picture's and then the live one only when nothing else
 receives it (in standby the live one is free). It records from a demux of its
-own (1 + tuner), so live TV moving demux 0 to another tuner does not touch
+own (from the pool, shared by the tuner's recordings and PiP), so live TV moving demux 0 to another tuner does not touch
 it. dvb keeps such a tuner on its transponder: live TV shares it when it
 wants that transponder (no retune) and takes another tuner otherwise; in
 `/api/tuners` its state is `recording`. PAT and PMT are read on that demux,
@@ -875,7 +875,7 @@ programme by its event id.
 The hd51 has a second video decoder (`/dev/dvb/adapter0/video1`, no second
 audio decoder); without it the module does not start. As neutrino's zapit
 `StartPip` on the arm boxes: a tuner on the channel's transponder from dvb
-(`Tuners::leasePip`), PAT/PMT on the PIP's demux (1 + tuner, the one
+(`Tuners::leasePip`), PAT/PMT on the PIP's demux (from the pool, the one
 recordings use — a recording there shares it), a video PES filter
 (`DMX_PES_VIDEO1`) to decoder 1, the window through
 `/proc/stb/vmpeg/1/dst_*` (720x576 units) and `.../visible` (libstb-hal's
@@ -921,13 +921,16 @@ evo boxes in the LAN lend each other their tuners. Protocol in
 - **Pairing**: A sends `PAIR {id, name}` to B's stream port (TCP 8096); B
   shows a six-digit PIN on its TV (event `message`), two minutes, three
   tries; A sends `PIN {id, name, pin}`, B creates an API token "Tuner-Sharing:
-  A" through the core's `POST /api/tokens` (loopback) and answers it. A keeps
+  A" through the core's `POST /api/tokens` (loopback) with `routes` — only
+  `POST /api/tunershare/lease` and `DELETE /api/tunershare/lease/*` — and
+  answers it. A keeps
   it in `tunershare.secret.json`; B's token list shows it, revoking it there
   or under clients ends the pairing.
 - **Lease**: A calls `POST /api/tunershare/lease` on B's port 8090 with the
-  token (Bearer: the core checks it as for every off-box call). B leases one
+  token (Bearer: the core checks it and its routes, 403 `token-scope` for
+  anything else). B leases one
   of its offered tuners through the dvb module (`Tuners::leaseShared`: idle
-  or EPG tuners only, demux 4 + tuner, state `shared`), tunes it — with its
+  or EPG tuners only, a demux from the pool, state `shared`), tunes it — with its
   own tuning data when it knows the channel — and answers a lease id and a
   key. A opens the stream port with `STREAM {lease, key}` within 10 s,
   otherwise B frees it. B sends the TS (a TS tap on the lease's demux) of the
@@ -945,7 +948,9 @@ evo boxes in the LAN lend each other their tuners. Protocol in
   remote tuners (service `remote-tuners`) behind its own ones on event
   `remote-tuners` and marks them gone with their box; every pick (zap,
   recording, PiP) tries all own tuners first - a recording or PiP all
-  free ones: a free remote tuner comes before taking PiP's or live TV's. A remote tuner is reserved
+  free ones: a free remote tuner comes before taking PiP's or live TV's.
+  A remote tuner's recording or PiP reads a demux from the pool like an
+  own tuner's. A remote tuner is reserved
   only while something here uses it. Remote tuners are not lent on, not
   scanned and not in `GET /tuners` (unless `?remote=true`).
 
@@ -965,8 +970,23 @@ SDT streamed and a PID change applied, the tuner idle again after the
 connection closed, revoking the client deleting its token. Known: two boxes
 that zap to each other's tuners at the same moment hold their zaps while the
 other's lease waits: `leaseShared` gives up after 5 s ("busy"), and the
-heartbeat takes the last tuner states meanwhile; a recording on a remote
-tuner gets no data when its box takes the tuner back.
+heartbeat takes the last tuner states meanwhile.
+
+When a remote tuner goes (taken back: the stream ends; its box silent for
+15 s), dvb's `loseRemote` stops live TV on it (zap again: another tuner,
+else `no-tuner`, which the worker retries every 5 s once `pickTuner` finds
+one) and publishes `recording-tuner-lost {tuner}` for recordings on it; the
+recordings module's scheduler (not the publishing thread: dvb holds its
+lock) leases a tuner anew and goes on in the same file
+(`TsRecorder::start(..., append)`), else ends the recording as failed
+("Tuner verloren"); event `message` says which. Timeshift on it ends.
+Checked hd60 (evo) with the hd51 (neutrino's tuner sharing): the hd51
+taking its tuner back moved the hd60's recording to its own tuner in
+about 4 s (live TV gave way, came back 3 s after the recording ended).
+
+The heartbeat's `v` is the protocol's version (`ts::PROTOCOL`, 1): a box
+with another one is listed (`compatible: false`, `update`: "this" when it
+is newer, "other" when older) and neither used nor paired.
 
 ### Media: the media module
 `GET /api/media?path=` lists a directory (`{path, parent, entries: [{name,
@@ -1416,7 +1436,9 @@ evod runs two HTTP servers (core/http.cpp, core/main.cpp):
   `Authorization: Bearer <token>`, `?token=` (event streams, images), or
   the cookie a valid `?token=` sets (`http://box:8090/?token=...` in a
   browser). Tokens are named, made in the web interface (shown once) and
-  revoked there; no token, no access from the network. `--listen
+  revoked there; no token, no access from the network. A token made with
+  `routes` (`"METHOD /api/path"` patterns, as tuner sharing's) may make
+  those calls only. `--listen
   127.0.0.1` keeps 8090 to the box.
 - **80** — the web interface's: only `/webif/`, `/fonts/` and the API
   routes in `WEBIF_ROUTES` (main.cpp; what the page calls). GET is free;

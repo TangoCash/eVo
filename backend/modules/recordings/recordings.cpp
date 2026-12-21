@@ -225,6 +225,8 @@ struct Active {
 	evo::dvb::Pmt pmt;
 	uint16_t pmtPid = 0;
 	bool ca = false; // handed to the CA modules (event "ca-service")
+	std::string channelId, path; // for a move to another tuner
+	std::string lostError;       // its tuner went and no other took it
 };
 
 class RecordingsModule : public evo::Module {
@@ -275,6 +277,15 @@ public:
 			liveChannel_ = (st == "live" || st == "iptv") && c["channel"].isObject() ? c["channel"].get("id", "").asString() : "";
 		}));
 		tokens_.push_back(ctx.events().subscribe("playback", [this](const Json::Value &e) { onPlayback(e); }));
+		// a remote tuner (tuner sharing) under a recording went: the
+		// scheduler moves it (not here: dvb publishes with its lock held)
+		tokens_.push_back(ctx.events().subscribe("recording-tuner-lost", [this](const Json::Value &e) {
+			{
+				std::lock_guard<std::mutex> l(lostM_);
+				lostTuners_.push_back(e.get("tuner", -1).asInt());
+			}
+			cv_.notify_all();
+		}));
 		routes(ctx.http());
 		running_ = true;
 		sched_ = std::thread([this] { schedule(); });
@@ -546,6 +557,8 @@ private:
 		a->recId = r.id;
 		a->timerId = timerId;
 		a->end = end;
+		a->channelId = c.id;
+		a->path = r.path;
 		// scrambled: the softcam descrambles it on the recording's demux
 		if (!a->pmt.caids.empty()) {
 			a->ca = true;
@@ -856,6 +869,13 @@ private:
 			if (changed)
 				saveTimersLocked();
 			l.unlock();
+			std::vector<int> lost;
+			{
+				std::lock_guard<std::mutex> g(lostM_);
+				lost.swap(lostTuners_);
+			}
+			if (!lost.empty())
+				tunersLost(lost);
 			for (const auto &tm : due)
 				fire(tm);
 			for (const auto &id : ending)
@@ -864,6 +884,98 @@ private:
 				ctx_->events().publish("timers", Json::Value(Json::objectValue));
 			l.lock();
 		}
+	}
+
+	/** remote tuners under recordings went (event "recording-tuner-lost"):
+	 *  each moves to another tuner, on into the same file; with none free
+	 *  it ends as failed. Timeshift just ends. */
+	void tunersLost(const std::vector<int> &lost)
+	{
+		auto onLost = [&](int tuner) { return std::find(lost.begin(), lost.end(), tuner) != lost.end(); };
+		{
+			std::unique_lock<std::mutex> l(tsm_);
+			bool ts = ts_ && onLost(ts_->lease.tuner);
+			l.unlock();
+			if (ts)
+				stopTimeshift();
+		}
+		std::vector<std::string> ids;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			for (auto &a : active_)
+				if (a.second->lease.tuner >= 0 && !a.second->channelId.empty() && onLost(a.second->lease.tuner))
+					ids.push_back(a.first);
+		}
+		for (const auto &id : ids)
+			moveRecording(id);
+	}
+
+	void moveRecording(const std::string &recId)
+	{
+		std::unique_ptr<Active> a;
+		std::string title;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			auto it = active_.find(recId);
+			if (it == active_.end())
+				return;
+			a = std::move(it->second);
+			active_.erase(it);
+			auto r = recs_.find(recId);
+			title = r == recs_.end() ? recId : r->second.title;
+		}
+		a->rec->stop();
+		if (a->ca) {
+			Json::Value e;
+			e["id"] = recId;
+			e["active"] = false;
+			ctx_->events().publish("ca-service", e);
+		}
+		int from = a->lease.tuner;
+		tuners_->releaseRecording(a->lease);
+		a->lease = evo::services::TunerLease();
+		std::string err;
+		Channel c;
+		std::vector<uint8_t> pmtSec;
+		bool ok = channels_->find(a->channelId, c) && tuners_->leaseRecording(c.tp, a->lease, err);
+		if (ok && !evo::rec::readService(a->lease.adapter, a->lease.demux, c.sid, a->pmtPid, a->pmt, pmtSec, err)) {
+			tuners_->releaseRecording(a->lease);
+			a->lease = evo::services::TunerLease();
+			ok = false;
+		}
+		if (ok) {
+			auto tr = std::make_unique<evo::rec::TsRecorder>();
+			if (tr->start(a->lease.adapter, a->lease.demux, evo::rec::servicePids(a->pmtPid, a->pmt), a->path, err, true)) {
+				a->rec = std::move(tr);
+				a->ca = !a->pmt.caids.empty();
+				if (a->ca)
+					publishCaService(recId, c, *a, pmtSec, c.name + " (Aufnahme)");
+			} else {
+				tuners_->releaseRecording(a->lease);
+				a->lease = evo::services::TunerLease();
+				ok = false;
+			}
+		}
+		std::string text;
+		if (ok) {
+			text = "Aufnahme " + title + ": Tuner der anderen Box weg, weiter auf Tuner " + std::string(1, char('A' + a->lease.tuner));
+			ctx_->log().info("Aufnahme " + title + ": von Tuner " + std::to_string(from) + " auf Tuner " + std::to_string(a->lease.tuner));
+		} else {
+			a->ca = false;
+			a->lostError = "Tuner verloren" + (err.empty() ? std::string() : ": " + err);
+			text = "Aufnahme " + title + " abgebrochen: Tuner der anderen Box weg, kein anderer frei";
+			ctx_->log().warn("Aufnahme " + title + ": " + a->lostError);
+		}
+		{
+			std::lock_guard<std::mutex> l(m_);
+			active_[recId] = std::move(a); // a stopped one ends in the next round (finish)
+		}
+		Json::Value e;
+		e["text"] = text;
+		e["source"] = "recordings";
+		e["seconds"] = 10;
+		ctx_->events().publish("message", e);
+		ctx_->events().publish("recordings", Json::Value(Json::objectValue));
 	}
 
 	/** a timer is due */
@@ -902,7 +1014,7 @@ private:
 			if (it == active_.end())
 				return;
 			timerId = it->second->timerId;
-			failure = it->second->rec->failure();
+			failure = it->second->lostError.empty() ? it->second->rec->failure() : it->second->lostError;
 		}
 		stopRecording(recId, failure);
 		std::lock_guard<std::mutex> l(m_);
@@ -1217,6 +1329,8 @@ private:
 	std::map<std::string, std::unique_ptr<Active>> active_;
 	std::vector<Timer> timers_;
 	std::condition_variable cv_;
+	std::mutex lostM_;
+	std::vector<int> lostTuners_; // under lostM_: event "recording-tuner-lost"
 	bool running_ = false;
 	std::thread sched_;
 

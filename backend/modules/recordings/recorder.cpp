@@ -53,10 +53,11 @@ std::vector<uint16_t> servicePids(uint16_t pmtPid, const dvb::Pmt &pmt)
 	return p;
 }
 
-bool TsRecorder::start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error)
+bool TsRecorder::start(int adapter, int demux, const std::vector<uint16_t> &pids, const std::string &path, std::string &error,
+		       bool append)
 {
 	stop();
-	file_ = ::open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_LARGEFILE, 0644);
+	file_ = ::open(path.c_str(), O_WRONLY | O_CREAT | (append ? O_APPEND : O_TRUNC) | O_CLOEXEC | O_LARGEFILE, 0644);
 	if (file_ < 0) {
 		error = path + ": " + strerror(errno);
 		return false;
@@ -69,7 +70,8 @@ bool TsRecorder::start(int adapter, int demux, const std::vector<uint16_t> &pids
 		file_ = -1;
 		return false;
 	}
-	bytes_ = 0;
+	off_t had = append ? ::lseek(file_, 0, SEEK_END) : 0;
+	bytes_ = had > 0 ? (uint64_t)had : 0;
 	failure_.clear();
 	quit_ = false;
 	running_ = true;

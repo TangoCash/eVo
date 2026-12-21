@@ -2,8 +2,8 @@
 // box's second video decoder (/dev/dvb/adapter0/video1), as neutrino's
 // zapit StartPip/StopPip does it on the arm boxes: a tuner on the
 // channel's transponder (service "tuners": leasePip — the live one when it
-// is already there, else a free one), the PIP's own demux (1 + tuner, the
-// one recordings use), a video PES filter to decoder 1 and its window
+// is already there, else a free one), the PIP's own demux (from dvb's pool, the
+// one the tuner's recordings use), a video PES filter to decoder 1 and its window
 // through /proc/stb/vmpeg/1/dst_* (720x576 units) and .../visible
 // (libstb-hal's cVideo::Pig/ShowPig). No sound: the box has one audio
 // decoder.

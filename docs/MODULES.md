@@ -164,10 +164,10 @@ Astra 19.2E, OSCam), and what is still missing.
   `auto` (tied at zap time to a root already carrying the same
   satellite/polarisation/band), `loop` (fixed to one root, LNB left to it),
   `twin` (single cable on a root's input with its own user band),
-- demuxes: 0 live TV, 1 + tuner recordings and PIP (shared; the first hold
-  sets the source), 4 + tuner the EPG, the channel scan and a tuner lent to
-  another box (tunershare); a remote tuner's recordings and PIP take a free
-  one past those (4 + own tuners and up),
+- demuxes: 0 live TV; every other reader takes a free one from the pool
+  while it reads (no fixed layout, boxes have 5 to 8 or more): a tuner's
+  recordings and PIP share one (the first hold sets the source), the EPG,
+  the channel scan and a tuner lent to another box (tunershare) one each,
 - remote tuners (module tunershare, service `remote-tuners`): behind the
   own ones, added and dropped as their boxes come and go; every choice of a
   tuner (live TV, recordings, PIP) goes over the own ones first,

@@ -60,7 +60,8 @@ public:
 	/** the tuner is free again (a no-op when live TV took it back) */
 	virtual void release(const TunerLease &l) = 0;
 	/** a tuner for a recording of `tp`: one already on `tp` (live TV, another
-	 *  recording) or a free one, on a demux of its own (1 + tuner) */
+	 *  recording) or a free one, on a demux of its own (from dvb's pool; a
+	 *  tuner's recordings and PiP share it) */
 	virtual bool leaseRecording(const Transponder &tp, TunerLease &out, std::string &error) = 0;
 	virtual void releaseRecording(const TunerLease &l) = 0;
 	/** a tuner for picture in picture (module pip): like a recording's, but
@@ -74,7 +75,7 @@ public:
 	virtual std::vector<TunerInfo> tunerInfo() = 0;
 	/** a tuner for another box (module tunershare): one of `allowed` (in
 	 *  that order) that is idle or read by the epg module, tuned to `tp`, on
-	 *  a demux of its own (4 + tuner); taken back by live TV, a recording or
+	 *  a demux of its own (from the pool); taken back by live TV, a recording or
 	 *  picture in picture — event "share-lost" {tuner}, releaseShared is a
 	 *  no-op afterwards */
 	virtual bool leaseShared(const Transponder &tp, const std::vector<int> &allowed, TunerLease &out, std::string &error) = 0;
