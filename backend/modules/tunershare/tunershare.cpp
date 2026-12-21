@@ -105,6 +105,7 @@ struct Peer {
 	int api = 8090, stream = ts::STREAM_PORT;
 	int protocol = ts::PROTOCOL, protocolMin = ts::PROTOCOL;
 	std::vector<std::string> features;
+	std::string system; // "evo", "neutrino"
 	bool share = false;
 	/** the version both speak, 0: none */
 	int common() const { return ts::commonProtocol(protocol, protocolMin); }
@@ -525,6 +526,7 @@ private:
 		j["evo"] = "tunershare";
 		j["v"] = ts::PROTOCOL;
 		j["vmin"] = ts::PROTOCOL_MIN;
+		j["system"] = "evo";
 		j["features"] = Json::Value(Json::arrayValue);
 		for (const auto &f : ts::features())
 			j["features"].append(f);
@@ -597,6 +599,10 @@ private:
 		p.protocol = j["v"].asInt();
 		// without vmin (the first boxes): only its v
 		p.protocolMin = j["vmin"].isInt() ? j["vmin"].asInt() : p.protocol;
+		// the receiver's software; without the field (older boxes) from the
+		// version string: neutrino sends "neutrino <version>"
+		p.system = j["system"].isString() ? j["system"].asString().substr(0, 20)
+						  : j.get("version", "").asString().compare(0, 8, "neutrino") == 0 ? "neutrino" : "evo";
 		p.features.clear();
 		for (const auto &f : j["features"])
 			if (f.isString() && p.features.size() < 64)
@@ -1066,6 +1072,7 @@ private:
 				b["version"] = p->second.version;
 				b["compatible"] = p->second.compatible();
 				b["protocol"] = p->second.common(); // 0: none
+				b["system"] = p->second.system;
 				b["features"] = Json::Value(Json::arrayValue);
 				for (const auto &f : p->second.features)
 					b["features"].append(f);
@@ -1100,6 +1107,8 @@ private:
 			c["name"] = settings_["clients"][id].get("name", id).asString();
 			auto p = peers_.find(id);
 			c["online"] = p != peers_.end() && p->second.online();
+			if (p != peers_.end())
+				c["system"] = p->second.system;
 			Json::Value used(Json::arrayValue);
 			for (const auto &kv : leases_)
 				if (kv.second->from == id)

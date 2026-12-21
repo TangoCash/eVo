@@ -17,6 +17,11 @@ import { t } from '../../lib/i18n';
 
 const STATE: Record<string, string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
 
+/** "name (evo)", "name (neutrino)" */
+export function boxLabel(b: { name: string; system?: string }) {
+	return b.system ? `${b.name} (${b.system})` : b.name;
+}
+
 export function boxHint(b: TunerShareBox) {
 	if (!b.online) return t('nicht im Netz');
 	const parts = [b.model, b.address].filter(Boolean) as string[];
@@ -89,7 +94,7 @@ export function TunerShareSettings() {
 									key={b.id}
 									id={`ts-box-${b.id}`}
 									icon={MonitorSmartphone}
-									label={b.name}
+									label={boxLabel(b)}
 									hint={boxHint(b)}
 									value={<Badge kind={b.paired ? (b.use ? 'ok' : 'plain') : 'plain'}>{b.paired ? (b.use ? t('wird genutzt') : t('gekoppelt')) : b.pinWanted ? t('PIN eingeben') : t('nicht gekoppelt')}</Badge>}
 									chevron
@@ -105,7 +110,7 @@ export function TunerShareSettings() {
 										key={c.id}
 										id={`ts-client-${c.id}`}
 										icon={Link2}
-										label={c.name}
+										label={boxLabel(c)}
 										hint={c.tuners.length ? t('nutzt Tuner {list}', { list: c.tuners.map((n) => String.fromCharCode(65 + n)).join(', ') }) : c.online ? t('im Netz') : t('nicht im Netz')}
 										value={<span className="dim">{t('OK: Zugang entziehen')}</span>}
 										onOk={() => setRevoke(c)}

@@ -29,7 +29,8 @@ evo boxes in the home network lend each other their tuners.
   driver (`/dev/misc/vtunerN`), so decoders, recordings, picture in
   picture and the softcam treat it like an own tuner. The infobar names
   the box.
-- **Settings**: share tuners on/off, which tuners, use other boxes'
+- **Settings**: the boxes are listed as "name (evo)" or "name (neutrino)";
+  share tuners on/off, which tuners, use other boxes'
   tuners on/off, the name in the network; per paired box: use it or not,
   unpair; boxes that use this one: revoke access.
 - A box without virtual tuners in its driver lends its tuners but does
@@ -69,12 +70,14 @@ packets from private IPv4 addresses count, the address is the packet's
 source. A box silent for 15 s is gone.
 
 ```json
-{"evo":"tunershare","v":1,"vmin":1,"features":[],"id":"<16 hex>","name":"hd51",
+{"evo":"tunershare","v":1,"vmin":1,"features":[],"system":"evo","id":"<16 hex>","name":"hd51",
  "model":"hd51","version":"26.12.91","api":8090,"stream":8096,"share":true,
  "tuners":[{"tuner":1,"name":"Tuner B · DVB-S2","types":["DVB-S2"],"satellites":[192,130],"free":true}]}
 ```
 
-`id` stays the same for a box; `api` is the port of the lease call,
+`system`: the receiver software, `"evo"` or `"neutrino"` (optional; a
+reader without it takes neutrino when `version` starts with "neutrino",
+else evo). `id` stays the same for a box; `api` is the port of the lease call,
 `stream` the TCP port below; `tuners` lists only offered tuners (empty
 when `share` is false); `free`: not in use by the box itself.
 

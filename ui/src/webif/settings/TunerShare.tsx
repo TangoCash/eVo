@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import type { TunerShareStatus } from '../../api/types';
 import { t } from '../../lib/i18n';
-import { boxHint } from '../../screens/settings/TunerShare';
+import { boxHint, boxLabel } from '../../screens/settings/TunerShare';
 import { Card, Field, Loading, TextField, ToggleField, useLoad, type SP } from './common';
 
 const STATE: Record<string, string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
@@ -40,7 +40,7 @@ export function TunerShareSection({ api, notify, fail }: SP) {
 			</Card>
 			<Card title={t('Boxen im Heimnetz')} note={s.boxes.length ? undefined : t('Noch keine andere evo-Box gefunden. Die Boxen melden sich alle 5 Sekunden im Heimnetz.')} wide>
 				{s.boxes.map((b) => (
-					<Field key={b.id} label={b.name} hint={boxHint(b)}>
+					<Field key={b.id} label={boxLabel(b)} hint={boxHint(b)}>
 						{b.paired ? (
 							<div className="wi-row">
 								<label>
@@ -66,7 +66,7 @@ export function TunerShareSection({ api, notify, fail }: SP) {
 			{(s.clients.length > 0 || s.pairRequests.length > 0) && (
 				<Card title={t('Boxen, die diese Box nutzen')} note={s.pairRequests.length ? t('Kopplungsanfrage von {names}: die PIN steht als Nachricht auf dem Fernseher.', { names: s.pairRequests.map((r) => r.name).join(', ') }) : undefined}>
 					{s.clients.map((c) => (
-						<Field key={c.id} label={c.name} hint={c.tuners.length ? t('nutzt Tuner {list}', { list: c.tuners.map((n) => String.fromCharCode(65 + n)).join(', ') }) : c.online ? t('im Netz') : t('nicht im Netz')}>
+						<Field key={c.id} label={boxLabel(c)} hint={c.tuners.length ? t('nutzt Tuner {list}', { list: c.tuners.map((n) => String.fromCharCode(65 + n)).join(', ') }) : c.online ? t('im Netz') : t('nicht im Netz')}>
 							<button className="small danger" onClick={() => confirm(t('Zugang entziehen?')) && run(() => api.revokeClient(c.id))}>
 								{t('Zugang entziehen')}
 							</button>
