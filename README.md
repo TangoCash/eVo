@@ -40,7 +40,7 @@ Module anbieten.
 **Oberfläche**
 - Fernbedienung und Tastatur, Hilfe an jeder Stelle (HELP)
 - Deutsch und Englisch, sieben Farbschemata, Schriftgrößen
-- HbbTV-Anwendungen auf ROT, Logins bleiben gespeichert
+- HbbTV-Anwendungen auf ROT, Logins bleiben gespeichert, das TV-Bild im Fenster der Startseite
 - Film- und Serieninfos von TMDB und TheTVDB, Senderlogos, Wetter
 
 **Box**
@@ -102,7 +102,7 @@ feature is a module; the interface shows what the installed modules offer.
 **Interface**
 - remote control and keyboard, help on every screen (HELP)
 - German and English, seven colour themes, text sizes
-- HbbTV applications on RED, logins are kept
+- HbbTV applications on RED, logins are kept, live TV in the start page's TV window
 - film and series info from TMDB and TheTVDB, channel logos, weather
 
 **Box**
