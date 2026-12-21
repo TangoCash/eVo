@@ -103,7 +103,9 @@ std::string ipText(uint32_t hostOrder)
 struct Peer {
 	std::string id, name, model, version, address;
 	int api = 8090, stream = ts::STREAM_PORT;
+	int protocol = ts::PROTOCOL;
 	bool share = false;
+	bool compatible() const { return protocol == ts::PROTOCOL; }
 	Json::Value tuners; // the heartbeat's
 	Clock::time_point seen;
 	bool online() const { return Clock::now() - seen < std::chrono::seconds(ts::GONE_SECONDS); }
@@ -508,7 +510,7 @@ private:
 	{
 		Json::Value j;
 		j["evo"] = "tunershare";
-		j["v"] = 1;
+		j["v"] = ts::PROTOCOL;
 		Json::Value tuners(Json::arrayValue);
 		std::vector<evo::services::TunerInfo> info = tuners_->tunerInfo(); // dvb: not under m_
 		{
@@ -563,7 +565,7 @@ private:
 		if (!ts::privateIPv4(from))
 			return;
 		Json::Value j;
-		if (!ts::parseJson(msg, j) || !j.isObject() || j.get("evo", "").asString() != "tunershare" || j.get("v", 0).asInt() != 1)
+		if (!ts::parseJson(msg, j) || !j.isObject() || j.get("evo", "").asString() != "tunershare" || !j["v"].isInt())
 			return;
 		std::string id = j.get("id", "").asString();
 		if (id.empty() || id == selfId_ || id.size() > 32)
@@ -575,6 +577,7 @@ private:
 		p.name = j.get("name", "").asString().substr(0, 60);
 		p.model = j.get("model", "").asString().substr(0, 30);
 		p.version = j.get("version", "").asString().substr(0, 30);
+		p.protocol = j["v"].asInt();
 		p.address = ipText(from); // where it came from, not what it says
 		p.api = j.get("api", 8090).asInt();
 		p.stream = j.get("stream", ts::STREAM_PORT).asInt();
@@ -597,7 +600,7 @@ private:
 			return out;
 		for (const auto &kv : peers_) {
 			const Peer &p = kv.second;
-			if (!p.online() || !p.share || !tokens_.count(p.id) || !settings_["boxes"][p.id].get("use", true).asBool())
+			if (!p.online() || !p.compatible() || !p.share || !tokens_.count(p.id) || !settings_["boxes"][p.id].get("use", true).asBool())
 				continue;
 			for (const auto &t : p.tuners) {
 				RemoteTuner r;
@@ -860,6 +863,9 @@ private:
 			deleteToken(oldToken);
 		Json::Value body;
 		body["name"] = ("Tuner-Sharing: " + name).substr(0, 60);
+		// the other box may lease tuners with it, nothing else
+		body["routes"].append("POST /api/tunershare/lease");
+		body["routes"].append("DELETE /api/tunershare/lease/*");
 		evo::net::FetchOptions o;
 		o.post = true;
 		o.postBody = ts::compactJson(body);
@@ -1035,6 +1041,11 @@ private:
 			if (p != peers_.end()) {
 				b["model"] = p->second.model;
 				b["version"] = p->second.version;
+				b["compatible"] = p->second.compatible();
+				// which one needs an update: "this" (the other speaks a newer
+				// protocol) or "other"
+				if (!p->second.compatible())
+					b["update"] = p->second.protocol > ts::PROTOCOL ? "this" : "other";
 				b["address"] = p->second.address;
 				b["share"] = p->second.share;
 				b["lastSeen"] = (Json::Int64)std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - p->second.seen).count();
@@ -1117,6 +1128,10 @@ private:
 			Peer p;
 			if (!peerOf(r.params.at("id"), p))
 				return Response::error(404, "no-such-box", "Box nicht im Netz");
+			if (!p.compatible())
+				return Response::error(409, "incompatible", p.protocol > ts::PROTOCOL
+										    ? "Diese Box braucht ein Update, um die Tuner von " + p.name + " zu nutzen"
+										    : p.name + " braucht ein Update für das Tuner-Sharing mit dieser Box");
 			Json::Value q, a;
 			q["id"] = selfId_;
 			q["name"] = selfName();

@@ -103,12 +103,15 @@ private:
 class Access {
 public:
 	explicit Access(std::string file);
-	/** true when it is one of the tokens (no early exit on a mismatch) */
-	bool validToken(const char *token) const;
-	/** [{id, name, created, hint}] — never the tokens themselves */
+	/** true when it is one of the tokens (no early exit on a mismatch);
+	 *  `routes`: what it may call ("METHOD /api/path" patterns, * for a
+	 *  segment), empty for everything */
+	bool validToken(const char *token, std::vector<std::string> *routes = nullptr) const;
+	/** [{id, name, created, hint, routes?}] — never the tokens themselves */
 	Json::Value tokens() const;
-	/** a new token; null on failure; {id, name, created, token} */
-	Json::Value createToken(const std::string &name);
+	/** a new token; null on failure; {id, name, created, token, routes?};
+	 *  `routes` (patterns as above) limits it to those calls */
+	Json::Value createToken(const std::string &name, const std::vector<std::string> &routes = {});
 	bool removeToken(const std::string &id);
 
 	/** a session id for the right user and password, else "" */

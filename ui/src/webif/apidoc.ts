@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time, remote-tuners, remote-tuner-lost, share-lost).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
@@ -69,9 +69,12 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'POST /api/tokens': {
 		summary: 'Create an API token.',
-		body: { name: 'string, required, up to 60 characters' },
-		answer: '201 { id, token, name, created }',
-		note: 'The token is shown only in this answer. Tokens give access to port 8090 from off the box (Bearer header, evo_token cookie or ?token=).',
+		body: {
+			name: 'string, required, up to 60 characters',
+			routes: 'string[], optional, 1 to 20: the only calls the token may make, "METHOD /api/path" (* for one path segment), e.g. "POST /api/tunershare/lease"',
+		},
+		answer: '201 { id, token, name, created, routes? }; 400 bad routes',
+		note: 'The token is shown only in this answer. Tokens give access to port 8090 from off the box (Bearer header, evo_token cookie or ?token=); one with routes gets 403 "token-scope" for every other call. Pairing (tuner sharing) makes such a token.',
 	},
 	'DELETE /api/tokens/{id}': {
 		summary: 'Revoke an API token.',
@@ -423,7 +426,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/tunershare': {
 		summary: 'Tuner sharing: this box, its tuners and which it offers, the boxes in the LAN (heartbeat), paired boxes, boxes that use this one, pairing requests.',
 		answer: 'TunerShareStatus',
-		note: 'Boxes announce themselves by UDP broadcast on port 8095 every 5 s and are gone after 15 s without one; only private IPv4 addresses (LAN). Tokens and PINs are never in the answer.',
+		note: 'Boxes announce themselves by UDP broadcast on port 8095 every 5 s and are gone after 15 s without one; only private IPv4 addresses (LAN). Tokens and PINs are never in the answer. A box with another protocol version has compatible: false and update: "this" | "other" (which box needs an update); it is neither used nor paired (pair: 409 incompatible).',
 	},
 	'PUT /api/tunershare': {
 		summary: 'Tuner sharing settings.',

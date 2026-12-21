@@ -319,12 +319,19 @@ Access::Access(std::string file) : file_(std::move(file))
 
 bool Access::save() const { return writeJson(file_, data_, 0600); }
 
-bool Access::validToken(const char *given) const
+bool Access::validToken(const char *given, std::vector<std::string> *routes) const
 {
 	std::lock_guard<std::mutex> l(m_);
 	bool found = false;
 	for (const auto &t : data_["tokens"])
-		found |= sameSecret(given, t["token"].asString());
+		if (sameSecret(given, t["token"].asString()) && !found) {
+			found = true;
+			if (routes) {
+				routes->clear();
+				for (const auto &r : t["routes"])
+					routes->push_back(r.asString());
+			}
+		}
 	return found;
 }
 
@@ -340,18 +347,22 @@ Json::Value Access::tokens() const
 		// the last four digits, to tell them apart
 		std::string tok = t["token"].asString();
 		e["hint"] = tok.size() > 4 ? tok.substr(tok.size() - 4) : "";
+		if (t.isMember("routes"))
+			e["routes"] = t["routes"];
 		out.append(e);
 	}
 	return out;
 }
 
-Json::Value Access::createToken(const std::string &name)
+Json::Value Access::createToken(const std::string &name, const std::vector<std::string> &routes)
 {
 	Json::Value t;
 	t["id"] = randomHex(4);
 	t["token"] = randomHex(24);
 	t["name"] = name;
 	t["created"] = (Json::Int64)time(nullptr);
+	for (const auto &r : routes)
+		t["routes"].append(r);
 	if (t["id"].asString().empty() || t["token"].asString().empty())
 		return Json::Value();
 	std::lock_guard<std::mutex> l(m_);
@@ -472,7 +483,19 @@ void Access::addRoutes(RouteTable &routes)
 		std::string name = r.body.get("name", "").asString();
 		if (name.empty() || name.size() > 60)
 			return Response::error(400, "bad-name", "Name fehlt oder ist zu lang");
-		Json::Value t = createToken(name);
+		// routes: only these calls ("POST /api/tunershare/lease", * for a segment)
+		std::vector<std::string> routes;
+		const Json::Value &rs = r.body["routes"];
+		if (!rs.isNull() && (!rs.isArray() || rs.empty() || rs.size() > 20))
+			return Response::error(400, "bad-routes", "routes: 1 bis 20 Einträge \"METHODE /api/…\"");
+		for (const auto &e : rs) {
+			std::string s = e.isString() ? e.asString() : "";
+			size_t sp = s.find(' ');
+			if (s.size() > 100 || sp == std::string::npos || s.compare(sp + 1, 5, "/api/") != 0)
+				return Response::error(400, "bad-routes", "routes: \"METHODE /api/…\"");
+			routes.push_back(s);
+		}
+		Json::Value t = createToken(name, routes);
 		if (t.isNull())
 			return Response::error(500, "not-saved", "api.secret.json nicht geschrieben");
 		return Response::json(t, 201);

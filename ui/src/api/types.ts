@@ -433,6 +433,10 @@ export interface TunerShareBox {
 	model?: string;
 	version?: string;
 	address?: string;
+	/** speaks this box's version of the protocol (else neither used nor paired) */
+	compatible?: boolean;
+	/** not compatible: which box needs an update */
+	update?: 'this' | 'other';
 	/** it offers tuners */
 	share?: boolean;
 	/** seconds since its last heartbeat */

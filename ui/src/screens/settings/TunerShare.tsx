@@ -20,6 +20,7 @@ const STATE: Record<string, string> = { idle: 'frei', live: 'Live-TV', recording
 export function boxHint(b: TunerShareBox) {
 	if (!b.online) return t('nicht im Netz');
 	const parts = [b.model, b.address].filter(Boolean) as string[];
+	if (b.compatible === false) return [...parts, b.update === 'this' ? t('diese Box braucht ein Update') : t('{name} braucht ein Update', { name: b.name })].join(' · ');
 	const n = b.tuners?.length ?? 0;
 	parts.push(b.share ? (n === 1 ? t('1 Tuner freigegeben') : t('{n} Tuner freigegeben', { n })) : t('gibt keine Tuner frei'));
 	const used = b.tuners?.filter((x) => x.inUse).length ?? 0;

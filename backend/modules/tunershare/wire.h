@@ -24,6 +24,9 @@
 namespace evo {
 namespace tunershare {
 
+/** the protocol's version ("v" of the heartbeat): boxes with another one
+ *  are listed, but neither used nor paired */
+constexpr int PROTOCOL = 1;
 constexpr int HEARTBEAT_PORT = 8095;
 constexpr int STREAM_PORT = 8096;
 constexpr int HEARTBEAT_SECONDS = 5;

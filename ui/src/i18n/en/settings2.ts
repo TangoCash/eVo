@@ -309,6 +309,8 @@ const en: Record<string, string> = {
 	'1 Tuner freigegeben': '1 tuner shared',
 	'{n} Tuner freigegeben': '{n} tuners shared',
 	'gibt keine Tuner frei': 'shares no tuners',
+	'diese Box braucht ein Update': 'this box needs an update',
+	'{name} braucht ein Update': '{name} needs an update',
 	'{n} in Benutzung': '{n} in use',
 	'wird genutzt': 'in use',
 	'gekoppelt': 'paired',

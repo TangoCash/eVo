@@ -189,17 +189,19 @@ bool fromLoopback(MHD_Connection *c)
 	return false;
 }
 
-/* 0: allowed; 1: allowed through ?token= (set the cookie); -1: refused */
-int checkToken(MHD_Connection *c, const Access &access)
+/* 0: allowed; 1: allowed through ?token= (set the cookie); -1: refused;
+ * routes: what the token may call (empty: everything) */
+int checkToken(MHD_Connection *c, const Access &access, std::vector<std::string> &routes)
 {
+	routes.clear();
 	if (fromLoopback(c))
 		return 0;
 	const char *auth = MHD_lookup_connection_value(c, MHD_HEADER_KIND, MHD_HTTP_HEADER_AUTHORIZATION);
-	if (auth && !strncmp(auth, "Bearer ", 7) && access.validToken(auth + 7))
+	if (auth && !strncmp(auth, "Bearer ", 7) && access.validToken(auth + 7, &routes))
 		return 0;
-	if (access.validToken(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, "evo_token")))
+	if (access.validToken(MHD_lookup_connection_value(c, MHD_COOKIE_KIND, "evo_token"), &routes))
 		return 0;
-	if (access.validToken(MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "token")))
+	if (access.validToken(MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "token"), &routes))
 		return 1;
 	return -1;
 }
@@ -298,9 +300,16 @@ MHD_Result onRequest(void *cls, MHD_Connection *c, const char *url, const char *
 
 	// port 8090: off the box only with a token
 	if (o.access && o.tokenOffBox) {
-		int tok = checkToken(c, *o.access);
+		std::vector<std::string> routes;
+		int tok = checkToken(c, *o.access, routes);
 		if (tok < 0)
 			return sendJson(c, 401, Response::error(401, "token", "Zugang nur mit Token").body);
+		// a token for some calls only (another box's tuner sharing)
+		std::string want = m + " " + path;
+		if (!routes.empty() && !std::any_of(routes.begin(), routes.end(), [&](const std::string &a) {
+			    return fnmatch(a.c_str(), want.c_str(), FNM_PATHNAME) == 0;
+		    }))
+			return sendJson(c, 403, Response::error(403, "token-scope", "Dieses Token erlaubt das nicht").body);
 		if (tok == 1 && !api) {
 			// a page opened with ?token=: its files, images and calls go on with the cookie
 			const char *t = MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "token");
