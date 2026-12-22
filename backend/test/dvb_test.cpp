@@ -164,6 +164,23 @@ static void testPsi()
 		if (s.pid == 0x20c && s.kind == dvb::PmtStream::Kind::Teletext) ttx++;
 	}
 	CHECK(ac3 == 1 && ttx == 1);
+	// AC3 preferred: within the language only
+	a = pmt.audio({"deu"}, true);
+	CHECK(a && a->pid == 0x206 && a->decoderType == 0);
+	a = pmt.audio({"eng"}, true); // no such language: the first one's
+	CHECK(a && a->pid == 0x206);
+	for (auto &s : pmt.streams)
+		if (s.pid == 0x206)
+			s.language = "eng";
+	a = pmt.audio({"deu"}, true);
+	CHECK(a && a->pid == 0x200);
+	for (auto &s : pmt.streams)
+		if (s.pid == 0x206) {
+			s.language = "deu";
+			s.audioDescription = true;
+		}
+	a = pmt.audio({"deu"}, true);
+	CHECK(a && a->pid == 0x200);
 }
 
 /** a section with its length filled in and four bytes of (unchecked) CRC */

@@ -28,8 +28,9 @@ struct Pmt {
 	std::vector<PmtStream> streams;
 	/** first video stream, or nullptr (radio) */
 	const PmtStream *video() const;
-	/** preferred audio: first in `languages` (ISO 639-2), else the first */
-	const PmtStream *audio(const std::vector<std::string> &languages = {}) const;
+	/** preferred audio: first in `languages` (ISO 639-2), else the first;
+	 *  with `preferAc3` the AC3 or E-AC3 stream of that language, if any */
+	const PmtStream *audio(const std::vector<std::string> &languages = {}, bool preferAc3 = false) const;
 };
 
 /** PMT PID of `sid` from a PAT section; 0 when not listed */

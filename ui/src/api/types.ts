@@ -515,6 +515,8 @@ export interface SystemSettings {
 	aspectMode: 'letterbox' | 'panscan' | 'bestfit' | 'fill';
 	audioDigital: 'pcm' | 'passthrough';
 	audioLanguage: string;
+	/** the AC3 or E-AC3 track before the others of the same language */
+	preferAc3?: boolean;
 	subtitleLanguage: string;
 	infobarSeconds: number;
 	zapDigitsSeconds: number;

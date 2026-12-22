@@ -31,6 +31,7 @@
 //   GET /settings/system lists the modes to offer ("resolutions"), each
 //   marked when the TV reports it (videomode_preferred, monitor_modes)
 #include "module.h"
+#include "evo/services/soundprefs.h"
 
 #include "demux.h"
 #include "eit.h"
@@ -107,7 +108,7 @@ bool clockSynced()
 	return r != -1 && r != TIME_ERROR && !(tx.status & STA_UNSYNC);
 }
 
-class SystemModule : public evo::Module {
+class SystemModule : public evo::Module, public evo::services::SoundPrefs {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -160,11 +161,36 @@ public:
 				ctx.log().info("Videomodus " + before + " -> " + after);
 		}
 		routes(ctx.http());
+		ctx.services().provide<evo::services::SoundPrefs>("sound-prefs", this);
 		running_ = true;
 		worker_ = std::thread([this] { runTime(); });
 		modeWorker_ = std::thread([this] { runMode(); });
 		sleepWorker_ = std::thread([this] { runSleep(); });
 		return true;
+	}
+
+	std::vector<std::string> audioLanguages() override
+	{
+		std::string l;
+		{
+			std::lock_guard<std::mutex> g(m_);
+			l = settings_.get("audioLanguage", "deu").asString();
+		}
+		// bibliographic and terminological codes; the original sound as the
+		// broadcasters mark it
+		if (l == "deu")
+			return {"deu", "ger"};
+		if (l == "fra")
+			return {"fra", "fre"};
+		if (l == "orig")
+			return {"qaa", "ori", "org", "mul"};
+		return {l};
+	}
+
+	bool preferAc3() override
+	{
+		std::lock_guard<std::mutex> g(m_);
+		return settings_.get("preferAc3", false).asBool();
 	}
 
 	void stop() override
@@ -616,7 +642,7 @@ private:
 				for (const char *k : {"infobarSeconds", "zapDigitsSeconds"})
 					if (r.body.isMember(k) && r.body[k].isInt())
 						settings_[k] = r.body[k];
-				for (const char *k : {"timeFromBroadcast", "autoFrameRate"})
+				for (const char *k : {"timeFromBroadcast", "autoFrameRate", "preferAc3"})
 					if (r.body.isMember(k) && r.body[k].isBool())
 						settings_[k] = r.body[k];
 				ctx_->settings().save(settings_);
@@ -629,6 +655,8 @@ private:
 			}
 			if (!modeEvent.isNull())
 				ctx_->events().publish("videomode", modeEvent);
+			if (r.body.isMember("audioLanguage") || r.body.isMember("preferAc3"))
+				ctx_->events().publish("sound-prefs", Json::Value(Json::objectValue));
 			return Response::json(settingsJson());
 		});
 	}
@@ -644,6 +672,7 @@ private:
 		j["aspectMode"] = settings_.get("aspectMode", "letterbox");
 		j["audioDigital"] = settings_.get("audioDigital", "passthrough");
 		j["audioLanguage"] = settings_.get("audioLanguage", "deu");
+		j["preferAc3"] = settings_.get("preferAc3", false);
 		j["subtitleLanguage"] = settings_.get("subtitleLanguage", "off");
 		j["infobarSeconds"] = settings_.get("infobarSeconds", 5);
 		j["zapDigitsSeconds"] = settings_.get("zapDigitsSeconds", 2);

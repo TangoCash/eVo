@@ -91,6 +91,7 @@ export function PictureSoundSection(p: SP) {
 					/>
 				)}
 				<SelectField label={t('Bevorzugte Tonspur')} value={s.audioLanguage} options={LANGS.map((o) => ({ ...o, label: t(o.label) }))} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
+				<ToggleField label={t('AC3 bevorzugen')} hint={t('wenn ein Sender oder Film in der gewählten Sprache auch AC3 oder E-AC3 (Dolby Digital) hat')} value={!!s.preferAc3} onChange={(preferAc3) => sys.patch({ preferAc3 })} />
 				<SelectField label={t('Untertitel')} value={s.subtitleLanguage} options={[{ value: 'off', label: t('Aus') }, ...LANGS.filter((l) => l.value !== 'orig').map((o) => ({ ...o, label: t(o.label) }))]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
 			</Card>
 			{has('pip') && <PipCard {...p} />}

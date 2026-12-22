@@ -11,6 +11,8 @@
 - **Automatic frame rate** during playback (optional): the mode follows
   the film's rate.
 - **Time** from the broadcast when the clock is not set by NTP.
+- **Sound**: the preferred audio language and "AC3 bevorzugen" (the AC3 or
+  E-AC3 track of that language, for live TV and playback).
 - **Language** of the interface.
 - Restart, reboot, power off, "Zu Neutrino wechseln" (Settings → System).
 - Settings → Info: device, storage, evo version, modules.

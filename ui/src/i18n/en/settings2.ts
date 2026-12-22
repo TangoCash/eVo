@@ -50,6 +50,8 @@ const en: Record<string, string> = {
 	'Durchreichen: AC3/E-AC3 geht unverändert an den AV-Receiver': 'Passthrough: AC3/E-AC3 goes unchanged to the AV receiver',
 	'Durchreichen': 'Passthrough',
 	'Bevorzugte Tonspur': 'Preferred audio track',
+	'AC3 bevorzugen': 'Prefer AC3',
+	'wenn ein Sender oder Film in der gewählten Sprache auch AC3 oder E-AC3 (Dolby Digital) hat': 'when a channel or film also has AC3 or E-AC3 (Dolby Digital) in the chosen language',
 	'Untertitel': 'Subtitles',
 	'Aus': 'Off',
 	'Deutsch': 'German',

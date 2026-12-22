@@ -747,6 +747,12 @@ passthrough and the volume keys go to the television or AV receiver (service
 `volume-keys` of the cec module). Else the box's own volume applies; muting
 always does. The level is set again on the events `stbproc` and `cec`.
 
+**Track** (service `sound-prefs` of the system module: audioLanguage,
+preferAc3): the dvb module takes the language's track at a zap, with
+preferAc3 its AC3 or E-AC3 one, and follows a change at once (event
+`sound-prefs`); its own `audioLanguages` in dvb.json goes first. A playback
+switches after its start to the AC3 track of the language libeplayer3 took.
+
 A watcher thread (300 ms) notices the end of the file and applies the start
 position (resume) once the playback runs, as cPlayback's `init_jump` does.
 Event `playback` `{active, kind, title, ref, reason, position, duration}`

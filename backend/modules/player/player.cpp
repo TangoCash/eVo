@@ -31,6 +31,7 @@
 #include "spectrum.h"
 #include "evo/services/av.h"
 #include "evo/services/playback.h"
+#include "evo/services/soundprefs.h"
 #include "evo/services/volumekeys.h"
 
 #include <algorithm>
@@ -212,6 +213,7 @@ public:
 				pausedOnce_ = false;
 				pendingSeek_ = std::max<int64_t>(0, r.startSeconds);
 				startedAt_ = std::chrono::steady_clock::now();
+				preferAc3Locked();
 				codedOfPlaybackLocked();
 				applyLevelLocked();
 			} else
@@ -393,6 +395,34 @@ private:
 		for (const auto &t : ep_.audioTracks(cur))
 			if (t.id == cur)
 				coded_ = evo::player::codedOf(t.codec);
+	}
+
+	/** m_ held: at the start, the AC3 or E-AC3 track of the same language
+	 *  as the one libeplayer3 took, if the user prefers it */
+	void preferAc3Locked()
+	{
+		using evo::player::Coded;
+		auto *p = ctx_->services().get<evo::services::SoundPrefs>("sound-prefs");
+		if (!p || !p->preferAc3())
+			return;
+		auto dolby = [](const evo::player::Track &t) {
+			Coded c = evo::player::codedOf(t.codec);
+			return c == Coded::Ac3 || c == Coded::Ac3Plus;
+		};
+		int cur = 0;
+		auto tracks = ep_.audioTracks(cur);
+		for (const auto &now : tracks) {
+			if (now.id != cur)
+				continue;
+			// DTS stays: it is no lesser track
+			if (evo::player::codedOf(now.codec) != Coded::None)
+				return;
+			for (const auto &t : tracks)
+				if (dolby(t) && t.language == now.language) {
+					ep_.selectAudio(t.id);
+					return;
+				}
+		}
 	}
 
 	/** ends a running playback; event "playback" (outside m_) */

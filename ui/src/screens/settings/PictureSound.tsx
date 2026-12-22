@@ -1,5 +1,5 @@
 /* Bild & Ton: video output, picture format, audio and subtitle defaults. */
-import { AudioLines, Captions, Cpu, Film, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
+import { AudioLines, AudioWaveform, Captions, Cpu, Film, RotateCcw, SlidersHorizontal, Languages, Monitor, MonitorOff, MonitorUp, PictureInPicture2, Power, Proportions, Ratio, Scaling, Tv, Volume2 } from 'lucide-react';
 import type { CecSettings, PipPosition, PipSize, StbProcItem, StbProcSettings, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -91,6 +91,7 @@ export function PictureSoundSettings() {
 								/>
 							)}
 							<Select id="av-alang" icon={Languages} label={t('Bevorzugte Tonspur')} value={s.audioLanguage} options={AUDIO_LANGS.map((o) => ({ ...o, label: t(o.label) }))} onChange={(audioLanguage) => sys.patch({ audioLanguage })} />
+							<Toggle id="av-ac3" icon={AudioWaveform} label={t('AC3 bevorzugen')} hint={t('wenn ein Sender oder Film in der gewählten Sprache auch AC3 oder E-AC3 (Dolby Digital) hat')} value={!!s.preferAc3} onChange={(preferAc3) => sys.patch({ preferAc3 })} />
 							<Select id="av-sub" icon={Captions} label={t('Untertitel')} value={s.subtitleLanguage} options={[{ value: 'off', label: t('Aus') }, ...AUDIO_LANGS.filter((l) => l.value !== 'orig').map((o) => ({ ...o, label: t(o.label) }))]} onChange={(subtitleLanguage) => sys.patch({ subtitleLanguage })} />
 						</SGroup>
 

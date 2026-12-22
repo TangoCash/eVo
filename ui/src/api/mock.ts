@@ -601,6 +601,7 @@ let system: SystemSettings = {
 	aspectMode: 'letterbox',
 	audioDigital: 'passthrough',
 	audioLanguage: 'deu',
+	preferAc3: false,
 	subtitleLanguage: 'off',
 	infobarSeconds: 5,
 	zapDigitsSeconds: 2,

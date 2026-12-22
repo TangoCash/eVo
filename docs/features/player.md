@@ -7,6 +7,8 @@
 - Volume and mute. AC3, E-AC3 or DTS passed through undecoded goes out at
   full level (its volume is the TV's or AV receiver's); with passthrough on
   and the volume keys sent there by HDMI-CEC, all sound does.
+- Files and recordings start with the AC3 track of their language when
+  "AC3 bevorzugen" is on.
 - The video window for the home preview.
 - On HiSilicon boxes software-decoded audio (FLAC, Vorbis, Opus, WAV) goes
   out through ALSA.

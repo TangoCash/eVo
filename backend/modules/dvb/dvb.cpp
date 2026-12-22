@@ -54,6 +54,7 @@
 #include "evo/services/channels.h"
 #include "evo/services/playback.h"
 #include "evo/services/remotetuners.h"
+#include "evo/services/soundprefs.h"
 #include "evo/services/tuners.h"
 
 #include <algorithm>
@@ -247,6 +248,12 @@ public:
 			wcv_.notify_all();
 		});
 
+		soundToken_ = ctx.events().subscribe("sound-prefs", [this](const Json::Value &) {
+			std::lock_guard<std::mutex> l(wm_);
+			soundWanted_ = true;
+			wcv_.notify_all();
+		});
+
 		worker_ = std::thread([this] { run(); });
 		return true;
 	}
@@ -268,6 +275,7 @@ public:
 		ctx_->events().unsubscribe(zapRequestToken_);
 		ctx_->events().unsubscribe(remoteToken_);
 		ctx_->events().unsubscribe(remoteLostToken_);
+		ctx_->events().unsubscribe(soundToken_);
 		std::lock_guard<std::mutex> l(zap_);
 		av_->stopAv();
 		pmtFilter_.close();
@@ -311,6 +319,8 @@ private:
 	bool quit_ = false;
 	evo::Events::Token standbyToken_ = 0;
 	int standbyWanted_ = -1; // under wm_: -1 nothing to do, 0 wake, 1 standby
+	bool soundWanted_ = false; // under wm_: the audio track preference changed
+	int soundToken_ = 0;
 	bool rezapWanted_ = false; // under wm_: a playback ended
 	evo::Events::Token playbackToken_ = 0;
 	std::string zapWanted_; // under wm_: channel id (event zap-request)
@@ -371,6 +381,8 @@ private:
 			rezapWanted_ = false;
 			std::string zapId;
 			zapId.swap(zapWanted_);
+			bool sound = soundWanted_;
+			soundWanted_ = false;
 			bool sync = remoteSync_;
 			remoteSync_ = false;
 			std::vector<std::string> lost;
@@ -393,6 +405,8 @@ private:
 					zapTo(zc, err);
 			} else if (rezap || rezapLost || retryDue())
 				zapAgain();
+			if (sound)
+				applySoundPrefs();
 			Json::Value s, video;
 			{
 				std::lock_guard<std::mutex> z(zap_);
@@ -1206,7 +1220,7 @@ private:
 			s.videoPid = v->pid;
 			s.videoType = v->decoderType;
 		}
-		const auto *a = pmt_.audio(languages());
+		const auto *a = preferredAudio();
 		if (a) {
 			s.audioPid = a->pid;
 			s.audioType = a->decoderType;
@@ -1311,11 +1325,37 @@ private:
 		ctx_->events().publish("zap", e);
 	}
 
+	evo::services::SoundPrefs *soundPrefs() { return ctx_->services().get<evo::services::SoundPrefs>("sound-prefs"); }
+
+	/** the track of the running service the user wants (Picture & sound) */
+	const evo::dvb::PmtStream *preferredAudio()
+	{
+		auto *p = soundPrefs();
+		return pmt_.audio(languages(), p && p->preferAc3());
+	}
+
+	/** the preference changed: live TV follows at once */
+	void applySoundPrefs()
+	{
+		std::lock_guard<std::mutex> l(zap_);
+		if (standby_ || liveTuner_ < 0 || playbackActive())
+			return;
+		const auto *a = preferredAudio();
+		int i = a ? audioIndexOf(a->pid) : audioIndex_;
+		if (i == audioIndex_)
+			return;
+		if (av_->switchAudio(a->pid, a->decoderType))
+			audioIndex_ = i;
+	}
+
 	std::vector<std::string> languages()
 	{
 		std::vector<std::string> l;
 		for (const auto &v : settings_["audioLanguages"])
 			l.push_back(v.asString());
+		if (l.empty())
+			if (auto *p = soundPrefs())
+				l = p->audioLanguages();
 		if (l.empty())
 			l = {"deu", "ger"};
 		return l;

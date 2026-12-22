@@ -28,15 +28,24 @@ const PmtStream *Pmt::video() const
 	return nullptr;
 }
 
-const PmtStream *Pmt::audio(const std::vector<std::string> &languages) const
+const PmtStream *Pmt::audio(const std::vector<std::string> &languages, bool preferAc3) const
 {
+	auto dolby = [](const PmtStream &s) { return s.decoderType == 0 || s.decoderType == 0x22; };
+	auto main = [](const PmtStream &s) { return s.kind == PmtStream::Kind::Audio && !s.audioDescription; };
+	auto best = [&](const PmtStream &found) {
+		if (preferAc3 && !dolby(found))
+			for (const auto &s : streams)
+				if (main(s) && dolby(s) && s.language == found.language)
+					return &s;
+		return &found;
+	};
 	for (const auto &lang : languages)
 		for (const auto &s : streams)
-			if (s.kind == PmtStream::Kind::Audio && !s.audioDescription && s.language == lang)
-				return &s;
+			if (main(s) && s.language == lang)
+				return best(s);
 	for (const auto &s : streams)
-		if (s.kind == PmtStream::Kind::Audio && !s.audioDescription)
-			return &s;
+		if (main(s))
+			return best(s);
 	for (const auto &s : streams)
 		if (s.kind == PmtStream::Kind::Audio)
 			return &s;
