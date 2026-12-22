@@ -419,6 +419,7 @@ private:
 		if (standby_)
 			return;
 		standby_ = true;
+		publishZapping("");
 		av_->stopAv();
 		pmtFilter_.close();
 		if (liveTuner_ >= 0) {
@@ -1143,6 +1144,7 @@ private:
 		if (again && playbackActive())
 			return true;
 		auto t0 = std::chrono::steady_clock::now();
+		publishZapping(c.id);
 		av_->stopAv();
 		current_ = c;
 		haveCurrent_ = true;
@@ -1227,6 +1229,16 @@ private:
 		finishZap("");
 		watchPmt(t.dev.adapter, pmtPid, c.sid);
 		return true;
+	}
+
+	/* "zapping": before anything of the running service goes; "zap" (or, for
+	 * standby, "tuned" without a transponder) ends it. ca-ci keeps its hands
+	 * off /proc/stb/tsmux in between. */
+	void publishZapping(const std::string &channelId)
+	{
+		Json::Value e;
+		e["channelId"] = channelId;
+		ctx_->events().publish("zapping", e);
 	}
 
 	/* "tuned": which demux carries the live transponder, for modules that

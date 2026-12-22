@@ -1330,6 +1330,17 @@ ONLY, ok_descrambling). Another service, live TV ending or the CAM going
 away puts the input back; inputs left on a CI are reset at start.
 Recordings and picture in picture stay with the softcam.
 
+Another box's tuner reaches the slot as `VTUNER<m>`, found by its name in
+`/proc/bus/nim_sockets` (the hd51 driver does not let such a frontend be
+opened). The inputs are set only while no zap runs: dvb publishes
+`zapping` before it takes anything of the running service down, `zap`
+when it is done. The hd51 driver oopses when `ci<n>_input` is set to a
+vtuner whose service is just going.
+
+The interface takes the slot's `routed` over the softcam's word on the
+channel (`lib/store.tsx`): descrambled by the module, and only without a
+picture after 10 s a notice.
+
 API: `GET /api/ca/ci` → `[{slot, present, ready, name?, caids?, routed?,
 mmi?}]`, `POST /api/ca/ci/{slot}/menu|answer|enquiry|close|reset`,
 `GET|PUT /api/settings/ci` {mode}, event `ci` {slots} (also when the CAM

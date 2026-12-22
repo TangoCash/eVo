@@ -30,6 +30,11 @@
 // ci<n>_input = VTUNER<m>; the event "ci-pids" {frontend, caids, ecm} tells
 // tunershare what the CAM needs of it, empty when it needs nothing more.
 //
+// The inputs are never set while a zap runs (from the event "zapping" to
+// "zap"): the hd51 driver oopses when ci<n>_input is set to a vtuner whose
+// service is being torn down. Those events are published by the zap itself,
+// so its start waits here for a write under way.
+//
 // Settings (ca-ci.json): mode "auto" | "always" | "off".
 //
 // API: GET /ca/ci → [{slot, present, ready, name?, caids?, routed?, mmi?}];
@@ -47,11 +52,11 @@
 #include <chrono>
 #include <cstdio>
 #include <ctime>
+#include <fstream>
 #include <functional>
 #include <deque>
 #include <fcntl.h>
 #include <linux/dvb/ca.h>
-#include <linux/dvb/frontend.h>
 #include <memory>
 #include <mutex>
 #include <poll.h>
@@ -115,22 +120,28 @@ void inputBack(int frontend)
 		writeProc(in, std::string(1, (char)('A' + frontend)));
 }
 
-/** the driver's vtuner behind a frontend, by the name tunershare gives it;
- *  -1 for a tuner of this box */
+/** the vtuner behind a frontend that is another box's tuner, -1: an own one.
+ *  By the NIM sockets, as libstb-hal: the hd51 driver does not let such a
+ *  frontend be opened (ENODEV) */
 int vtunerOf(int frontend)
 {
-	int fd = ::open(("/dev/dvb/adapter0/frontend" + std::to_string(frontend)).c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-	if (fd < 0)
-		return -1;
-	dvb_frontend_info fi = {};
-	int n = -1;
-	if (::ioctl(fd, FE_GET_INFO, &fi) == 0) {
-		fi.name[sizeof fi.name - 1] = 0;
-		if (sscanf(fi.name, "evo remote %d", &n) != 1)
-			n = -1;
+	std::ifstream in("/proc/bus/nim_sockets");
+	std::string line;
+	int socket = -1, dev = -1, vtuner = -1;
+	auto here = [&] { return vtuner >= 0 && (dev >= 0 ? dev : socket) == frontend; };
+	while (std::getline(in, line)) {
+		int n;
+		if (sscanf(line.c_str(), "NIM Socket %d:", &n) == 1) {
+			if (here())
+				return vtuner;
+			socket = n;
+			dev = vtuner = -1;
+		} else if (sscanf(line.c_str(), " Name: evo remote %d", &n) == 1)
+			vtuner = n;
+		else if (sscanf(line.c_str(), " Frontend_Device: %d", &n) == 1)
+			dev = n;
 	}
-	::close(fd);
-	return n;
+	return here() ? vtuner : -1;
 }
 
 /** the live service from the "pmt" event */
@@ -284,6 +295,19 @@ public:
 				return;
 			std::lock_guard<std::mutex> l(m_);
 			live_ = Service(); // live TV ended
+			zapping_ = zapping_ && e.get("tuner", -1).asInt() >= 0; // a zap that failed: its "zap" follows; standby: none
+			liveChanged_ = true;
+		});
+		zappingToken_ = ctx.events().subscribe("zapping", [this](const Json::Value &) {
+			std::lock_guard<std::mutex> l(m_);
+			zapping_ = true;
+			live_ = Service(); // "pmt" brings the new one, if it plays
+		});
+		zapToken_ = ctx.events().subscribe("zap", [this](const Json::Value &) {
+			std::lock_guard<std::mutex> l(m_);
+			if (!zapping_)
+				return;
+			zapping_ = false;
 			liveChanged_ = true;
 		});
 		routes(ctx.http());
@@ -301,6 +325,8 @@ public:
 		if (ctx_) {
 			ctx_->events().unsubscribe(pmtToken_);
 			ctx_->events().unsubscribe(tunedToken_);
+			ctx_->events().unsubscribe(zappingToken_);
+			ctx_->events().unsubscribe(zapToken_);
 		}
 		for (auto &s : slots_) {
 			unroute(*s);
@@ -337,7 +363,9 @@ private:
 
 	void route(Slot &s, const Service &v)
 	{
-		if (s.routedFrontend != v.frontend) {
+		// tunershare takes the module off a vtuner it closes: then again
+		if (s.routedFrontend != v.frontend ||
+		    readProc("/proc/stb/tsmux/input" + std::to_string(v.frontend)) != "CI" + std::to_string(s.index)) {
 			unroute(s);
 			int vt = vtunerOf(v.frontend);
 			std::string from = vt >= 0 ? "VTUNER" + std::to_string(vt) : std::string(1, (char)('A' + v.frontend));
@@ -501,7 +529,7 @@ private:
 				bool readyNow = false;
 				for (auto &s : slots_)
 					readyNow = readyNow || (s->present && s->stack.ready());
-				if (liveChanged_ || changed_ || readyNow != wasReady_) {
+				if (!zapping_ && (liveChanged_ || changed_ || readyNow != wasReady_)) {
 					liveChanged_ = false;
 					wasReady_ = readyNow;
 					assign();
@@ -648,12 +676,13 @@ private:
 	}
 
 	evo::Context *ctx_ = nullptr;
-	evo::Events::Token pmtToken_ = 0, tunedToken_ = 0;
+	evo::Events::Token pmtToken_ = 0, tunedToken_ = 0, zappingToken_ = 0, zapToken_ = 0;
 	std::mutex m_;
 	Json::Value settings_;
 	std::vector<std::unique_ptr<Slot>> slots_;
 	Service live_;
 	Descrambler descrambler_;
+	bool zapping_ = false; // the inputs are left alone
 	bool liveChanged_ = false, wasReady_ = false;
 	std::vector<Json::Value> pidEvents_; // "ci-pids" to publish
 	std::atomic<bool> changed_{false};
