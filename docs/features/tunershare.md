@@ -24,6 +24,9 @@ evo boxes in the home network lend each other their tuners.
   every 5 s once a tuner receives the channel. A recording moves to another
   tuner and goes on in the same file (a few seconds are missing); with no
   tuner free it ends as failed. The TV says which of the two happened.
+- **Changing channels** on another box's tuner: when that box has not yet
+  seen the old stream end and calls the tuner taken, it is asked again for
+  up to two seconds.
 - **How it plays**: the other box tunes and sends the TS of the PIDs this
   box filters over TCP (port 8096); it enters a virtual frontend of the
   driver (`/dev/misc/vtunerN`), so decoders, recordings, picture in

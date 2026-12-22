@@ -326,6 +326,7 @@ public:
 			s = slot;
 		}
 		// a retune: the old lease goes with its connection
+		const bool retune = s->sock >= 0;
 		stopStream(*s);
 		std::string type = ts::typeFor(tp);
 		if (!s->vt.isOpen() || s->vt.type() != type) {
@@ -360,7 +361,15 @@ public:
 		std::string out, ferr;
 		std::string url = "http://" + peer.address + ":" + std::to_string(peer.api) + "/api/tunershare/lease";
 		Json::Value ans;
-		if (!evo::net::fetch(url, out, ferr, o)) {
+		bool ok = evo::net::fetch(url, out, ferr, o);
+		// a retune: the other box may not have seen the old stream end yet and
+		// calls its tuner taken
+		for (int i = 0; !ok && retune && ferr == "HTTP 409" && i < 8; i++) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(250));
+			out.clear();
+			ok = evo::net::fetch(url, out, ferr, o);
+		}
+		if (!ok) {
 			Json::Value e;
 			if (ferr == "HTTP 401")
 				err = peer.name + ": Kopplung ungültig, bitte neu koppeln";
