@@ -70,6 +70,7 @@
 #include <memory>
 #include <mutex>
 #include <pugixml.hpp>
+#include <random>
 #include <set>
 #include <string>
 #include <sys/ioctl.h>
@@ -822,7 +823,7 @@ private:
 				err = "kein Demux frei";
 				return false;
 			}
-			if (!tune(t, tp, err))
+			if (!tune(t, tp, err, false))
 				return false;
 			out.tuner = i;
 			out.adapter = t.dev.adapter;
@@ -1124,7 +1125,44 @@ private:
 			ctx_->log().warn("Tuner " + std::to_string(i) + " mit den neuen Einstellungen: " + err);
 	}
 
-		bool tune(Tuner &t, const Transponder &tp, std::string &err)
+	/** Unicable/JESS: every box on the cable sends its telegrams without
+	 *  hearing the others. Two at the same moment (one remote control
+	 *  zapping two boxes) are both lost: no signal, or still the old
+	 *  transponder. */
+	bool sharedCable(const Tuner &t, const Transponder &tp) const
+	{
+		if (t.isRemote() || !tp.isSat())
+			return false;
+		const auto sw = evo::dvb::secConfig(t.config).sw;
+		return sw == evo::sec::Switch::Unicable || sw == evo::sec::Switch::Jess;
+	}
+
+	/** a pause of random length before a telegram is sent again (EN 50607),
+	 *  so that the boxes do not meet again */
+	static void cablePause(int maxMs)
+	{
+		static thread_local std::minstd_rand rng{std::random_device{}()};
+		std::this_thread::sleep_for(std::chrono::milliseconds(std::uniform_int_distribution<int>(100, maxMs)(rng)));
+	}
+
+	/** `retry`: on a shared cable up to three telegrams; not for the scan and
+	 *  the EPG pass, which meet dead transponders all the time */
+	bool tune(Tuner &t, const Transponder &tp, std::string &err, bool retry = true)
+	{
+		if (!retry || !sharedCable(t, tp))
+			return tuneOnce(t, tp, err, 3000);
+		for (int maxMs : {800, 1200}) {
+			if (tuneOnce(t, tp, err, 1200))
+				return true;
+			cablePause(maxMs);
+		}
+		if (!tuneOnce(t, tp, err, 3000))
+			return false;
+		ctx_->log().info("Unicable: erst im dritten Versuch Signal");
+		return true;
+	}
+
+	bool tuneOnce(Tuner &t, const Transponder &tp, std::string &err, int timeoutMs)
 	{
 		if (t.isRemote()) {
 			auto *r = remote();
@@ -1152,7 +1190,7 @@ private:
 				  std::to_string(tp.symbolRate) + " -> " + std::to_string(p.tuneFrequency) + " kHz, " +
 				  std::to_string(p.steps.size()) + " SEC steps");
 		// a positioner needs its time
-		return t.fe->tuneSat(p, tp, p.moving ? 30000 : 3000, err);
+		return t.fe->tuneSat(p, tp, p.moving ? 30000 : timeoutMs, err);
 	}
 
 	/** reads one section of `pid`/`tableId` (`ext` = table id extension) */
@@ -1213,6 +1251,21 @@ private:
 
 		auto pat = readTable(t.dev.adapter, 0, 0x00, -1, 2000);
 		uint16_t pmtPid = pat.empty() ? 0 : evo::dvb::patPmtPid(pat, c.sid);
+		// a lost telegram leaves the lock on the old transponder: another
+		// transport stream's PAT (with the right one the channel is gone)
+		if (!pmtPid && t.recordings == 0 && sharedCable(t, c.tp)) {
+			auto wrongTs = [&] { return pat.size() < 5 || !c.tp.tsid || (pat[3] << 8 | pat[4]) != c.tp.tsid; };
+			for (int maxMs : {800, 1200, 1600}) {
+				if (pmtPid || !wrongTs())
+					break;
+				cablePause(maxMs);
+				std::string e;
+				if (!tuneOnce(t, c.tp, e, 1200))
+					continue;
+				pat = readTable(t.dev.adapter, 0, 0x00, -1, 2000);
+				pmtPid = pat.empty() ? 0 : evo::dvb::patPmtPid(pat, c.sid);
+			}
+		}
 		if (!pmtPid) {
 			problem_ = "stream-error";
 			err = pat.empty() ? "Keine PAT" : "Sender nicht in der PAT";
@@ -1805,10 +1858,10 @@ private:
 			bool ok;
 			{
 				std::lock_guard<std::mutex> l(zap_);
-				ok = tune(t, tp, err);
+				ok = tune(t, tp, err, false);
 				if (!ok && both[n] && !scanStop_) {
 					tp.delivery = Transponder::Delivery::DvbT; // no DVB-T2 here: DVB-T?
-					ok = tune(t, tp, err);
+					ok = tune(t, tp, err, false);
 				}
 			}
 			if (!ok)

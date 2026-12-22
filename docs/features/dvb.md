@@ -6,6 +6,10 @@
   cards), DVB-S/S2, DVB-C, DVB-T/T2.
 - Satellite equipment: universal and other LNBs, DiSEqC 1.0/1.1/1.2,
   USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), positioners.
+- Unicable/JESS with several boxes on one cable: telegrams
+  sent at the same moment are lost. A zap or recording without signal
+  sends its telegram again after pauses of random length, and so does a
+  zap that finds the tuner still on the old transponder.
 - FBC tuner sets: roots and links, links in mode auto, loop or twin.
 - Tuner settings taken from neutrino's `frontend.conf` when evo has none,
   and again on the import (overwrite or merge). Changed settings apply at
