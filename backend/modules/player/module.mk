@@ -27,13 +27,17 @@ EPLAYER3_SRCS := \
 EPLAYER3_OBJS := $(addprefix $(B)/eplayer3/,$(EPLAYER3_SRCS:.c=.o))
 EPLAYER3_INC  := -I$(EPLAYER3_DIR)/include -Imodules/player/eplayer3
 
-player_CFLAGS += -DEVO_EPLAYER3 $(EPLAYER3_INC)
+# libeplayer3's structs hold an off_t: eplayer.cpp and the C sources must agree
+# on its size, or the fields behind it are written to the wrong place
+EPLAYER3_LFS  := -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
+
+player_CFLAGS += -DEVO_EPLAYER3 $(EPLAYER3_LFS) $(EPLAYER3_INC)
 player_LIBS   += $(EPLAYER3_OBJS) -lavformat -lavcodec -lavutil -lswresample -lswscale -lcurl -lz -lcrypto -ldl -lasound
 
 $(B)/modules/player.so: $(EPLAYER3_OBJS)
 
 $(B)/eplayer3/%.o: $(EPLAYER3_DIR)/%.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -fPIC -Wall -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE \
+	$(CC) $(CFLAGS) -fPIC -Wall $(EPLAYER3_LFS) \
 		$(EPLAYER3_INC) -I$(EPLAYER3_DIR)/external -MMD -MP -c -o $@ $<
 endif

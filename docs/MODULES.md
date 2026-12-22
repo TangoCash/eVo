@@ -79,6 +79,7 @@ Rules:
 | `channels` | – | logos | `channel-lists`, `favorites` | pugixml (neutrino's zapit XML, for the import; evo's lists are JSON — never sqlite) |
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi, eit (SDT texts) |
 | `iptv` | player, channels | dvb | `iptv` | libcurl; lib fetch |
+| `waiputv` | player, channels | dvb, epg | `waiputv` | libcurl, zlib; lib fetch; libeplayer3's DRM handler |
 | `epg` | – | channels | `epg` | own cache file; lib demux, eit |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
 | `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
@@ -131,6 +132,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists; a scan's channels merged in (`applyScan`: numbers kept, neutrino's provider lists grown); the user's own lists renamed, reordered (TV: yellow in Senderverwaltung, web interface: drag and drop), their channels moved and removed | – |
 | `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml of OpenPLi, fetched on every build, + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched; cable and terrestrial scan (cables.xml / terrestrial.xml networks and regions or the whole band, NIT, DVB-T2 then DVB-T, antenna power) | cable and terrestrial scan untested on a box; neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
 | `iptv` | M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title, VLC/Kodi options), logos cached, playback, zap between IPTV and DVB, XMLTV addresses to the epg module | neutrino's webtv XML lists |
+| `waiputv` | waipu.tv account: login with a code or password, stations, logos, stream addresses at zap time (service `stream:waiputv`), DASH with the user's `.wvd`, guide from waipu's grid | – |
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache, XMLTV (gzip, tvg-id/name matching) | |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
 | `ca-ci` | CI slots, the EN 50221 stack (CAM name, CAIDs, menus and questions), live TV descrambled through the CAM (auto/always/off), CI+ with the host's certificates — hd51 with a HD+ module: RTL HD, SAT.1 HD, on its own and on a lent tuner | recordings and PIP through the CAM |
@@ -176,7 +178,7 @@ Astra 19.2E, OSCam), and what is still missing.
 
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
-`epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `meta_test` (title
+`epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `waipu_test` (tokens, stations, grid), `meta_test` (title
 matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting), `spectrum_test` (the bands of the decoded PCM) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
 channels) and `routes_test` (from the sources: every API call of the
@@ -192,8 +194,9 @@ asks once at start and again on the `modules` event:
 
 | Feature missing | Interface |
 |---|---|
-| `live-tv` and `iptv` | no TV picture, Home starts on the media/recordings tiles |
-| `iptv` | no IPTV tile, no IPTV row in Settings → Empfang |
+| `live-tv`, `iptv` and `waiputv` | no TV picture, Home starts on the media/recordings tiles |
+| `iptv` | no IPTV row in Settings → Empfang; with `waiputv` also missing no IPTV tile |
+| `waiputv` | section "waipu.tv" hidden |
 | `epg` | no TV-Programm tile, no programme in banner/lists, section hidden |
 | `recordings` / `timers` | no Aufnahmen tile/tab, no record buttons and keys |
 | `media` | no Mediathek tile/tab |

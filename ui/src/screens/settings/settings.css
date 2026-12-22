@@ -355,3 +355,16 @@
 	font-size: var(--f-sm);
 	animation: fade-in var(--t-slow) var(--ease);
 }
+
+/* waipu.tv: the address and code to confirm on a phone, read from the sofa */
+.wt-url {
+	font-size: 1.4em;
+	text-align: center;
+}
+.wt-code {
+	font-size: 3em;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	text-align: center;
+	margin: 0.2em 0 0.5em;
+}

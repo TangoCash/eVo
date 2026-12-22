@@ -53,6 +53,7 @@
 #include "evo/services/av.h"
 #include "evo/services/channels.h"
 #include "evo/services/playback.h"
+#include "evo/services/streamresolver.h"
 #include "evo/services/remotetuners.h"
 #include "evo/services/soundprefs.h"
 #include "evo/services/tuners.h"
@@ -489,12 +490,25 @@ private:
 		evo::services::PlayRequest p;
 		p.url = c.url;
 		p.headers = c.headers;
+		if (!c.resolver.empty()) {
+			// its module gives the address now (started after this one: asked for by name each time)
+			auto *res = ctx_->services().get<evo::services::StreamResolver>("stream:" + c.resolver);
+			evo::services::StreamAddress a;
+			if (!res)
+				err = "Das Modul " + c.resolver + " läuft nicht";
+			else if (res->resolve(c, a, err)) {
+				p.url = a.url;
+				p.headers = a.headers;
+				p.drm = a.drm;
+			}
+			p.privateUrl = true;
+		}
 		p.kind = "iptv";
 		p.title = c.name;
 		p.channel = channelJson(c);
 		p.ref = c.id;
 		iptvStarted_ = std::chrono::steady_clock::now();
-		if (c.url.empty() || !playback_->play(p, err)) {
+		if (p.url.empty() || !playback_->play(p, err)) {
 			problem_ = "stream-error";
 			if (err.empty())
 				err = "Keine Adresse";

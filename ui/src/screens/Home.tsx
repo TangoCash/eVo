@@ -24,8 +24,8 @@ interface Tile {
 }
 
 const TILES: Tile[] = [
-	{ id: 'live', label: 'Live-TV', hint: 'Vollbild', icon: Tv, to: 'tv', needs: ['live-tv', 'iptv'] },
-	{ id: 'iptv', label: 'IPTV', hint: 'Sender der Playlists', icon: Globe, to: 'iptv', needs: ['iptv'] },
+	{ id: 'live', label: 'Live-TV', hint: 'Vollbild', icon: Tv, to: 'tv', needs: ['live-tv', 'iptv', 'waiputv'] },
+	{ id: 'iptv', label: 'IPTV', hint: 'Sender der Playlists', icon: Globe, to: 'iptv', needs: ['iptv', 'waiputv'] },
 	{ id: 'guide', label: 'TV-Programm', hint: 'EPG', icon: CalendarDays, to: { name: 'guide' }, needs: ['epg'] },
 	{ id: 'recordings', label: 'Aufnahmen', hint: 'und Timer', icon: Disc3, to: { name: 'recordings', tab: 'recordings' }, needs: ['recordings'] },
 	{ id: 'media', label: 'Mediathek', hint: 'Filme & Musik', icon: Clapperboard, to: { name: 'recordings', tab: 'media' }, needs: ['media'] },

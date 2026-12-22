@@ -23,6 +23,8 @@ public:
 	virtual bool at(const std::string &channelId, int64_t t, Programme &out) = 0;
 	/** a programme by its id, wherever it moved to */
 	virtual bool byId(const std::string &id, Programme &out) = 0;
+	/** the directory of the guide's files (setting `cacheDir`) */
+	virtual std::string dir() const = 0;
 };
 
 } // namespace services

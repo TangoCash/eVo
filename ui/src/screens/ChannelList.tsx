@@ -254,7 +254,7 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 				return true;
 			case 'tv':
 				// TV ↔ IPTV
-				if (!app.has('iptv')) return;
+				if (!app.has('iptv', 'waiputv')) return;
 				if (!editing) onMode?.(mode === 'iptv' ? 'tv' : 'iptv');
 				return true;
 		}

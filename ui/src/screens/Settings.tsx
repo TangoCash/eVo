@@ -1,7 +1,7 @@
 /* Settings: sections on the left (focus shows them), the section's rows on
  * the right. Each section lives in screens/settings/. */
 import { useState } from 'react';
-import { Antenna, CalendarClock, Clapperboard, Info, KeyRound, ListOrdered, MonitorCog, Network, Palette, Settings as Cog, SlidersHorizontal } from 'lucide-react';
+import { Antenna, CalendarClock, Clapperboard, Info, KeyRound, ListOrdered, MonitorCog, Network, Palette, Settings as Cog, SlidersHorizontal, Tv } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { useActions } from '../nav/NavProvider';
@@ -11,6 +11,7 @@ import { PageHeader } from '../components/PageHeader';
 import { t } from '../lib/i18n';
 import { ReceptionSettings } from './settings/Reception';
 import { TunerShareSettings } from './settings/TunerShare';
+import { WaipuSettings } from './settings/Waipu';
 import { ChannelSettings } from './settings/Channels';
 import { EpgSettingsSection } from './settings/Epg';
 import { MetadataSettings } from './settings/Metadata';
@@ -34,6 +35,7 @@ interface Section {
 const SECTIONS: Section[] = [
 	{ id: 'reception', label: 'Empfang', hint: 'Tuner, Suchlauf, IPTV', icon: Antenna, view: () => <ReceptionSettings />, needs: ['tuners', 'iptv'] },
 	{ id: 'tunershare', label: 'Tuner-Sharing', hint: 'Tuner anderer Boxen im Heimnetz', icon: Network, view: () => <TunerShareSettings />, needs: ['tunershare'] },
+	{ id: 'waiputv', label: 'waipu.tv', hint: 'Anmeldung, Sender, TV-Programm', icon: Tv, view: () => <WaipuSettings />, needs: ['waiputv'] },
 	{ id: 'channels', label: 'Senderverwaltung', hint: 'Listen, Favoriten, Gruppen', icon: ListOrdered, view: () => <ChannelSettings />, needs: ['channel-lists'] },
 	{ id: 'epg', label: 'TV-Programm', hint: 'Quellen, XMLTV, Zeitzone', icon: CalendarClock, view: () => <EpgSettingsSection />, needs: ['epg'] },
 	{ id: 'metadata', label: 'Film- & Serieninfos', hint: 'TMDB, TheTVDB', icon: Clapperboard, view: () => <MetadataSettings />, needs: ['tmdb', 'tvdb'] },

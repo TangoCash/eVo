@@ -41,6 +41,10 @@ struct Channel {
 	/** IPTV: address, http headers ("Name: value\r\n…"), playlist,
 	 *  group-title, tvg-id; logo: a local file (cached) */
 	std::string url, headers, playlistId, group, tvgId, logo;
+	/** IPTV without a fixed address: service "stream:<resolver>" gives it
+	 *  when the channel is played (services/streamresolver.h); url is
+	 *  empty then, and the channel is not recorded */
+	std::string resolver;
 };
 
 /** a list another module contributes (iptv: one per group of a playlist) */

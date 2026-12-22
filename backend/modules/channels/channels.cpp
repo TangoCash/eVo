@@ -849,7 +849,8 @@ private:
 		std::string logo = logoOf(c);
 		if (!logo.empty()) j["logo"] = logo;
 		if (c.source == "iptv") {
-			j["url"] = c.url;
+			if (!c.url.empty()) j["url"] = c.url;
+			if (!c.resolver.empty()) j["recordable"] = false;
 			if (!c.playlistId.empty()) j["playlistId"] = c.playlistId;
 			if (!c.group.empty()) j["group"] = c.group;
 			if (!c.tvgId.empty()) j["tvgId"] = c.tvgId;

@@ -29,6 +29,7 @@ import type {
 	NetworkConfig,
 	PipState,
 	TunerShareStatus,
+	WaipuStatus,
 	Playlist,
 	Recording,
 	ScanStatus,
@@ -456,6 +457,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['theme', 'Farbschemata', [], [], ['themes']],
 	['stbproc', 'Bild & Ton der Box (/proc/stb)', [], [], ['stbproc']],
 	['tunershare', 'Tuner-Sharing im Heimnetz', ['dvb'], ['channels'], ['tunershare']],
+	['waiputv', 'waipu.tv', ['player', 'channels'], ['dvb', 'epg'], ['waiputv']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -523,6 +525,23 @@ let playlists: Playlist[] = [
 ];
 
 /* ----------------------------------------------------------- tuner sharing */
+
+let waipu: WaipuStatus = {
+	hasUser: false,
+	hasPassword: false,
+	loggedIn: false,
+	subscription: '',
+	wvDevice: '',
+	wvDeviceOk: false,
+	wvDevices: ['/var/tuxbox/evo/waiputv/device.wvd'],
+	epg: true,
+	favoritesOnly: true,
+	epgDetails: false,
+	channels: 0,
+	favorites: 0,
+	updated: 0,
+	epgUpdated: 0,
+};
 
 let tunerShare: TunerShareStatus = {
 	id: 'a1b2c3d4e5f60718',
@@ -851,6 +870,32 @@ export function createMock(): Backend {
 		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
 		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
 
+		waipu: () => delay(waipu),
+		async setWaipu({ user, password, ...c }) {
+			waipu = { ...waipu, ...c };
+			if (user !== undefined) waipu.hasUser = !!user;
+			if (password !== undefined) waipu.hasPassword = !!password;
+			if (c.wvDevice !== undefined) waipu.wvDeviceOk = !!c.wvDevice;
+			return delay(waipu);
+		},
+		async waipuLogin() {
+			waipu = { ...waipu, pairing: { code: 'ABCD-1234', url: 'https://waipu.tv/code', expires: now() + 300 } };
+			window.setTimeout(() => {
+				if (!waipu.pairing) return;
+				waipu = { ...waipu, pairing: undefined, loggedIn: true, subscription: 'Perfect Plus', channels: 237, favorites: 24, updated: now(), epgUpdated: now() };
+				emit({ type: 'waiputv' });
+			}, 6000);
+			return delay(waipu);
+		},
+		async waipuCancelLogin() {
+			waipu = { ...waipu, pairing: undefined };
+			return delay(waipu);
+		},
+		async waipuSignOut() {
+			waipu = { ...waipu, hasUser: false, hasPassword: false, loggedIn: false, subscription: '', channels: 0, favorites: 0, updated: 0, epgUpdated: 0 };
+			return delay(waipu);
+		},
+		waipuRefresh: () => delay(waipu),
 		tunerShare: () => delay(tunerShare),
 		async setTunerShare(c) {
 			tunerShare = {

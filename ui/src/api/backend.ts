@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -82,6 +82,16 @@ export interface Backend {
 	ait(): Promise<AitState>;
 	/** ends what an HbbTV application played, the live picture whole again (module player) */
 	hbbtvStop(): Promise<void>;
+
+	// waipu.tv (module waiputv)
+	waipu(): Promise<WaipuStatus>;
+	setWaipu(change: WaipuChange): Promise<WaipuStatus>;
+	/** asks for a code to confirm at waipu.tv (status.pairing) */
+	waipuLogin(): Promise<WaipuStatus>;
+	/** stops waiting for the code */
+	waipuCancelLogin(): Promise<WaipuStatus>;
+	waipuSignOut(): Promise<WaipuStatus>;
+	waipuRefresh(what: 'channels' | 'epg'): Promise<WaipuStatus>;
 
 	// tuner sharing (module tunershare)
 	tunerShare(): Promise<TunerShareStatus>;

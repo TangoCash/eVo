@@ -40,6 +40,7 @@
 #include "evo/services/epg.h"
 #include "evo/services/tuners.h"
 
+#include <fstream>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -216,9 +217,9 @@ public:
 		if (!settings_.isObject())
 			settings_ = Json::Value(Json::objectValue);
 		channels_ = ctx.services().get<evo::services::ChannelList>("channels");
-		std::string dir = settings_.get("cacheDir", ctx.dataDir()).asString();
-		mkdirs(dir);
-		cachePath_ = dir + "/epg.cache";
+		dir_ = settings_.get("cacheDir", ctx.dataDir()).asString();
+		mkdirs(dir_);
+		cachePath_ = dir_ + "/epg.cache";
 		// the system module's word that the clock is right (set from or
 		// matching the broadcast's TDT)
 		timeToken_ = ctx.events().subscribe("time", [this](const Json::Value &e) {
@@ -284,6 +285,8 @@ public:
 		out = programme(n);
 		return true;
 	}
+
+	std::string dir() const override { return dir_; }
 
 	bool byId(const std::string &id, evo::services::Programme &out) override
 	{
@@ -607,19 +610,28 @@ private:
 		return s;
 	}
 
-	/** event "iptv-epg" of the iptv module (on its thread: only noted here) */
+	/** event "iptv-epg" of the iptv module and others with IPTV channels
+	 *  (`owner`, default "iptv": replaces what that module named before);
+	 *  on their thread: only noted here */
 	void iptvSources(const Json::Value &e)
 	{
 		std::map<std::string, std::vector<XmlChannel>> m;
+		std::map<std::string, std::string> stamps;
 		for (const auto &s : e["sources"]) {
 			auto &v = m[s.get("url", "").asString()];
+			if (s.isMember("stamp"))
+				stamps[s.get("url", "").asString()] = s["stamp"].asString();
 			for (const auto &c : s["channels"])
 				v.push_back({c.get("id", "").asString(), c.get("tvgId", "").asString(), c.get("name", "").asString()});
 		}
 		m.erase("");
 		{
 			std::lock_guard<std::mutex> l(xm_);
-			xmlSources_ = std::move(m);
+			const std::string owner = e.get("owner", "iptv").asString();
+			for (const auto &kv : xmlSources_[owner])
+				xmlStamps_.erase(kv.first);
+			xmlStamps_.insert(stamps.begin(), stamps.end());
+			xmlSources_[owner] = std::move(m);
 		}
 		std::lock_guard<std::mutex> l(m_);
 		xmlWake_ = true;
@@ -639,12 +651,15 @@ private:
 		std::vector<XmlChannel> all;
 		{
 			std::lock_guard<std::mutex> l(xm_);
-			m = xmlSources_;
 			std::set<std::string> seen;
-			for (const auto &kv : xmlSources_)
-				for (const auto &c : kv.second)
-					if (seen.insert(c.id).second)
-						all.push_back(c);
+			for (const auto &o : xmlSources_)
+				for (const auto &kv : o.second) {
+					auto &v = m[kv.first];
+					v.insert(v.end(), kv.second.begin(), kv.second.end());
+					for (const auto &c : kv.second)
+						if (seen.insert(c.id).second)
+							all.push_back(c);
+				}
 		}
 		std::lock_guard<std::mutex> l(sm_);
 		const Json::Value urls = settings_.get("xmltvUrls", Json::Value(Json::arrayValue));
@@ -700,10 +715,14 @@ private:
 			for (const auto &kv : wanted) {
 				if (!running_)
 					return;
-				const std::string sig = signature(kv.second);
+				std::string sig = signature(kv.second);
 				XmlState st;
 				{
 					std::lock_guard<std::mutex> l(xm_);
+					// a file its module wrote anew
+					auto sp = xmlStamps_.find(kv.first);
+					if (sp != xmlStamps_.end())
+						sig += "@" + sp->second;
 					st = xmlLoaded_[kv.first];
 				}
 				// a failed load again after 30 minutes, not on every wake-up
@@ -732,7 +751,18 @@ private:
 		evo::net::FetchOptions o;
 		o.timeoutSeconds = 300;
 		o.maxBytes = 160u << 20;
-		if (!evo::net::fetch(url, data, err, o)) {
+		bool loaded = false;
+		if (url[0] == '/') { // a file on the box
+			std::ifstream f(url, std::ios::binary);
+			std::stringstream ss;
+			ss << f.rdbuf();
+			data = ss.str();
+			loaded = !data.empty();
+			if (!loaded)
+				err = "Datei fehlt oder ist leer";
+		} else
+			loaded = evo::net::fetch(url, data, err, o);
+		if (!loaded) {
 			st.error = err;
 			ctx_->log().warn("XMLTV " + url + ": " + err);
 			std::lock_guard<std::mutex> l(xm_);
@@ -950,7 +980,7 @@ private:
 	std::atomic<bool> timeOk_{false};
 	std::atomic<int64_t> timeOffset_{0}; // TDT UTC - CLOCK_MONOTONIC
 	evo::epg::Store store_;
-	std::string cachePath_;
+	std::string dir_, cachePath_;
 	std::atomic<bool> dirty_{false};
 
 	// settings and status, under sm_
@@ -980,7 +1010,10 @@ private:
 	// XMLTV: the sources (under xm_), the thread (woken through m_/cv_)
 	evo::Events::Token iptvToken_ = 0;
 	std::mutex xm_;
-	std::map<std::string, std::vector<XmlChannel>> xmlSources_;
+	/** owner → url → channels */
+	std::map<std::string, std::map<std::string, std::vector<XmlChannel>>> xmlSources_;
+	/** url → the version of a file (event's `stamp`) */
+	std::map<std::string, std::string> xmlStamps_;
 	std::map<std::string, XmlState> xmlLoaded_;
 	bool xmlForce_ = false, xmlWake_ = false;
 	std::thread xt_;

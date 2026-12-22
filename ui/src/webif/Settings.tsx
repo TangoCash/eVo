@@ -7,6 +7,7 @@ import { t } from '../lib/i18n';
 import type { SP } from './settings/common';
 import { ReceptionSection } from './settings/Reception';
 import { TunerShareSection } from './settings/TunerShare';
+import { WaipuSection } from './settings/Waipu';
 import { ChannelsSection } from './settings/Channels';
 import { EpgSection } from './settings/Epg';
 import { MetadataSection } from './settings/Metadata';
@@ -29,6 +30,7 @@ interface Section {
 const SECTIONS: Section[] = [
 	{ id: 'reception', label: 'Empfang', hint: 'Tuner, Suchlauf, IPTV', view: (p) => <ReceptionSection {...p} />, needs: ['tuners', 'iptv'] },
 	{ id: 'tunershare', label: 'Tuner-Sharing', hint: 'Tuner anderer Boxen im Heimnetz', view: (p) => <TunerShareSection {...p} />, needs: ['tunershare'] },
+	{ id: 'waiputv', label: 'waipu.tv', hint: 'Anmeldung, Sender, TV-Programm', view: (p) => <WaipuSection {...p} />, needs: ['waiputv'] },
 	{ id: 'channels', label: 'Senderverwaltung', hint: 'Listen, Favoriten, Gruppen', view: (p) => <ChannelsSection {...p} />, needs: ['channel-lists'] },
 	{ id: 'epg', label: 'TV-Programm', hint: 'Quellen, XMLTV, Zeitzone', view: (p) => <EpgSection {...p} />, needs: ['epg'] },
 	{ id: 'metadata', label: 'Film- & Serieninfos', hint: 'TMDB, TheTVDB', view: (p) => <MetadataSection {...p} />, needs: ['tmdb', 'tvdb'] },

@@ -32,6 +32,7 @@ Module anbieten.
 
 **IPTV**
 - M3U/M3U8-Playlists mit Logos, Gruppen und Stream-Headern, XMLTV
+- waipu.tv: Sender und TV-Programm des eigenen Kontos, Anmeldung per Code
 
 **Entschlüsselung**
 - Softcams über DVBAPI (OSCam u. a.), CSA-ALT über dmxcsa
@@ -94,6 +95,7 @@ feature is a module; the interface shows what the installed modules offer.
 
 **IPTV**
 - M3U/M3U8 playlists with logos, groups and stream headers, XMLTV guides
+- waipu.tv: the channels and guide of your own account, login with a code
 
 **Decryption**
 - softcams over DVBAPI (OSCam and others), CSA-ALT through dmxcsa

@@ -205,7 +205,7 @@ public:
 			audio_.close();
 			audio_.setDeviceAccess(false);
 			spectrum_.reset();
-			ok = ep_.start(r.url, r.headers, r.growingSince > 0, error);
+			ok = ep_.start(r.url, r.headers, r.drm, r.growingSince > 0, error);
 			if (ok) {
 				playing_ = true;
 				req_ = r;
@@ -220,10 +220,10 @@ public:
 				reopenLocked();
 		}
 		if (!ok) {
-			ctx_->log().warn("Wiedergabe " + r.url + ": " + error);
+			ctx_->log().warn("Wiedergabe " + (r.privateUrl || !r.drm.empty() ? r.title : r.url) + ": " + error);
 			return false;
 		}
-		ctx_->log().info("Wiedergabe: " + (r.title.empty() ? r.url : r.title));
+		ctx_->log().info("Wiedergabe: " + (r.title.empty() && !r.privateUrl ? r.url : r.title));
 		ctx_->events().publish("playback", eventJson(r, true, ""));
 		Json::Value z;
 		z["current"] = currentJson();

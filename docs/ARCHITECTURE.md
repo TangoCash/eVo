@@ -42,7 +42,7 @@ application shown by `evo-browser`. They talk only through the HTTP API, so:
 ### Modules
 evod is a small core (HTTP/SSE, event bus, settings, service registry,
 module host) and one module per feature — `player`, `channels`, `dvb`,
-`iptv`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
+`iptv`, `waiputv`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
 `weather`, `network`, `update`. A module is a shared object in
 `/usr/lib/evo/modules/` (or linked in with `STATIC=1`); adding or removing
 it adds or removes the feature, `/var/tuxbox/evo/modules.json` switches one
@@ -325,7 +325,10 @@ publishes `iptv-epg` {sources: [{url, playlist, channels: [{id, tvgId,
 name}]}]} — url-tvg/x-tvg-url of the M3U, or the playlist's own `epgUrl`,
 comma-separated ones split — whenever its channels change; the epg module
 asks for it again at start (`iptv-epg-request`, the modules start in any
-order). The addresses in the `xmltvUrls` setting are matched against all
+order). Another module with IPTV channels publishes the same event with
+its `owner`; each owner's sources replace only its own. A `url` may be a
+file on the box, its `stamp` changes when it was written anew. The
+addresses in the `xmltvUrls` setting are matched against all
 IPTV channels. A guide is loaded at once when it is new or its channels
 changed (a playlist added), then every `updateHours`, on `POST
 /epg/refresh`, and a failed one again after 30 minutes. The file
@@ -1017,6 +1020,28 @@ file through service `playback` (kind `media`) from where it was stopped
 last (`positions.json`, the newest 300 files; played to the end = from the
 start next time). Pictures are not shown yet.
 
+### waipu.tv: the waiputv module
+The stations of an account come from user-stations (what the account has,
+favourites, hidden and locked ones) and station-config (names, logos,
+VoD); they are external channels of source `iptv` without an address:
+`Channel::resolver` names the service (`stream:waiputv`,
+`services/streamresolver.h`) that dvb asks at every zap for address,
+headers and DRM parameters. `PlayRequest::drm` goes to libeplayer3's DRM
+handler as it is; such addresses are not logged. The recordings module
+refuses channels with a resolver, their JSON has `recordable: false`.
+
+A zap takes the access token (renewed a minute before its end with the
+refresh token, else the password; refused logins once a minute at most),
+the device token and asks stream-url-provider, always for DASH: waipu's HLS
+of the protected stations carries FairPlay keys only. A 401 renews the
+tokens once. The code login is OAuth's device
+flow; the worker polls until the code is confirmed or has run out.
+
+The guide: waipu's grid (4 h slots) with 16 requests at a time
+(`net::fetchMany`), 8 stations per batch, written as `waipu.xml.gz` into
+the epg module's directory (service `epg`, `Guide::dir()`) and handed to it. Data formats in `modules/waiputv/waipu.cpp`,
+host test `test/waipu_test.cpp`.
+
 ### IPTV: the iptv module
 M3U/M3U8 playlists, an address (http/https, gzip accepted) or a file on the
 box; `#EXTM3U url-tvg`, `#EXTINF` with tvg-id, tvg-name, tvg-logo,
@@ -1526,7 +1551,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
                   media, metadata, network, pip, player, recordings, system,
-                  update, weather
+                  update, waiputv, weather
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
                   CA PMT, HTTP(S) GET (fetch)
   test/           host tests (make test)

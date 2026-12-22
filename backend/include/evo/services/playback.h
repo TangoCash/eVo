@@ -25,6 +25,10 @@ struct PlayRequest {
 	Json::Value channel;
 	/** http headers "Name: value\r\n…" */
 	std::string headers;
+	/** libeplayer3's DRM handler parameters (JSON), empty = no DRM; with
+	 *  them or `privateUrl` the address stays out of the log */
+	std::string drm;
+	bool privateUrl = false;
 	/** where to begin, seconds (resume) */
 	int64_t startSeconds = 0;
 	/** who asked (recording id, path): given back in the status */

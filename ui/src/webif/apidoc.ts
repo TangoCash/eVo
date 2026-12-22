@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), waiputv (waipu.tv changed: reload GET /api/waiputv), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
@@ -420,6 +420,43 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Play a video or audio file from a medium.',
 		body: { path: 'string, required', start: 'number, optional, seconds (default: last position)' },
 		answer: '204; 404 no file, 415 not playable',
+	},
+
+	/* ---------------------------------------------------------- waiputv */
+	'GET /api/waiputv': {
+		summary: 'waipu.tv: login state, channels, guide and settings.',
+		answer: 'WaipuStatus',
+		note: 'User name, password and tokens are never in the answer (hasUser, hasPassword, loggedIn). pairing {code, url, expires}: a code login waits for its confirmation. busy "channels" | "epg" with done/total while loading. Event "waiputv" on every change.',
+	},
+	'PUT /api/waiputv': {
+		summary: 'waipu.tv settings, or a login with user and password.',
+		body: {
+			user: 'string, optional ("" removes it)',
+			password: 'string, optional ("" removes it)',
+			wvDevice: 'string, optional: absolute path of the Widevine device file (.wvd), "" none',
+			epg: 'boolean, optional: load the guide from waipu.tv once a day',
+			favoritesOnly: 'boolean, optional: the guide of the favourites only (8 days, else 4 days of all)',
+			epgDetails: 'boolean, optional: detailed texts (one request per programme)',
+		},
+		answer: 'WaipuStatus; 400 bad-value',
+		note: 'Saved in waiputv.json, the login in waiputv.secret.json (mode 600). A new user or password drops the old login and loads the channels.',
+	},
+	'POST /api/waiputv/login': {
+		summary: 'Log in with a code: asks waipu.tv for one, to be confirmed there.',
+		answer: 'WaipuStatus with pairing {code, url, expires}; 502 waipu.tv not reachable',
+		note: 'The box asks every few seconds whether it was confirmed; then loggedIn is true and the channels are loaded.',
+	},
+	'DELETE /api/waiputv/login': {
+		summary: 'Log out of waipu.tv, or stop waiting for a code.',
+		query: { pairing: '"true": only stops waiting for the code' },
+		answer: 'WaipuStatus',
+		note: 'Logging out deletes login, channels and guide from the box.',
+	},
+	'POST /api/waiputv/refresh': {
+		summary: 'Load the channel list or the guide again.',
+		body: { what: '"channels" | "epg", required' },
+		answer: 'WaipuStatus; 409 no-login, epg-off',
+		note: 'Runs in the background, see busy.',
 	},
 
 	/* ------------------------------------------------------- tunershare */
@@ -872,6 +909,7 @@ export const GROUPS: Record<string, string> = {
 	player: 'Playback & volume',
 	media: 'Media files',
 	pip: 'Picture in picture',
+	waiputv: 'waipu.tv',
 	tunershare: 'Tuner sharing',
 	iptv: 'IPTV',
 	logos: 'Logos',

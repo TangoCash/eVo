@@ -16,6 +16,8 @@ extern ManagerHandler_t ManagerHandler;
 extern int32_t ffmpeg_av_dict_set(const char *key, const char *value, int32_t flags);
 extern void progressive_playback_set(int32_t val);
 }
+// PlaybackHandler_t holds one; the C sources are built with 64 bits
+static_assert(sizeof(off_t) == 8, "build with -D_FILE_OFFSET_BITS=64, as libeplayer3");
 #endif
 
 namespace {
@@ -98,10 +100,14 @@ bool EPlayer::available()
 	return true;
 }
 
-bool EPlayer::start(const std::string &url, const std::string &headers, bool growing, std::string &error)
+bool EPlayer::start(const std::string &url, const std::string &headers, const std::string &drm, bool growing, std::string &error)
 {
 	if (active_)
 		stop();
+	if (drm.size() >= PLAYBACK_DRMHANDLER_PARAMETERS_SIZE) {
+		error = "DRM-Parameter zu lang";
+		return false;
+	}
 	// a growing file: at its end the read waits for more instead of ending
 	// (libeplayer3's buff_ffmpeg.c read wrapper, as neutrino's timeshift)
 	progressive_playback_set(growing ? 1 : 0);
@@ -114,7 +120,7 @@ bool EPlayer::start(const std::string &url, const std::string &headers, bool gro
 	// a fresh start: abort state and keys of the last stream do not carry over
 	p->playback->abortRequested = 0;
 	p->playback->decryptionKeys[0] = 0;
-	p->playback->drmhandlerParameters[0] = 0;
+	memcpy(p->playback->drmhandlerParameters, drm.c_str(), drm.size() + 1);
 	ffmpeg_av_dict_set("headers", headers.empty() ? nullptr : headers.c_str(), 0);
 
 	p->output->Command(p, OUTPUT_ADD, (void *)"audio");
@@ -250,7 +256,7 @@ bool EPlayer::available()
 	return false;
 }
 
-bool EPlayer::start(const std::string &, const std::string &, bool, std::string &error)
+bool EPlayer::start(const std::string &, const std::string &, const std::string &, bool, std::string &error)
 {
 	error = "Ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe";
 	return false;

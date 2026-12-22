@@ -450,6 +450,45 @@ export interface TunerShareBox {
 	tuners?: { tuner: number; name?: string; types?: TunerType[]; satellites: number[]; free: boolean; inUse: boolean }[];
 }
 
+/** waipu.tv (module waiputv): GET /api/waiputv; never holds the login */
+export interface WaipuStatus {
+	hasUser: boolean;
+	hasPassword: boolean;
+	loggedIn: boolean;
+	subscription: string;
+	loginError?: string;
+	/** a login with a code waits for its confirmation at `url` */
+	pairing?: { code: string; url: string; expires: number };
+	/** the Widevine device file, and those found on the box */
+	wvDevice: string;
+	wvDeviceOk: boolean;
+	wvDevices: string[];
+	/** load the guide from waipu.tv */
+	epg: boolean;
+	favoritesOnly: boolean;
+	epgDetails: boolean;
+	channels: number;
+	favorites: number;
+	/** channels with a stream without DRM */
+	/** Unix time, 0 never */
+	updated: number;
+	epgUpdated: number;
+	channelsError?: string;
+	epgError?: string;
+	busy?: 'channels' | 'epg';
+	done?: number;
+	total?: number;
+}
+
+export interface WaipuChange {
+	user?: string;
+	password?: string;
+	wvDevice?: string;
+	epg?: boolean;
+	favoritesOnly?: boolean;
+	epgDetails?: boolean;
+}
+
 export interface TunerShareChange {
 	share?: boolean;
 	use?: boolean;
@@ -604,7 +643,9 @@ export type ServerEvent =
 	/** picture in picture started, ended or failed (error: why, failed: the channel's name) */
 	| ({ type: 'pip'; error?: string; failed?: string } & PipState)
 	/** tuner sharing changed (boxes, pairing, leases): GET /api/tunershare again */
-	| { type: 'tunershare' };
+	| { type: 'tunershare' }
+	/** waipu.tv changed (login, channels, guide): GET /api/waiputv again */
+	| { type: 'waiputv' };
 
 /** what neutrino's lists are, and when evo last took them (GET /channels/import) */
 export interface NeutrinoImportInfo {

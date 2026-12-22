@@ -31,8 +31,9 @@ public:
 
 	/** opens and starts `url` (file path or http(s)/… address); headers
 	 *  "Name: value\r\n…" for http; `growing`: a file still being written
-	 *  (timeshift) — libeplayer3's progressive mode waits at its end */
-	bool start(const std::string &url, const std::string &headers, bool growing, std::string &error);
+	 *  (timeshift) — libeplayer3's progressive mode waits at its end;
+	 *  `drm`: its DRM handler's parameters (JSON), empty = none */
+	bool start(const std::string &url, const std::string &headers, const std::string &drm, bool growing, std::string &error);
 	void stop();
 	bool active() const { return active_; }
 	/** ended by itself (end of file, stream gone) */

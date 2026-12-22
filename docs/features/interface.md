@@ -18,7 +18,7 @@ restarted without touching live TV or a recording.
 - **Recordings**: recordings, timers and the media library.
 - **Favourites**: a grid with what runs now; add, remove, move.
 - **IPTV**: playlists and their channels.
-- **Settings**: Empfang, Tuner-Sharing, Senderverwaltung, TV-Programm,
+- **Settings**: Empfang, Tuner-Sharing, waipu.tv, Senderverwaltung, TV-Programm,
   Film- & Serieninfos, Entschlüsselung, Bild & Ton, Darstellung, System,
   Info.
 

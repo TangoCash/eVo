@@ -491,6 +491,10 @@ private:
 			return false;
 		}
 		const bool iptv = c.source == "iptv";
+		if (!c.resolver.empty()) {
+			err = "Dieser Sender lässt sich nicht aufnehmen";
+			return false;
+		}
 		if (iptv && c.url.empty()) {
 			err = "Sender ohne Adresse";
 			return false;
@@ -1212,6 +1216,8 @@ private:
 				return Response::error(404, "unknown-channel", "Unbekannter Sender");
 			if (t.type != "record" && t.type != "zap")
 				return Response::error(400, "bad-type", "type: record oder zap");
+			if (t.type == "record" && !c.resolver.empty())
+				return Response::error(409, "not-recordable", "Dieser Sender lässt sich nicht aufnehmen");
 			if (t.repeat != "once" && t.repeat != "daily" && t.repeat != "weekdays" && t.repeat != "weekly")
 				return Response::error(400, "bad-repeat", "repeat: once, daily, weekdays, weekly");
 			if (t.end <= t.start)

@@ -1595,6 +1595,66 @@
 					}
 				]
 			},
+			"settings/waiputv": {
+				"title": "waipu.tv",
+				"text": "Die Sender eines waipu.tv-Kontos als IPTV-Sender. Anmelden: »Mit Code anmelden« zeigt eine Adresse und einen Code, der am Handy oder PC bestätigt wird; auf der Box muss nichts eingetippt werden. Benutzer und Passwort gehen auch. Danach lädt die Box die Senderliste (Favoriten, Live-TV, VoD) und einmal täglich neu; Favoriten legt man bei waipu.tv fest. Die Wiedergabe braucht eine Widevine-Datei (.wvd): die Datei nach /var/tuxbox/evo/waiputv kopieren und hier auswählen oder einen anderen Pfad eingeben. Die Sender lassen sich nur ansehen, nicht aufnehmen. Das TV-Programm kommt einmal täglich von waipu.tv: 8 Tage für die Favoriten oder 4 Tage für alle Sender; ausführliche Texte dauern deutlich länger. »Von waipu.tv abmelden« löscht Anmeldung, Sender und Programm von der Box.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ändern / öffnen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Schalter, Auswahl, Regler)"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "Passwort oder Benutzer entfernen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "zurück zu den Bereichen"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "Startseite"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "zurück zum Fernsehen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
 			"settings/channels": {
 				"title": "Senderverwaltung",
 				"text": "Favoriten und eigene Listen. Eigene Listen lassen sich hier umbenennen (OK) und in der Reihenfolge verschieben (Gelb, dann ▲ ▼, OK fertig); die Reihenfolge der Sender ändert man in der Senderliste mit Rot.",
@@ -4030,6 +4090,66 @@
 							"leftright"
 						],
 						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "back to the areas"
+					},
+					{
+						"keys": [
+							"menu"
+						],
+						"text": "home screen"
+					},
+					{
+						"keys": [
+							"guide"
+						],
+						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"exit"
+						],
+						"text": "back to television"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/waiputv": {
+				"title": "waipu.tv",
+				"text": "The channels of a waipu.tv account as IPTV channels. Logging in: “Log in with a code” shows an address and a code to confirm on a phone or PC; nothing has to be typed on the box. User and password work too. The box then loads the channel list (favourites, live TV, VoD) and again once a day; favourites are chosen at waipu.tv. Playback needs a Widevine file (.wvd): copy it to /var/tuxbox/evo/waiputv and select it here, or enter another path. The channels can only be watched, not recorded. The TV guide comes from waipu.tv once a day: 8 days for the favourites or 4 days for all channels; detailed texts take much longer. “Log out of waipu.tv” deletes the login, channels and guide from the box.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "change / open"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (switch, choice, slider)"
+					},
+					{
+						"keys": [
+							"red"
+						],
+						"text": "remove user or password"
 					},
 					{
 						"keys": [
