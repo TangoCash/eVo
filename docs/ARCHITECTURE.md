@@ -936,7 +936,9 @@ evo boxes in the LAN lend each other their tuners. Protocol in
   API and stream port, whether it shares, and the offered tuners with their
   delivery systems, satellites and whether they are free. A box is gone 15 s
   after its last heartbeat. Only from private IPv4 addresses; the address
-  is the packet's source, not what it says.
+  is the packet's source, not what it says. After three days of silence a
+  box that is paired in neither direction is dropped (`forgetSilent`); only
+  paired boxes are saved.
 - **Pairing**: A sends `PAIR {id, name}` to B's stream port (TCP 8096); B
   shows a six-digit PIN on its TV (event `message`), two minutes, three
   tries; A sends `PIN {id, name, pin}`, B creates an API token "Tuner-Sharing:

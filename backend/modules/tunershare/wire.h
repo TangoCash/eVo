@@ -51,6 +51,7 @@ constexpr int HEARTBEAT_PORT = 8095;
 constexpr int STREAM_PORT = 8096;
 constexpr int HEARTBEAT_SECONDS = 5;
 constexpr int GONE_SECONDS = 3 * HEARTBEAT_SECONDS;
+constexpr int FORGET_DAYS = 3; // an unpaired box silent for so long leaves the list
 
 Json::Value tpToJson(const services::Transponder &tp);
 bool tpFromJson(const Json::Value &j, services::Transponder &tp);

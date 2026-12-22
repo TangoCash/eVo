@@ -5,6 +5,8 @@ evo boxes in the home network lend each other their tuners.
 - **Finding each other**: every box announces itself every 5 s by UDP
   broadcast (port 8095) with its name, model, evo version and the tuners it
   offers. A box that stays silent for 15 s is gone, and its tuners with it.
+  It stays listed as offline for three days, then an unpaired box leaves
+  the list (also at a restart); paired ones stay until they are unpaired.
   Only boxes in the local network (private addresses) count.
 - **Pairing, once**: choose a box under Settings → Tuner-Sharing (or in
   the web interface); it shows a six-digit PIN on its TV for two minutes

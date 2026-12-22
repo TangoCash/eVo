@@ -194,6 +194,7 @@ public:
 			if (!t.empty())
 				tokens_[id] = t;
 		}
+		dropUnpaired();
 		model_ = firstLine("/proc/stb/info/model");
 		if (model_.empty())
 			model_ = firstLine("/proc/stb/info/boxtype");
@@ -506,6 +507,51 @@ private:
 		return true;
 	}
 
+	/** m_ held (or not started yet): paired in either direction, this box
+	 *  uses its tuners or it uses this box's */
+	bool pairedLocked(const std::string &id) const
+	{
+		const Json::Value &s = settings_;
+		return tokens_.count(id) > 0 || s["clients"][id].isObject();
+	}
+
+	/** what is saved of a box; const, so looking does not add an entry */
+	const Json::Value &savedBox(const std::string &id) const
+	{
+		const Json::Value &s = settings_;
+		return s["boxes"][id];
+	}
+
+	/** at the start: saved boxes that are not paired go; those in the LAN
+	 *  are listed by their heartbeat */
+	void dropUnpaired()
+	{
+		size_t n = 0;
+		for (const auto &id : settings_["boxes"].getMemberNames())
+			if (!pairedLocked(id)) {
+				settings_["boxes"].removeMember(id);
+				n++;
+			}
+		if (n) {
+			ctx_->settings().save(settings_);
+			ctx_->log().info(std::to_string(n) + " nicht gekoppelte Boxen aus den Einstellungen entfernt");
+		}
+	}
+
+	/** m_ held: boxes silent for FORGET_DAYS leave the list, unless paired */
+	void forgetSilent()
+	{
+		for (auto it = peers_.begin(); it != peers_.end();) {
+			if (Clock::now() - it->second.seen < std::chrono::hours(24 * ts::FORGET_DAYS) || pairedLocked(it->first)) {
+				++it;
+				continue;
+			}
+			ctx_->log().info("Box " + it->second.name + " seit " + std::to_string(ts::FORGET_DAYS) + " Tagen still, entfernt");
+			pairing_.erase(it->first);
+			it = peers_.erase(it);
+		}
+	}
+
 	/* -------------------------------------------------------- heartbeat */
 
 	void heartbeatLoop()
@@ -541,6 +587,7 @@ private:
 						++it;
 				for (auto it = pairs_.begin(); it != pairs_.end();)
 					it = now > it->second.expires ? (changed = true, pairs_.erase(it)) : std::next(it);
+				forgetSilent();
 				for (auto &r : listLocked())
 					sig += r.key + (r.free ? "+" : "-");
 				for (auto &kv : peers_)
@@ -671,7 +718,7 @@ private:
 			return out;
 		for (const auto &kv : peers_) {
 			const Peer &p = kv.second;
-			if (!p.online() || !p.compatible() || !p.share || !tokens_.count(p.id) || !settings_["boxes"][p.id].get("use", true).asBool())
+			if (!p.online() || !p.compatible() || !p.share || !tokens_.count(p.id) || !savedBox(p.id).get("use", true).asBool())
 				continue;
 			for (const auto &t : p.tuners) {
 				RemoteTuner r;
@@ -1124,7 +1171,7 @@ private:
 			Json::Value b;
 			b["id"] = id;
 			auto p = peers_.find(id);
-			const Json::Value &saved = settings_["boxes"][id];
+			const Json::Value &saved = savedBox(id);
 			b["name"] = p != peers_.end() ? p->second.name : saved.get("name", id).asString();
 			b["online"] = p != peers_.end() && p->second.online();
 			b["paired"] = tokens_.count(id) > 0;
