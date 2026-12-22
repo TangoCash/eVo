@@ -94,7 +94,8 @@ export function GuidePane({
 		api.zap(c.id)
 			.then((cur) => {
 				onZap(cur);
-				if (cur.problem) notify(t('{name}: {problem}', { name: c.name, problem: cur.message ?? t(PROBLEM[cur.problem]) }), true);
+				// scrambled: the softcam or the CI module only begins now
+				if (cur.problem && cur.problem !== 'scrambled') notify(t('{name}: {problem}', { name: c.name, problem: cur.message ?? t(PROBLEM[cur.problem]) }), true);
 				else notify(t('Umgeschaltet auf {name}', { name: c.name }));
 			})
 			.catch(fail);

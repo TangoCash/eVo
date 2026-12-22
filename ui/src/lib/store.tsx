@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Backend } from '../api/backend';
 import { applyTheme, DEFAULT_THEME } from './theme';
 import { getLang, setLang, t, type Lang } from './i18n';
-import type { AitApp, AitState, CaInfo, Channel, Current, ListMode, Modules, NowNext, PipState, SystemSettings, Weather } from '../api/types';
+import type { AitApp, AitState, CaInfo, Channel, CiSlot, Current, ListMode, Modules, NowNext, PipState, SystemSettings, Weather } from '../api/types';
 
 export type Screen =
 	/** list: live TV opens the channel list of that mode (IPTV from Home) */
@@ -95,15 +95,30 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 	const [current, setCurrent] = useState<Current | null>(null);
 	// the CA module's word on the live channel (event "ca"), merged into current
 	const [caState, setCaState] = useState<{ channelId: string; ca: CaInfo | null } | null>(null);
+	// a CI module that descrambles the live channel (event "ci"): then its
+	// word counts, not the softcam's
+	const [ciSlots, setCiSlots] = useState<CiSlot[]>([]);
+	const cam = ciSlots.find((s) => s.routed && s.routed === current?.channel?.id);
+	const camId = cam?.routed;
+	// no picture 10 s after the module took the channel: it has no key
+	const [camLate, setCamLate] = useState(false);
+	const camDark = !!cam && !!current?.video && !current.video.width;
+	useEffect(() => {
+		setCamLate(false);
+		if (!camDark) return;
+		const id = setTimeout(() => setCamLate(true), 10000);
+		return () => clearTimeout(id);
+	}, [camId, camDark]);
 	// the ait module's HbbTV applications of the live channel (event "ait")
 	const [aitState, setAitState] = useState<AitState | null>(null);
 	const currentCa = useMemo<Current | null>(() => {
 		if (!current) return current;
 		let c = current;
 		if (caState && c.channel?.id === caState.channelId) c = { ...c, ca: caState.ca ?? undefined };
+		if (cam) c = { ...c, ca: { caids: c.ca?.caids ?? [], via: cam.name || `CI ${cam.slot + 1}`, state: !camDark ? 'descrambling' : camLate ? 'failed' : 'waiting' } };
 		if (aitState && c.channel?.id === aitState.channelId) c = { ...c, hbbtv: aitState.apps };
 		return c;
-	}, [current, caState, aitState]);
+	}, [current, caState, aitState, cam, camDark, camLate]);
 	const [nowNext, setNowNext] = useState<NowNext | null>(null);
 	const [volume, setVolume] = useState({ volume: 50, muted: false });
 	const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -182,6 +197,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		api.modules().then(setModules, () => undefined);
 		api.systemInfo().then((i) => setStandby(!!i.standby), () => undefined);
 		api.caStatus().then(setCaState, () => undefined); // 404 without ca-softcam
+		api.ciSlots().then(setCiSlots, () => undefined); // 404 without ca-ci
 		api.ait().then(setAitState, () => undefined); // 404 without ait
 		api.pip().then((p) => {
 			pipActive.current = p.active;
@@ -196,6 +212,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			else if (e.type === 'volume') setVolume({ volume: e.volume, muted: e.muted });
 			else if (e.type === 'video') setCurrent((c) => (c && c.state === 'live' && c.channel?.id === e.channelId ? { ...c, video: e.video } : c));
 			else if (e.type === 'ca') setCaState({ channelId: e.channelId, ca: e.ca });
+			else if (e.type === 'ci') setCiSlots(e.slots);
 			// after each update of the module (at start its first answer comes late)
 			else if (e.type === 'message') toast(e.text, 'info', { seconds: e.seconds, key: e.key });
 			else if (e.type === 'cec') cecVolume.current = e.enabled ? e.volume : 'box';

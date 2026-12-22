@@ -110,9 +110,11 @@ export function ChannelInfo({ current, nowNext, expanded, meta, favorite }: { cu
 								<KeyRound className="infobar__sig" />{' '}
 								{current.ca.state === 'descrambling' && current.ca.ecm
 									? `${current.ca.ecm.system ?? current.ca.ecm.caid} · ${current.ca.via ?? ''} · ${current.ca.ecm.reader ?? ''}${current.ca.ecm.ms !== undefined ? ` · ${current.ca.ecm.ms} ms` : ''}`
-									: current.ca.state === 'waiting'
-										? t('Warte auf Entschlüsselung ({caids})', { caids: current.ca.caids.join(', ') })
-										: `${t('Nicht entschlüsselt')} · CAID ${current.ca.caids.join(', ')} · ${current.ca.via || t('kein Softcam')}`}
+									: current.ca.state === 'descrambling'
+										? current.ca.via
+										: current.ca.state === 'waiting'
+											? t('Warte auf Entschlüsselung ({caids})', { caids: current.ca.caids.join(', ') })
+											: `${t('Nicht entschlüsselt')} · CAID ${current.ca.caids.join(', ')} · ${current.ca.via || t('kein Softcam')}`}
 							</span>
 						)}
 						{current?.hbbtv && current.hbbtv.length > 0 && (
