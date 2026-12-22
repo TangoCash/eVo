@@ -4,7 +4,10 @@
 - Recordings, files and streams through libeplayer3 (neutrino's player):
   resume, seek, pause, audio tracks.
 - Any URL can be played (`POST /api/playback/play`).
-- Volume and mute; the video window for the home preview.
+- Volume and mute. AC3, E-AC3 or DTS passed through undecoded goes out at
+  full level (its volume is the TV's or AV receiver's); with passthrough on
+  and the volume keys sent there by HDMI-CEC, all sound does.
+- The video window for the home preview.
 - On HiSilicon boxes software-decoded audio (FLAC, Vorbis, Opus, WAV) goes
   out through ALSA.
 - Spectrum: while sound without video plays (files, radio streams) the

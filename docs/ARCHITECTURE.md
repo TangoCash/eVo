@@ -740,6 +740,13 @@ module closes its own video0/audio0 (libeplayer3's writers open them
 themselves) and opens them again after the stop. Volume and mute then go
 through `/proc/stb/avs/0/volume` only.
 
+**Level** (`applyLevelLocked()`, lib/bitstream.h): a track /proc/stb/audio
+hands on undecoded (ac3, ac3plus, dts on passthrough) goes out at level 100,
+as its volume is set where it is decoded; so does all sound when ac3 is on
+passthrough and the volume keys go to the television or AV receiver (service
+`volume-keys` of the cec module). Else the box's own volume applies; muting
+always does. The level is set again on the events `stbproc` and `cec`.
+
 A watcher thread (300 ms) notices the end of the file and applies the start
 position (resume) once the playback runs, as cPlayback's `init_jump` does.
 Event `playback` `{active, kind, title, ref, reason, position, duration}`

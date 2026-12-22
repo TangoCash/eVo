@@ -187,7 +187,12 @@ public:
 			std::lock_guard<std::mutex> l(m_);
 			return Response::json(json());
 		});
-		h.add("PUT", "/settings/stbproc", [this](const Request &r) { return change(r.body); });
+		h.add("PUT", "/settings/stbproc", [this](const Request &r) {
+			Response res = change(r.body);
+			// the player: passthrough on or off changes its level
+			ctx_->events().publish("stbproc", Json::Value(Json::objectValue));
+			return res;
+		});
 		return true;
 	}
 

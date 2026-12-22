@@ -24,16 +24,19 @@
 // nothing playing is not refused. A playback of kind "hbbtv"; stop ends
 // only that one.
 #include "module.h"
+#include "bitstream.h"
 #include "decoder.h"
 #include "eplayer.h"
 #include "pcmsink.h"
 #include "spectrum.h"
 #include "evo/services/av.h"
 #include "evo/services/playback.h"
+#include "evo/services/volumekeys.h"
 
 #include <algorithm>
 #include <chrono>
 #include <ctime>
+#include <fstream>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -80,8 +83,7 @@ public:
 		Json::Value s = ctx.settings().load();
 		volume_ = s.get("volume", 50).asInt();
 		muted_ = s.get("muted", false).asBool();
-		audio_.setVolume(volume_);
-		audio_.setMute(muted_);
+		applyLevelLocked();
 		video_.fullscreen();
 
 		ctx.services().provide<evo::services::AvOutput>("av", this);
@@ -89,6 +91,12 @@ public:
 		routes(ctx.http());
 		if (!evo::player::EPlayer::available())
 			ctx.log().info("ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe");
+		// passthrough switched, or the volume keys given to another device
+		for (const char *e : {"stbproc", "cec"})
+			levelTokens_.push_back(ctx.events().subscribe(e, [this](const Json::Value &) {
+				std::lock_guard<std::mutex> l(m_);
+				applyLevelLocked();
+			}));
 		running_ = true;
 		watcher_ = std::thread([this] { watch(); });
 		// the spectrum of the PCM libeplayer3 decodes itself
@@ -103,6 +111,9 @@ public:
 
 	void stop() override
 	{
+		for (int t : levelTokens_)
+			ctx_->events().unsubscribe(t);
+		levelTokens_.clear();
 		{
 			std::lock_guard<std::mutex> l(wm_);
 			running_ = false;
@@ -143,8 +154,8 @@ public:
 			ok = false;
 		video_.unfreeze();
 		audio_.unfreeze();
-		audio_.setVolume(volume_);
-		audio_.setMute(muted_);
+		coded_ = s.audioPid ? evo::player::codedOf(s.audioType) : evo::player::Coded::None;
+		applyLevelLocked();
 		return ok;
 	}
 
@@ -157,6 +168,8 @@ public:
 		audio_.stop();
 		bool ok = audio_.start(lastDemux_, pid, type, err);
 		audio_.unfreeze();
+		coded_ = evo::player::codedOf(type);
+		applyLevelLocked();
 		return ok;
 	}
 
@@ -199,8 +212,8 @@ public:
 				pausedOnce_ = false;
 				pendingSeek_ = std::max<int64_t>(0, r.startSeconds);
 				startedAt_ = std::chrono::steady_clock::now();
-				audio_.setVolume(volume_);
-				audio_.setMute(muted_);
+				codedOfPlaybackLocked();
+				applyLevelLocked();
 			} else
 				reopenLocked();
 		}
@@ -274,7 +287,11 @@ public:
 		auto tracks = ep_.audioTracks(cur);
 		if (track < 0 || track >= (int)tracks.size())
 			return false;
-		return ep_.selectAudio(tracks[track].id);
+		if (!ep_.selectAudio(tracks[track].id))
+			return false;
+		coded_ = evo::player::codedOf(tracks[track].codec);
+		applyLevelLocked();
+		return true;
 	}
 
 private:
@@ -343,8 +360,39 @@ private:
 		if (!video_.open(err) || !audio_.open(err))
 			ctx_->log().warn("Decoder nach der Wiedergabe: " + err);
 		video_.fullscreen();
-		audio_.setVolume(volume_);
+		coded_ = evo::player::Coded::None;
+		applyLevelLocked();
+	}
+
+	/** m_ held: the box's level. A stream handed on undecoded goes out at
+	 *  full level, its volume is set where it is decoded; with passthrough
+	 *  on and the volume keys at the television or AV receiver (HDMI-CEC)
+	 *  decoded sound too, else it would stay behind by what the box takes
+	 *  off. Muting works in every case. */
+	void applyLevelLocked()
+	{
+		auto read = [](const char *p) {
+			std::string v;
+			std::ifstream(p) >> v;
+			return v;
+		};
+		bool full = evo::player::passedThrough(coded_, read);
+		if (!full) {
+			auto *k = ctx_->services().get<evo::services::VolumeKeys>("volume-keys");
+			full = k && k->external() && evo::player::passedThrough(evo::player::Coded::Ac3, read);
+		}
+		audio_.setVolume(full ? 100 : volume_);
 		audio_.setMute(muted_);
+	}
+
+	/** m_ held: the track libeplayer3 plays */
+	void codedOfPlaybackLocked()
+	{
+		coded_ = evo::player::Coded::None;
+		int cur = 0;
+		for (const auto &t : ep_.audioTracks(cur))
+			if (t.id == cur)
+				coded_ = evo::player::codedOf(t.codec);
 	}
 
 	/** ends a running playback; event "playback" (outside m_) */
@@ -455,8 +503,7 @@ private:
 					volume_ = std::max(0, std::min(100, r.body["volume"].asInt()));
 				if (r.body.isMember("muted"))
 					muted_ = r.body["muted"].asBool();
-				audio_.setVolume(volume_);
-				audio_.setMute(muted_);
+				applyLevelLocked();
 				Json::Value s = ctx_->settings().load();
 				s["volume"] = volume_;
 				s["muted"] = muted_;
@@ -648,6 +695,8 @@ private:
 	evo::player::EPlayer ep_;
 	int volume_ = 50;
 	bool muted_ = false;
+	evo::player::Coded coded_ = evo::player::Coded::None; // the track playing
+	std::vector<int> levelTokens_;
 	int lastDemux_ = 0;
 
 	// the file or stream playing, under m_

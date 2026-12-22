@@ -1,5 +1,6 @@
 // Tuner configuration (neutrino import, JSON → sec) and PAT/PMT parsing.
 #include "../modules/dvb/tunercfg.h"
+#include "../lib/bitstream.h"
 #include "../lib/psi.h"
 #include "../modules/dvb/scan.h"
 
@@ -8,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <unistd.h>
 
@@ -110,6 +112,23 @@ static void testPlan()
 			CHECK(s.msg[2] == 0xa0);
 			CHECK(s.msg[3] == (1 << 2));
 		}
+}
+
+static void testBitstream()
+{
+	using namespace evo::player;
+	std::map<std::string, std::string> f = {{"/proc/stb/audio/ac3", "passthrough"}, {"/proc/stb/audio/dts", "downmix"}};
+	auto read = [&](const std::string &p) { return f.count(p) ? f[p] : std::string(); };
+	CHECK(passedThrough(codedOf(0), read));
+	CHECK(passedThrough(codedOf(0x22), read)); // no ac3plus: as ac3
+	CHECK(!passedThrough(codedOf(1), read));   // MPEG is PCM on the way out
+	CHECK(!passedThrough(codedOf(2), read));
+	CHECK(passedThrough(codedOf(std::string("AC3")), read));
+	CHECK(!passedThrough(codedOf(std::string("IPCM")), read));
+	f["/proc/stb/audio/ac3plus"] = "downmix";
+	CHECK(!passedThrough(codedOf(std::string("EAC3")), read));
+	f["/proc/stb/audio/ac3plus"] = "force_ac3";
+	CHECK(passedThrough(codedOf(0x22), read));
 }
 
 static void testPsi()
@@ -299,6 +318,7 @@ int main()
 {
 	testImport();
 	testPlan();
+	testBitstream();
 	testPsi();
 	testScan();
 	if (failed) {

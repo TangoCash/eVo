@@ -28,6 +28,7 @@
 // length, data} (address: the destination when written, the initiator when
 // read, data[0] the opcode); POLLPRI: the address changed.
 #include "module.h"
+#include "evo/services/volumekeys.h"
 
 /* always the copy beside this file (libstb-hal's libarmbox), not the
  * toolchain's linux/cec.h: older kernel headers (hd6x: 4.4) have none,
@@ -139,7 +140,7 @@ std::string addrText(uint16_t pa)
 	return b;
 }
 
-class CecModule : public evo::Module {
+class CecModule : public evo::Module, public evo::services::VolumeKeys {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -183,14 +184,19 @@ public:
 
 		standbyToken_ = ctx.events().subscribe("standby", [this](const Json::Value &e) { boxStandby(e.get("on", false).asBool()); });
 		routes(ctx.http());
+		ctx.services().provide<evo::services::VolumeKeys>("volume-keys", this);
 
 		running_ = true;
 		thread_ = std::thread([this] { run(); });
+		// the player module started before: its level again
+		ctx.events().publish("cec", settingsJson());
 		// evod starts with the box on: the television on and to the box
 		if (enabled() && setting("tvOn"))
 			wakeTv();
 		return true;
 	}
+
+	bool external() override { return enabled() && volumeTarget() != "box"; }
 
 	void stop() override
 	{
