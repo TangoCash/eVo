@@ -1304,9 +1304,20 @@ one (sent on POLLOUT).
 resource manager (offers resource manager, application information, CA
 support, date-time, MMI), application info (the CAM's name, enter_menu),
 CA support (ca_info → CAIDs, ca_pmt), date-time (the box's local offset)
-and high-level MMI (menus, lists, enquiries, close). CI+ (content control,
-its certificates and keys) is left out: a CI+ CAM runs as plain CI or
-refuses.
+and high-level MMI (menus, lists, enquiries, close).
+
+CI+ (`ciplus.cpp`, after libdvbci's content control, on OpenSSL 3;
+`ciplus_test` with certificates made there) is offered when `root.pem`,
+`customer.pem` and `device.pem` are in `/etc/ssl/certs`: content control
+(008C1001), host control (accepted, its requests ignored), the later
+application information and the CAM upgrade (offered, refused when opened;
+without it a HD+ module takes the box for unfit). An unknown module is
+authenticated with the certificates (Diffie-Hellman, about 15 s) and the
+pairing kept in `/etc/ci_auth_slot_<n>.bin`, libstb-hal's file; a known
+one takes the pairing. Over the secured channel come the keys under which
+the module scrambles its stream back to the box; they go with the
+service's PIDs to `/dev/ciplus_ca0`, again after each new CA PMT. Without
+the certificates a CI+ CAM runs as plain CI or refuses.
 
 Descrambling, live TV only: from the dvb module's `pmt` event, when the
 CAM is ready and `mode` (ca-ci.json) allows it — `auto`: the service
@@ -1325,7 +1336,7 @@ mmi?}]`, `POST /api/ca/ci/{slot}/menu|answer|enquiry|close|reset`,
 opens a menu by itself). The interface shows a menu over everything
 (`components/CiMenu.tsx`; BACK a level up, EXIT closes), a question with
 the on-screen keyboard; the web interface in Einstellungen →
-Entschlüsselung. Untested with a CAM: the hd51 test box has none.
+Entschlüsselung.
 
 ### Updates: the update module
 evo updates itself the way neutrino-images ships addons. The buildsystem

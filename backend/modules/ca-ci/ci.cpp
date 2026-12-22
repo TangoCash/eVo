@@ -1,6 +1,6 @@
 // The ca-ci module: the box's common interface slots (/dev/ci0, ci1, …)
 // with the EN 50221 stack of en50221.cpp (taken from libstb-hal's libdvbci,
-// enigma2's; without CI+): the CAM's name, its CAIDs, its menus (MMI) and
+// enigma2's; CI+ in ciplus.cpp): the CAM's name, its CAIDs, its menus (MMI) and
 // descrambling of live TV through it.
 //
 // A slot is found as libstb-hal's common/ca_ci.cpp does: reset it (ioctl
@@ -19,7 +19,16 @@
 // setInputSource) and the CAM gets the service's CA PMT (lib/capmt without
 // the softcam descriptors, ca_pmt_list_management only, ok_descrambling).
 // Another service, live TV ending or the CAM going away puts the tuner's
-// input back. Untested with a CAM (none at hand on the hd51).
+// input back.
+//
+// A CI+ module (the host's certificates in /etc/ssl/certs, see ciplus.h)
+// scrambles what it gives back; its keys go with the service's PIDs to the
+// box's descrambler /dev/ciplus_ca0 (CA_SET_PID, CA_SET_DESCR_DATA), as
+// libstb-hal's descrambler.cpp.
+//
+// Another box's tuner (tunershare) is a vtuner to the driver:
+// ci<n>_input = VTUNER<m>; the event "ci-pids" {frontend, caids, ecm} tells
+// tunershare what the CAM needs of it, empty when it needs nothing more.
 //
 // Settings (ca-ci.json): mode "auto" | "always" | "off".
 //
@@ -41,6 +50,8 @@
 #include <functional>
 #include <deque>
 #include <fcntl.h>
+#include <linux/dvb/ca.h>
+#include <linux/dvb/frontend.h>
 #include <memory>
 #include <mutex>
 #include <poll.h>
@@ -94,6 +105,34 @@ std::string readProc(const std::string &path)
 	return s;
 }
 
+/** the tuner's own stream on its input again, when it is on a CI. Not
+ *  without the frontend (another box's tuner that is gone): that write is an
+ *  oops in the hd51 driver; tunershare puts the input back itself. */
+void inputBack(int frontend)
+{
+	std::string in = "/proc/stb/tsmux/input" + std::to_string(frontend);
+	if (readProc(in).rfind("CI", 0) == 0 && access(("/dev/dvb/adapter0/frontend" + std::to_string(frontend)).c_str(), F_OK) == 0)
+		writeProc(in, std::string(1, (char)('A' + frontend)));
+}
+
+/** the driver's vtuner behind a frontend, by the name tunershare gives it;
+ *  -1 for a tuner of this box */
+int vtunerOf(int frontend)
+{
+	int fd = ::open(("/dev/dvb/adapter0/frontend" + std::to_string(frontend)).c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0)
+		return -1;
+	dvb_frontend_info fi = {};
+	int n = -1;
+	if (::ioctl(fd, FE_GET_INFO, &fi) == 0) {
+		fi.name[sizeof fi.name - 1] = 0;
+		if (sscanf(fi.name, "evo remote %d", &n) != 1)
+			n = -1;
+	}
+	::close(fd);
+	return n;
+}
+
 /** the live service from the "pmt" event */
 struct Service {
 	bool valid = false;
@@ -101,7 +140,55 @@ struct Service {
 	int frontend = 0;
 	std::vector<uint8_t> pmt;
 	std::vector<uint16_t> caids; // of its ECM PIDs
+	std::vector<evo::dvb::EcmPid> ecm;
 	uint16_t pmtPid = 0, sid = 0;
+};
+
+/** the PIDs of the streams of a PMT section */
+std::vector<uint16_t> streamPids(const std::vector<uint8_t> &s)
+{
+	std::vector<uint16_t> v;
+	if (s.size() < 16)
+		return v;
+	size_t end = std::min<size_t>(s.size(), ((s[1] & 0x0f) << 8 | s[2]) + 3) - 4;
+	for (size_t i = 12 + ((s[10] & 0x0f) << 8 | s[11]); i + 5 <= end; i += 5 + ((s[i + 3] & 0x0f) << 8 | s[i + 4]))
+		v.push_back((uint16_t)((s[i + 1] & 0x1f) << 8 | s[i + 2]));
+	return v;
+}
+
+/** the drivers' descrambler for what a CI+ module gives back (AES) */
+class Descrambler {
+public:
+	~Descrambler()
+	{
+		if (fd_ >= 0)
+			::close(fd_);
+	}
+	bool set(int slot, const std::vector<uint16_t> &pids, const evo::ci::CiPlusKey &k)
+	{
+		// not in every linux/dvb/ca.h
+		struct Pid { unsigned pid; int index; };
+		struct Data { unsigned index; int parity, type; unsigned length; uint8_t *data; };
+		constexpr unsigned long SET_PID = _IOW('o', 135, Pid), SET_DATA = _IOW('o', 137, Data);
+
+		if (fd_ < 0)
+			fd_ = ::open("/dev/ciplus_ca0", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+		if (fd_ < 0)
+			return false;
+		bool ok = true;
+		for (uint16_t p : pids) {
+			Pid x{p, 0x80 | (slot ? 0x40 : 0) | 0x20}; // 0x20: on
+			ok = ::ioctl(fd_, SET_PID, &x) == 0 && ok;
+		}
+		uint8_t b[32];
+		std::copy(k.data.begin(), k.data.end(), b);
+		Data key{(unsigned)slot, k.parity, 1, 16, b}, iv{(unsigned)slot, k.parity, 0, 16, b + 16};
+		ok = ::ioctl(fd_, SET_DATA, &key) == 0 && ok;
+		return ::ioctl(fd_, SET_DATA, &iv) == 0 && ok;
+	}
+
+private:
+	int fd_ = -1;
 };
 
 struct Slot {
@@ -113,8 +200,12 @@ struct Slot {
 	evo::ci::Stack stack;
 	std::deque<std::vector<uint8_t>> out; // TPDUs waiting for POLLOUT
 	int routedFrontend = -1;              // the tuner led through this slot
+	bool routedRemote = false;            // … which is another box's
 	std::string routedChannel;
 	std::vector<uint8_t> sentPmt;         // the CA PMT the CAM has
+	std::vector<uint16_t> pids;           // of the routed service
+	bool haveKey = false;                 // CI+: the module's last key
+	evo::ci::CiPlusKey key;
 };
 
 class CiModule : public evo::Module {
@@ -150,16 +241,22 @@ public:
 			return false;
 		}
 		// inputs left on a CI by an earlier run (a crash) go back to their tuners
-		for (int n = 0; n < 8; n++) {
-			std::string in = "/proc/stb/tsmux/input" + std::to_string(n);
-			if (readProc(in).rfind("CI", 0) == 0)
-				writeProc(in, std::string(1, (char)('A' + n)));
-		}
+		for (int n = 0; n < 8; n++)
+			inputBack(n);
 		for (auto &sp : slots_) {
 			Slot &s = *sp;
 			s.stack.write = [&s](const std::vector<uint8_t> &t) { s.out.push_back(t); };
 			s.stack.changed = [this] { changed_ = true; };
 			s.stack.log = [this, i = s.index](const std::string &m) { ctx_->log().info("CI " + std::to_string(i) + ": " + m); };
+			evo::ci::CiPlusFiles plus;
+			plus.pairing = "/etc/ci_auth_slot_" + std::to_string(s.index) + ".bin"; // libstb-hal's
+			s.stack.setCiPlus(plus);
+			s.stack.streamKey = [this, &s](const evo::ci::CiPlusKey &k) {
+				s.key = k;
+				s.haveKey = true;
+				if (s.routedFrontend >= 0)
+					descramble(s, s.pids);
+			};
 			s.fd = ::open(s.dev.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
 			if (s.fd < 0)
 				ctx.log().warn(s.dev + " lässt sich nicht öffnen");
@@ -174,7 +271,8 @@ public:
 			s.pmt = unhex(e.get("section", "").asString());
 			s.pmtPid = (uint16_t)e.get("pmtPid", 0).asUInt();
 			s.sid = (uint16_t)e.get("sid", 0).asUInt();
-			for (const auto &p : evo::dvb::ecmPids(s.pmt))
+			s.ecm = evo::dvb::ecmPids(s.pmt);
+			for (const auto &p : s.ecm)
 				if (std::find(s.caids.begin(), s.caids.end(), p.caid) == s.caids.end())
 					s.caids.push_back(p.caid);
 			std::lock_guard<std::mutex> l(m_);
@@ -241,13 +339,18 @@ private:
 	{
 		if (s.routedFrontend != v.frontend) {
 			unroute(s);
-			std::string letter(1, (char)('A' + v.frontend));
-			bool ok = writeProc("/proc/stb/tsmux/ci" + std::to_string(s.index) + "_input", letter) &&
+			int vt = vtunerOf(v.frontend);
+			std::string from = vt >= 0 ? "VTUNER" + std::to_string(vt) : std::string(1, (char)('A' + v.frontend));
+			bool ok = writeProc("/proc/stb/tsmux/ci" + std::to_string(s.index) + "_input", from) &&
 				  writeProc("/proc/stb/tsmux/input" + std::to_string(v.frontend), "CI" + std::to_string(s.index));
 			if (!ok)
 				ctx_->log().warn("CI " + std::to_string(s.index) + ": /proc/stb/tsmux lässt sich nicht setzen");
 			s.routedFrontend = v.frontend;
+			s.routedRemote = vt >= 0;
 		}
+		// each time: a retune of the same tuner forgets them
+		if (s.routedRemote)
+			needPids(v.frontend, s.stack.caids(), v.ecm);
 		evo::dvb::CaPmtParams p;
 		p.listManagement = evo::dvb::CAPMT_ONLY;
 		p.cmdId = 0x01; // ok_descrambling
@@ -257,6 +360,10 @@ private:
 		if (!apdu.empty() && apdu != s.sentPmt) {
 			s.stack.sendCaPmt(apdu);
 			s.sentPmt = apdu;
+			s.pids = streamPids(v.pmt);
+			// the module keeps its key over a change of the service
+			if (s.haveKey)
+				descramble(s, s.pids);
 		}
 		if (s.routedChannel != v.channelId) {
 			s.routedChannel = v.channelId;
@@ -265,11 +372,35 @@ private:
 		}
 	}
 
+	/** CI+: the module's key (and the service's PIDs) to the descrambler */
+	void descramble(Slot &s, const std::vector<uint16_t> &pids)
+	{
+		if (!descrambler_.set(s.index, pids, s.key))
+			ctx_->log().warn("CI " + std::to_string(s.index) + ": /dev/ciplus_ca0 nimmt den Schlüssel nicht");
+	}
+
+	/** event "ci-pids", published by run() without m_ */
+	void needPids(int frontend, const std::vector<uint16_t> &caids, const std::vector<evo::dvb::EcmPid> &ecm)
+	{
+		Json::Value e;
+		e["frontend"] = frontend;
+		e["caids"] = e["ecm"] = Json::Value(Json::arrayValue);
+		for (uint16_t c : caids)
+			e["caids"].append(c);
+		for (const auto &p : ecm)
+			if (std::find(caids.begin(), caids.end(), p.caid) != caids.end())
+				e["ecm"].append(p.pid);
+		pidEvents_.push_back(e);
+	}
+
 	void unroute(Slot &s)
 	{
 		if (s.routedFrontend < 0)
 			return;
-		writeProc("/proc/stb/tsmux/input" + std::to_string(s.routedFrontend), std::string(1, (char)('A' + s.routedFrontend)));
+		inputBack(s.routedFrontend);
+		if (s.routedRemote)
+			needPids(s.routedFrontend, {}, {});
+		s.routedRemote = false;
 		s.routedFrontend = -1;
 		s.routedChannel.clear();
 		s.sentPmt.clear();
@@ -320,6 +451,7 @@ private:
 							s.present = false;
 							unroute(s);
 							s.stack.reset();
+							s.haveKey = false;
 							s.out.clear(); // nothing goes to an empty slot
 							changed_ = true;
 							ctx_->log().info("CI " + std::to_string(s.index) + ": Modul gezogen");
@@ -375,6 +507,13 @@ private:
 					assign();
 				}
 			}
+			std::vector<Json::Value> pids;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				pids.swap(pidEvents_);
+			}
+			for (const auto &e : pids)
+				ctx_->events().publish("ci-pids", e);
 			if (changed_.exchange(false)) {
 				Json::Value e;
 				e["slots"] = slotsJson();
@@ -475,6 +614,7 @@ private:
 				Slot &s = *slots_[i];
 				unroute(s);
 				s.stack.reset();
+				s.haveKey = false;
 				s.out.clear();
 				s.present = false;
 				s.quiet = 0;
@@ -513,7 +653,9 @@ private:
 	Json::Value settings_;
 	std::vector<std::unique_ptr<Slot>> slots_;
 	Service live_;
+	Descrambler descrambler_;
 	bool liveChanged_ = false, wasReady_ = false;
+	std::vector<Json::Value> pidEvents_; // "ci-pids" to publish
 	std::atomic<bool> changed_{false};
 	std::atomic<bool> running_{false};
 	std::thread thread_;

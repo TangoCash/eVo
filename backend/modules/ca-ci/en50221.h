@@ -9,20 +9,27 @@
 // any T_DATA/T_SB framing. This class does the same, so receive() and
 // write carry bare SPDUs.
 //
-// CI+ (content control, CAM upgrade, operator profile, host control) is
-// left out: no such resource is offered, a CI+ module then runs as a plain
-// CI module or refuses to descramble.
+// CI+ (setCiPlus, ciplus.h) is offered when the host's certificates are
+// there: content control, host control (a module's wish to tune is not
+// followed) and the later application information. The CAM upgrade is
+// offered and refused when opened, the operator profile is left out: a HD+
+// module takes a box without the upgrade for one not fit for CI+. Without
+// certificates a CI+ module runs as a plain CI module or refuses to
+// descramble.
 //
 // Single-threaded: the owner calls receive/poll and the public calls from
 // one thread (or under its own mutex); write/changed/log are called back
 // synchronously from inside those calls.
 #pragma once
 
+#include "ciplus.h"
+
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -56,6 +63,11 @@ public:
 	std::function<void()> changed;                           // ready/name/caids/mmi changed (called from receive/poll)
 	std::function<void(const std::string &)> log;            // optional, info text
 
+	std::function<void(const CiPlusKey &)> streamKey;        // CI+: a new key for the box's descrambler
+
+	/** offer CI+ with these certificates, while they are complete */
+	void setCiPlus(const CiPlusFiles &files) { plus_ = files; }
+
 	void reset();                                   // CAM inserted or slot reset: forget the sessions and what the CAM said
 	void receive(const uint8_t *data, size_t len);  // what one read() from /dev/ciN returned (one SPDU)
 	void poll();                                    // every ~100 ms: timers (date-time interval)
@@ -80,7 +92,7 @@ public:
 	void setTime(int64_t utc, int utcOffsetMinutes); // for the date-time resource; default: time(nullptr) and 0
 
 private:
-	enum class Res { None, ResMgr, AppInfo, CaSupport, DateTime, Mmi };
+	enum class Res { None, ResMgr, AppInfo, CaSupport, DateTime, Mmi, HostControl, ContentControl };
 	enum class RmState { Started, FirstEnquiry, ProfileChange, Final };
 
 	struct Session {
@@ -116,6 +128,8 @@ private:
 	Mmi mmi_ = Mmi::None;
 	MmiMenu menu_;
 	MmiEnquiry enquiry_;
+	CiPlusFiles plus_{"", "", "", ""};
+	std::unique_ptr<ContentControl> cc_; // while its session is open
 	bool timeSet_ = false;
 	int64_t utc_ = 0;
 	int offset_ = 0;

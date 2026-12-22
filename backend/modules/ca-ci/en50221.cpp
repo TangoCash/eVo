@@ -15,8 +15,15 @@ constexpr uint32_t kCaSupport = 0x00030041;
 constexpr uint32_t kDateTime = 0x00240041;
 constexpr uint32_t kMmi = 0x00400041;
 
-// what the profile reply offers: exactly the resources handled here
-constexpr uint32_t kOffered[] = {kResMgr, kAppInfo, kCaSupport, kDateTime, kMmi};
+constexpr uint32_t kHostControl = 0x00200041;
+constexpr uint32_t kContentControl = 0x008C1001;
+constexpr uint32_t kCamUpgrade = 0x008E1001;
+
+// what the profile reply offers: exactly the resources handled here, with
+// CI+ (see the header) the CAM upgrade too
+const std::vector<uint32_t> kOffered = {kResMgr, kAppInfo, kCaSupport, kDateTime, kMmi};
+const std::vector<uint32_t> kOfferedPlus = {kResMgr, kAppInfo, 0x00020042, 0x00020043, 0x00020045, kCaSupport,
+					    kHostControl, kDateTime, kMmi, kContentControl, kCamUpgrade};
 
 // SPDU tags (EN 50221 7.2.7)
 constexpr uint8_t kSessionNumber = 0x90;
@@ -238,6 +245,7 @@ void Stack::reset()
 	// the kept ca_pmt and the time stay: they belong to the receiver, not to
 	// the module, and a module put in while a channel runs needs the ca_pmt
 	sessions_ = {};
+	cc_.reset();
 	appInfo_ = caInfo_ = ready_ = false;
 	name_.clear();
 	caids_.clear();
@@ -372,6 +380,14 @@ void Stack::openSession(const uint8_t *rid)
 	case kMmi:
 		r = Res::Mmi;
 		break;
+	case kHostControl:
+		if (plus_.complete())
+			r = Res::HostControl;
+		break;
+	case kContentControl:
+		if (plus_.complete() && !cc_)
+			r = Res::ContentControl;
+		break;
 	default:
 		break;
 	}
@@ -413,6 +429,18 @@ void Stack::started(uint16_t nb)
 	case Res::CaSupport:
 		sendApdu(nb, kCaInfoEnq);
 		break;
+	case Res::ContentControl:
+		cc_ = std::make_unique<ContentControl>(plus_);
+		cc_->send = [this, nb](uint32_t tag, const std::vector<uint8_t> &b) { sendApdu(nb, tag, b.data(), b.size()); };
+		cc_->key = [this](const CiPlusKey &k) {
+			if (streamKey)
+				streamKey(k);
+		};
+		cc_->log = [this](const std::string &m) { info(m); };
+		break;
+	case Res::HostControl:
+		sendApdu(nb, kAppInfoEnq); // as libstb-hal; what the module asks for is ignored
+		break;
 	default: // date-time and MMI wait for the module
 		break;
 	}
@@ -426,6 +454,8 @@ void Stack::closeSession(uint16_t nb)
 	sessions_[nb - 1] = Session();
 	info("CI: Sitzung " + std::to_string(nb) + " geschlossen");
 	bool c = false;
+	if (r == Res::ContentControl)
+		cc_.reset();
 	if (r == Res::AppInfo && !sessionOf(Res::AppInfo))
 		appInfo_ = false;
 	if (r == Res::CaSupport && !sessionOf(Res::CaSupport))
@@ -513,6 +543,9 @@ void Stack::apdu(uint16_t nb, uint32_t tag, const uint8_t *d, size_t len)
 	case Res::Mmi:
 		mmiApdu(tag, d, len);
 		break;
+	case Res::ContentControl:
+		cc_->apdu(tag, d, len);
+		break;
 	default:
 		break;
 	}
@@ -522,15 +555,11 @@ void Stack::rmApdu(uint16_t nb, uint32_t tag)
 {
 	Session &s = sessions_[nb - 1];
 	if (tag == kProfileEnq) {
-		uint8_t d[sizeof kOffered];
-		size_t n = 0;
-		for (uint32_t r : kOffered) {
-			d[n++] = (uint8_t)(r >> 24);
-			d[n++] = (uint8_t)(r >> 16);
-			d[n++] = (uint8_t)(r >> 8);
-			d[n++] = (uint8_t)r;
-		}
-		sendApdu(nb, kProfile, d, n);
+		std::vector<uint8_t> d;
+		for (uint32_t r : plus_.complete() ? kOfferedPlus : kOffered)
+			for (int s = 24; s >= 0; s -= 8)
+				d.push_back((uint8_t)(r >> s));
+		sendApdu(nb, kProfile, d.data(), d.size());
 		s.rm = RmState::Final;
 	} else if (tag == kProfile) {
 		// the module's answer to our first enquiry: tell it our profile

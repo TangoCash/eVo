@@ -58,6 +58,28 @@ int frontendOf(const std::string &name)
 	return dev >= 0 ? dev : found;
 }
 
+/** The vtuner off the CI modules (/proc/stb/tsmux, set by ca-ci), while it is
+ *  there: the hd51 driver keeps a module's input on a vtuner that was closed,
+ *  and the next write to that tuner's input is a kernel oops. */
+void leaveCi(int frontend, int index)
+{
+	const std::string mux = "/proc/stb/tsmux/";
+	auto read = [](const std::string &path) {
+		std::string s;
+		std::ifstream in(path);
+		in >> s;
+		return s;
+	};
+	std::string input = mux + "input" + std::to_string(frontend);
+	if (read(input).compare(0, 2, "CI") == 0)
+		std::ofstream(input) << (char)('A' + frontend);
+	for (int i = 0; i < 4; i++) {
+		std::string ci = mux + "ci" + std::to_string(i) + "_input";
+		if (read(ci) == "VTUNER" + std::to_string(index))
+			std::ofstream(ci) << 'A';
+	}
+}
+
 } // namespace
 
 bool haveVTuners() { return access(devicePath(0).c_str(), F_OK) == 0; }
@@ -126,14 +148,18 @@ bool VTuner::open(const std::string &type, std::string &error)
 		close();
 		return false;
 	}
+	leaveCi(frontend_, index_); // left by a program that was killed
 	type_ = typeBuf;
 	return true;
 }
 
 void VTuner::close()
 {
-	if (fd_ >= 0)
+	if (fd_ >= 0) {
+		if (frontend_ >= 0)
+			leaveCi(frontend_, index_);
 		::close(fd_);
+	}
 	fd_ = index_ = frontend_ = -1;
 	type_.clear();
 }

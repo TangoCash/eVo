@@ -1,5 +1,6 @@
 #include "capmt.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace evo {
@@ -203,6 +204,99 @@ std::vector<EcmPid> ecmPids(const std::vector<uint8_t> &s)
 		i += 5 + esl;
 	}
 	return out;
+}
+
+bool CatReader::section(const uint8_t *s, size_t len)
+{
+	// current_next_indicator 0: the next one, not in force yet
+	if (len < 12 || s[0] != 0x01 || !(s[5] & 1))
+		return false;
+	uint32_t crc = 0xffffffff; // 0 over a whole section
+	for (size_t i = 0; i < len; i++) {
+		crc ^= (uint32_t)s[i] << 24;
+		for (int b = 0; b < 8; b++)
+			crc = crc & 0x80000000 ? crc << 1 ^ 0x04c11db7 : crc << 1;
+	}
+	if (crc)
+		return false;
+	int v = s[5] >> 1 & 0x1f;
+	if (v != version_) {
+		version_ = v;
+		sections_.clear();
+	}
+	if (sections_.count(s[6]))
+		return false;
+	auto &mine = sections_[s[6]];
+	for (size_t i = 8; i + 2 <= len - 4 && i + 2 + s[i + 1] <= len - 4; i += 2 + s[i + 1]) {
+		if (s[i] != 0x09 || s[i + 1] < 4)
+			continue;
+		uint16_t pid = u16(s + i + 4) & 0x1fff;
+		if (pid > CAT_PID && pid < 0x1fff && std::find(caids_.begin(), caids_.end(), u16(s + i + 2)) != caids_.end())
+			mine.push_back(pid);
+	}
+	// the last version's stay until all of this one is there
+	if (sections_.size() <= s[7])
+		return false;
+	std::vector<uint16_t> all;
+	for (const auto &x : sections_)
+		all.insert(all.end(), x.second.begin(), x.second.end());
+	std::sort(all.begin(), all.end());
+	all.erase(std::unique(all.begin(), all.end()), all.end());
+	if (all == pids_)
+		return false;
+	pids_ = all;
+	return true;
+}
+
+bool CatReader::feed(const uint8_t *ts, size_t len)
+{
+	bool changed = false;
+	for (; len >= 188; ts += 188, len -= 188) {
+		if (ts[0] != 0x47 || (u16(ts + 1) & 0x9fff) != CAT_PID || ts[3] & 0xc0 || !(ts[3] & 0x10))
+			continue;
+		size_t at = 4;
+		if (ts[3] & 0x20)
+			at += 1 + ts[4];
+		if (at >= 188)
+			continue;
+		int cc = ts[3] & 0x0f;
+		bool next = collecting_ && cc == ((counter_ + 1) & 0x0f);
+		if (ts[1] & 0x40) {
+			// what comes before the pointer's target ends the last section
+			size_t start = at + 1 + ts[at];
+			if (start >= 188) {
+				collecting_ = false;
+				continue;
+			}
+			if (next) {
+				buf_.insert(buf_.end(), ts + at + 1, ts + start);
+				if (buf_.size() >= 3) {
+					size_t l = (u16(&buf_[1]) & 0x0fff) + 3;
+					if (buf_.size() >= l)
+						changed |= section(buf_.data(), l);
+				}
+			}
+			buf_.assign(ts + start, ts + 188);
+			collecting_ = true;
+		} else {
+			if (!next) {
+				collecting_ = false;
+				continue;
+			}
+			buf_.insert(buf_.end(), ts + at, ts + 188);
+		}
+		counter_ = cc;
+		while (buf_.size() >= 3 && buf_[0] != 0xff) {
+			size_t l = (u16(&buf_[1]) & 0x0fff) + 3;
+			if (buf_.size() < l)
+				break;
+			changed |= section(buf_.data(), l);
+			buf_.erase(buf_.begin(), buf_.begin() + l);
+		}
+		if (!buf_.empty() && buf_[0] == 0xff)
+			collecting_ = false;
+	}
+	return changed;
 }
 
 std::vector<uint8_t> dvbapiClientInfo(const std::string &name, uint16_t protocol)

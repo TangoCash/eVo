@@ -43,6 +43,28 @@ struct EcmPid {
 /** the CA descriptors (0x09) of a PMT section, program and stream level */
 std::vector<EcmPid> ecmPids(const std::vector<uint8_t> &pmtSection);
 
+constexpr uint16_t CAT_PID = 1;
+
+/** the EMM PIDs of some CA systems out of the CAT, read from a transport
+ *  stream: a CI module on another box's tuner gets only what is asked for,
+ *  and no demux names them */
+class CatReader {
+public:
+	explicit CatReader(std::vector<uint16_t> caids) : caids_(std::move(caids)) {}
+	/** whole TS packets of any PIDs; true when pids() changed */
+	bool feed(const uint8_t *ts, size_t len);
+	const std::vector<uint16_t> &pids() const { return pids_; } // sorted
+
+private:
+	bool section(const uint8_t *s, size_t len);
+
+	std::vector<uint16_t> caids_, pids_;
+	int version_ = -1, counter_ = 0;
+	std::map<int, std::vector<uint16_t>> sections_; // of this version
+	std::vector<uint8_t> buf_;
+	bool collecting_ = false;
+};
+
 /** the CA system of a CAID by its range (as OSCam's cardsystem names);
  *  "" when unknown */
 std::string caSystemName(uint16_t caid);

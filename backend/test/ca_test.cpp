@@ -227,12 +227,99 @@ static void testEcmInfo()
 	CHECK(!m.count("cw0") && !m.count("cw1"));
 }
 
+/* ------------------------------------------- the EMM PIDs out of the CAT */
+
+static Bytes caDesc(uint16_t caid, uint16_t pid)
+{
+	return {0x09, 4, (uint8_t)(caid >> 8), (uint8_t)caid, (uint8_t)(0xe0 | pid >> 8), (uint8_t)pid};
+}
+
+static Bytes many(int n, uint16_t caid)
+{
+	Bytes d;
+	for (int i = 0; i < n; i++)
+		for (uint8_t b : caDesc(caid, (uint16_t)(0x200 + i)))
+			d.push_back(b);
+	return d;
+}
+
+static Bytes catSection(int version, int number, int last, const Bytes &descriptors, bool current = true)
+{
+	Bytes s = {0x01, 0, 0, 0xff, 0xff, (uint8_t)(0xc0 | version << 1 | (current ? 1 : 0)), (uint8_t)number, (uint8_t)last};
+	s.insert(s.end(), descriptors.begin(), descriptors.end());
+	size_t l = s.size() + 1;
+	s[1] = (uint8_t)(0xb0 | l >> 8);
+	s[2] = (uint8_t)l;
+	uint32_t crc = 0xffffffff;
+	for (uint8_t x : s)
+		for (int b = 7; b >= 0; b--)
+			crc = crc << 1 ^ ((crc >> 31 ^ (x >> b & 1)) ? 0x04c11db7u : 0u);
+	for (int i = 24; i >= 0; i -= 8)
+		s.push_back((uint8_t)(crc >> i));
+	return s;
+}
+
+static Bytes tsOf(const Bytes &section, int cc, uint16_t pid = 1)
+{
+	Bytes out, data(1, 0);
+	data.insert(data.end(), section.begin(), section.end());
+	for (size_t at = 0; at < data.size(); at += 184, cc++) {
+		Bytes p = {0x47, (uint8_t)((at ? 0 : 0x40) | pid >> 8), (uint8_t)pid, (uint8_t)(0x10 | (cc & 15))};
+		for (size_t i = at; i < at + 184 && i < data.size(); i++)
+			p.push_back(data[i]);
+		p.resize(188, 0xff);
+		out.insert(out.end(), p.begin(), p.end());
+	}
+	return out;
+}
+
+static void testCat()
+{
+	typedef std::vector<uint16_t> Pids;
+	auto feed = [](CatReader &r, const Bytes &ts) { return r.feed(ts.data(), ts.size()); };
+	{
+		CatReader r({0x1843, 0x1860});
+		Bytes d = caDesc(0x1843, 0x1b0);
+		for (uint8_t b : caDesc(0x0500, 0x1b1))
+			d.push_back(b);
+		CHECK(!feed(r, tsOf(catSection(3, 0, 0, d), 5, 0x100))); // another PID
+		CHECK(feed(r, tsOf(catSection(3, 0, 0, d), 5)));
+		CHECK(r.pids() == Pids({0x1b0}));
+		CHECK(!feed(r, tsOf(catSection(3, 0, 0, d), 6))); // told once
+		CHECK(feed(r, tsOf(catSection(4, 0, 0, caDesc(0x1860, 0x1b2)), 7)));
+		CHECK(r.pids() == Pids({0x1b2}));
+	}
+	{
+		// over several packets, one at a time, and two sections
+		CatReader r({0x1843});
+		Bytes ts = tsOf(catSection(1, 0, 1, many(70, 0x0500)), 14);
+		CHECK_EQ(ts.size(), (size_t)3 * 188);
+		for (size_t i = 0; i < ts.size(); i += 188)
+			CHECK(!r.feed(&ts[i], 188));
+		CHECK(feed(r, tsOf(catSection(1, 1, 1, caDesc(0x1843, 0x1b3)), 1)));
+		CHECK(r.pids() == Pids({0x1b3}));
+	}
+	{
+		// damaged, a packet lost, not in force yet: not taken
+		CatReader r({0x1843});
+		Bytes s = catSection(1, 0, 0, caDesc(0x1843, 0x1b0));
+		s[13] ^= 1;
+		CHECK(!feed(r, tsOf(s, 0)));
+		Bytes ts = tsOf(catSection(1, 0, 0, many(70, 0x1843)), 0);
+		ts.erase(ts.begin() + 188, ts.begin() + 376);
+		CHECK(!feed(r, ts));
+		CHECK(!feed(r, tsOf(catSection(1, 0, 0, caDesc(0x1843, 0x1b0), false), 0)));
+		CHECK(r.pids().empty());
+	}
+}
+
 int main()
 {
 	testCaPmt();
 	testLongLength();
 	testDvbapi();
 	testEcmInfo();
+	testCat();
 	if (failed) {
 		fprintf(stderr, "ca: %d checks failed\n", failed);
 		return 1;

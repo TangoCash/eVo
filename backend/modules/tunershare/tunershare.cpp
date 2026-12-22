@@ -27,6 +27,7 @@
 #include "vtuner.h"
 #include "wire.h"
 
+#include "capmt.h"
 #include "demux.h"
 #include "fetch.h"
 #include "evo/services/channels.h"
@@ -134,6 +135,10 @@ struct Session {
 	std::atomic<bool> stop{false}, active{false};
 	std::mutex pidsM;
 	std::vector<uint16_t> pids; // what the demuxes filter (last MSG_PIDLIST)
+	// what a CI module routed to this tuner needs besides (event "ci-pids"):
+	// its CA systems and their ECM PIDs; pump() adds the CAT and the EMMs
+	std::vector<uint16_t> ciCaids, ciEcm;
+	std::atomic<bool> ciChanged{false};
 };
 
 /** a tuner of this box another box uses */
@@ -210,6 +215,27 @@ public:
 		});
 		// a zap changes which tuners are free: tell the others soon
 		tunedToken_ = ctx.events().subscribe("tuned", [this](const Json::Value &) { announceNow_ = true; });
+		// A CI module reads the ECMs and EMMs itself; no demux names them.
+		ciToken_ = ctx.events().subscribe("ci-pids", [this](const Json::Value &e) {
+			int fe = e.get("frontend", -1).asInt();
+			std::vector<uint16_t> caids, ecm;
+			for (const auto &x : e["caids"])
+				caids.push_back((uint16_t)x.asUInt());
+			for (const auto &x : e["ecm"])
+				ecm.push_back((uint16_t)x.asUInt());
+			std::lock_guard<std::mutex> l(m_);
+			for (auto &kv : sessions_) {
+				Session &s = *kv.second;
+				if (!s.active || s.vt.frontend() != fe)
+					continue;
+				std::lock_guard<std::mutex> pl(s.pidsM);
+				if (s.ciCaids == caids && s.ciEcm == ecm)
+					continue;
+				s.ciCaids = caids;
+				s.ciEcm = ecm;
+				s.ciChanged = true;
+			}
+		});
 		heartbeat_ = std::thread([this] { heartbeatLoop(); });
 		acceptor_ = std::thread([this] { acceptLoop(); });
 		ctx.log().info("Tuner-Sharing: Box " + selfId_ + (ts::haveVTuners() ? "" : ", keine virtuellen Tuner (nur Freigeben)"));
@@ -227,6 +253,7 @@ public:
 			acceptor_.join();
 		ctx_->events().unsubscribe(lostToken_);
 		ctx_->events().unsubscribe(tunedToken_);
+		ctx_->events().unsubscribe(ciToken_);
 		std::vector<std::shared_ptr<Session>> ss;
 		{
 			std::lock_guard<std::mutex> l(m_);
@@ -308,6 +335,12 @@ public:
 			}
 			std::lock_guard<std::mutex> pl(s->pidsM);
 			s->pids.clear();
+		}
+		{
+			// the last channel's; the module asks again with the new PMT
+			std::lock_guard<std::mutex> pl(s->pidsM);
+			s->ciCaids.clear();
+			s->ciEcm.clear();
 		}
 		// the lease: B reserves and tunes
 		Json::Value req;
@@ -406,7 +439,7 @@ private:
 	int udpFd_ = -1, listenFd_ = -1;
 	std::atomic<bool> quit_{false}, announceNow_{true};
 	std::thread heartbeat_, acceptor_;
-	evo::Events::Token lostToken_ = 0, tunedToken_ = 0;
+	evo::Events::Token lostToken_ = 0, tunedToken_ = 0, ciToken_ = 0;
 	std::mutex connM_;
 	std::vector<std::pair<std::thread, std::shared_ptr<std::atomic<bool>>>> conns_;
 
@@ -658,21 +691,34 @@ private:
 
 	void pump(std::shared_ptr<Session> s, std::string pending)
 	{
-		auto sendPids = [&](const std::vector<uint16_t> &pids) {
-			std::string line = "PIDS";
-			for (auto p : pids)
-				line += " " + std::to_string(p);
-			return ts::sendAll(s->sock, line + "\n");
-		};
-		{
+		evo::dvb::CatReader cat({});
+		std::vector<uint16_t> ecm;
+		auto sendPids = [&] {
 			std::vector<uint16_t> pids;
 			{
 				std::lock_guard<std::mutex> l(s->pidsM);
 				pids = s->pids;
 			}
-			if (!sendPids(pids))
-				s->stop = true;
-		}
+			// the demuxes' first: the other box takes 64
+			if (!pids.empty() && !ecm.empty()) {
+				auto add = [&pids](uint16_t p) {
+					if (std::find(pids.begin(), pids.end(), p) == pids.end())
+						pids.push_back(p);
+				};
+				for (auto p : ecm)
+					add(p);
+				add(evo::dvb::CAT_PID);
+				for (auto p : cat.pids())
+					add(p);
+			}
+			std::string line = "PIDS";
+			for (auto p : pids)
+				line += " " + std::to_string(p);
+			return ts::sendAll(s->sock, line + "\n");
+		};
+		s->ciChanged = false;
+		if (!sendPids())
+			s->stop = true;
 		std::vector<uint8_t> buf(pending.begin(), pending.end());
 		std::vector<uint8_t> rx(128 * 1024);
 		while (!s->stop) {
@@ -682,17 +728,23 @@ private:
 				continue;
 			if (r < 0)
 				break;
+			bool send = false;
 			if (p[0].revents & POLLPRI) {
 				std::vector<uint16_t> pids;
 				if (s->vt.message(pids)) {
-					{
-						std::lock_guard<std::mutex> l(s->pidsM);
-						s->pids = pids;
-					}
-					if (!sendPids(pids))
-						break;
+					std::lock_guard<std::mutex> l(s->pidsM);
+					s->pids = pids;
+					send = true;
 				}
 			}
+			if (s->ciChanged.exchange(false)) {
+				std::lock_guard<std::mutex> l(s->pidsM);
+				cat = evo::dvb::CatReader(s->ciCaids);
+				ecm = s->ciEcm;
+				send = true;
+			}
+			if (send && !sendPids())
+				break;
 			if (p[1].revents & (POLLIN | POLLHUP | POLLERR)) {
 				ssize_t n = recv(s->sock, rx.data(), rx.size(), 0);
 				if (n <= 0)
@@ -703,6 +755,8 @@ private:
 				while (start < buf.size() && buf[start] != 0x47)
 					start++;
 				size_t whole = (buf.size() - start) / 188 * 188;
+				if (!ecm.empty() && cat.feed(buf.data() + start, whole) && !sendPids())
+					break;
 				if (whole && !s->vt.write(buf.data() + start, whole))
 					break;
 				buf.erase(buf.begin(), buf.begin() + start + whole);

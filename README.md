@@ -35,7 +35,7 @@ Module anbieten.
 
 **Entschlüsselung**
 - Softcams über DVBAPI (OSCam u. a.), CSA-ALT über dmxcsa
-- CI-Schächte mit CAM-Menüs
+- CI-Schächte mit CAM-Menüs, auch CI+ (HD+)
 
 **Oberfläche**
 - Fernbedienung und Tastatur, Hilfe an jeder Stelle (HELP)
@@ -97,7 +97,7 @@ feature is a module; the interface shows what the installed modules offer.
 
 **Decryption**
 - softcams over DVBAPI (OSCam and others), CSA-ALT through dmxcsa
-- CI slots with CAM menus
+- CI slots with CAM menus, CI+ (HD+) too
 
 **Interface**
 - remote control and keyboard, help on every screen (HELP)
