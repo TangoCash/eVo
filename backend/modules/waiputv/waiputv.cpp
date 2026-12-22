@@ -17,8 +17,8 @@
 // through the event "iptv-epg" (owner "waiputv").
 //
 // /var/tuxbox/evo/waiputv/: stations.json (the last list, read at start
-// without the network), logos/. All network work runs on the worker, except
-// the zap's.
+// without the network). Logos: waiputv/ in the logos module's directory. All
+// network work runs on the worker, except the zap's.
 //
 // API: GET|PUT /waiputv, POST|DELETE /waiputv/login,
 // POST /waiputv/refresh {what: "channels" | "epg"}. Event "waiputv" when
@@ -27,6 +27,8 @@
 #include "waipu.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
+#include "evo/services/logos.h"
+#include "storage.h"
 #include "evo/services/streamresolver.h"
 
 #include "fetch.h"
@@ -117,7 +119,7 @@ public:
 		i.title = "waipu.tv";
 		i.version = "0.1";
 		i.depends = {"player", "channels"};
-		i.uses = {"dvb", "epg"};
+		i.uses = {"dvb", "epg", "logos"};
 		i.features = {"waiputv"};
 		return i;
 	}
@@ -129,9 +131,13 @@ public:
 		if (!channels_)
 			return false;
 		dir_ = ctx.dataDir();
-		auto *guide = ctx.services().get<evo::services::Guide>("epg");
-		epgFile_ = (guide ? guide->dir() : dir_) + "/waipu.xml.gz";
-		mkdir((dir_ + "/logos").c_str(), 0755);
+		guide_ = ctx.services().get<evo::services::Guide>("epg");
+		epgFile_ = (guide_ ? guide_->dir() : dir_) + "/waipu.xml.gz";
+		logos_ = ctx.services().get<evo::services::Logos>("logos");
+		logoDir_ = logos_ ? logos_->dir(OWNER) : dir_ + "/logos";
+		evo::storage::mkdirs(logoDir_);
+		if (logos_)
+			evo::storage::adopt(dir_ + "/logos", logoDir_);
 		settings_ = ctx.settings().load();
 		if (!settings_.isObject())
 			settings_ = Json::Value(Json::objectValue);
@@ -155,6 +161,26 @@ public:
 		}
 		ctx.services().provide<evo::services::StreamResolver>(std::string("stream:") + OWNER, this);
 		epgAsk_ = ctx.events().subscribe("iptv-epg-request", [this](const Json::Value &) { publishEpg(); });
+		if (guide_)
+			storageMove_ = ctx.events().subscribe("storage", [this](const Json::Value &) {
+				const std::string f = guide_->dir() + "/waipu.xml.gz";
+				{
+					std::lock_guard<std::mutex> l(m_);
+					if (f == epgFile_)
+						return;
+					epgFile_ = f;
+				}
+				publishEpg();
+			});
+		if (logos_)
+			logoMove_ = ctx.events().subscribe("logos-dir", [this](const Json::Value &) {
+				const std::string d = logos_->dir(OWNER);
+				{
+					std::lock_guard<std::mutex> l(m_);
+					logoDir_ = d;
+				}
+				publishChannels();
+			});
 		publishChannels();
 		routes(ctx.http());
 		running_ = true;
@@ -173,6 +199,10 @@ public:
 		if (worker_.joinable())
 			worker_.join();
 		ctx_->events().unsubscribe(epgAsk_);
+		if (guide_)
+			ctx_->events().unsubscribe(storageMove_);
+		if (logos_)
+			ctx_->events().unsubscribe(logoMove_);
 	}
 
 	/* --------------------------------------------------- StreamResolver */
@@ -475,7 +505,7 @@ private:
 		std::string id;
 		for (char c : s.id)
 			id += isalnum((unsigned char)c) || c == '_' || c == '-' ? c : '_';
-		return dir_ + "/logos/" + id + b + ".png";
+		return logoDir_ + "/" + id + b + ".png";
 	}
 
 	void saveStations()
@@ -572,8 +602,10 @@ private:
 	{
 		std::vector<std::string> urls, paths;
 		std::set<std::string> wanted;
+		std::string logos;
 		{
 			std::lock_guard<std::mutex> l(m_);
+			logos = logoDir_;
 			for (const auto &s : stations_) {
 				if (s.logoUrl.rfind("https://", 0) != 0)
 					continue;
@@ -586,7 +618,6 @@ private:
 			}
 		}
 		// logos of stations gone or changed
-		const std::string logos = dir_ + "/logos";
 		if (DIR *d = opendir(logos.c_str())) {
 			while (dirent *e = readdir(d)) {
 				const std::string p = logos + "/" + e->d_name;
@@ -680,7 +711,12 @@ private:
 			strftime(b, sizeof b, "%Y-%m-%d", &tm);
 			days.push_back(b);
 		}
-		const std::string tmp = epgFile_ + ".tmp";
+		std::string file;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			file = epgFile_;
+		}
+		const std::string tmp = file + ".tmp";
 		gzFile gz = gzopen(tmp.c_str(), "wb6");
 		if (!gz) {
 			err = "Kann " + tmp + " nicht schreiben";
@@ -741,12 +777,17 @@ private:
 			ok = false;
 			err = lastError.empty() ? "Kein TV-Programm von waipu.tv" : lastError;
 		}
-		if (!ok || rename(tmp.c_str(), epgFile_.c_str()) != 0) {
+		if (!ok || rename(tmp.c_str(), file.c_str()) != 0) {
 			unlink(tmp.c_str());
 			return false;
 		}
 		{
 			std::lock_guard<std::mutex> l(m_);
+			if (file != epgFile_) { // the directory moved meanwhile
+				unlink(file.c_str());
+				wantEpg_ = true;
+				return true;
+			}
 			epgUpdated_ = now();
 		}
 		saveStations();
@@ -1004,7 +1045,12 @@ private:
 
 	evo::Context *ctx_ = nullptr;
 	evo::services::ChannelList *channels_ = nullptr;
-	std::string dir_, epgFile_;
+	std::string dir_;
+	std::string epgFile_; // under m_
+	std::string logoDir_; // under m_
+	evo::services::Logos *logos_ = nullptr; // optional
+	evo::services::Guide *guide_ = nullptr; // optional
+	evo::Events::Token logoMove_ = 0, storageMove_ = 0;
 	evo::Events::Token epgAsk_ = 0;
 
 	// the tokens, over the login's network requests (taken before m_)

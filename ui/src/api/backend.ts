@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings } from './types';
+import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -156,6 +156,9 @@ export interface Backend {
 	metaSearch(q: MetaQuery): Promise<MetaInfo[]>;
 	/** pin a match for a recording or file (null = back to automatic) */
 	pinMeta(target: { recordingId?: string; path?: string }, match: { provider: MetaProvider; id: string } | null): Promise<MetaInfo | null>;
+	storage(): Promise<StorageSettings>;
+	/** takes the files along, so it may last */
+	setStorage(dir: string): Promise<StorageSettings>;
 	metaSettings(): Promise<MetaSettings>;
 	setMetaSettings(s: MetaSettingsInput): Promise<MetaSettings>;
 	/** checks the stored key against the provider */

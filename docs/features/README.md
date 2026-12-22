@@ -14,4 +14,4 @@ hides it. Settings are in `/var/tuxbox/evo/<module>.json`, secrets in
 | IPTV | [IPTV](iptv.md), [waipu.tv](waiputv.md) |
 | Decryption | [softcams](ca-softcam.md), [CI slots](ca-ci.md) |
 | Extras | [HbbTV](ait.md), [film and series info](metadata.md), [channel logos](logos.md), [weather](weather.md) |
-| Box | [system](system.md), [picture and sound settings (stbproc)](stbproc.md), [HDMI-CEC](cec.md), [front display](frontpanel.md), [network](network.md), [updates](update.md), [neutrino](neutrino.md) |
+| Box | [system](system.md), [storage location](storage.md), [picture and sound settings (stbproc)](stbproc.md), [HDMI-CEC](cec.md), [front display](frontpanel.md), [network](network.md), [updates](update.md), [neutrino](neutrino.md) |

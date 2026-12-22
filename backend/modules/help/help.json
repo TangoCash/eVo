@@ -1771,7 +1771,7 @@
 			},
 			"settings/metadata": {
 				"title": "Film- & Serieninfos",
-				"text": "Zugang zu TMDB und TheTVDB für Bilder, Beschreibungen und Besetzung. Rot entfernt einen gespeicherten Schlüssel.",
+				"text": "Zugang zu TMDB und TheTVDB für Bilder, Beschreibungen und Besetzung. Rot entfernt einen gespeicherten Schlüssel.\n\nDer Zwischenspeicher räumt sich einmal täglich selbst auf: Abgelaufene Infos und nicht mehr benutzte Bilder werden gelöscht. Wo er liegt, steht unter Einstellungen → System → Speicherort.",
 				"keys": [
 					{
 						"keys": [
@@ -1993,7 +1993,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Sprache, Bedienung, Netzwerk, Handy als Fernbedienung, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.",
+				"text": "Sprache, Bedienung, Netzwerk, Handy als Fernbedienung, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.\n\n»Speicherort« legt TV-Programm, Senderlogos sowie Film- und Serieninfos zusammen auf den internen Speicher oder in ein Verzeichnis auf einer Festplatte oder einem USB-Speicher, z. B. /media/sda1/evo; vorhandene Daten ziehen mit um. Fehlt der Datenträger beim Start, nimmt evo solange den internen Speicher.",
 				"keys": [
 					{
 						"keys": [
@@ -4299,7 +4299,7 @@
 			},
 			"settings/metadata": {
 				"title": "Film & series info",
-				"text": "Access to TMDB and TheTVDB for pictures, descriptions and cast. Red removes a stored key.",
+				"text": "Access to TMDB and TheTVDB for pictures, descriptions and cast. Red removes a stored key.\n\nThe cache tidies itself up once a day: expired information and images no longer used are deleted. Settings → System → Location says where it is kept.",
 				"keys": [
 					{
 						"keys": [
@@ -4521,7 +4521,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Language, operation, network, phone as remote, updates and power. Another language applies at once to the whole interface and the help.",
+				"text": "Language, operation, network, phone as remote, updates and power. Another language applies at once to the whole interface and the help.\n\n“Location” keeps TV guide, channel logos and film and series info together on the internal storage or in a directory on a hard disk or USB storage, e.g. /media/sda1/evo; data already there moves along. When the medium is missing at start, evo uses the internal storage meanwhile.",
 				"keys": [
 					{
 						"keys": [

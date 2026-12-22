@@ -17,6 +17,6 @@
 - Settings → waipu.tv, on the TV and in the web interface; logging out
   deletes login, channels and guide.
 - Files of its own only: `waiputv.json` (settings), `waiputv.secret.json`
-  (login, mode 600), `waiputv/` (station list, logos);
-  the guide is `waipu.xml.gz` in the epg directory. Name,
-  password and tokens are neither in an API answer nor in the log.
+  (login, mode 600), `waiputv/` (station list);
+  the logos are in the logo directory, the guide is `waipu.xml.gz` in the
+  epg directory. Name, password and tokens are neither in an API answer nor in the log.

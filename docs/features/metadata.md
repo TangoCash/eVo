@@ -9,5 +9,8 @@
 - INFO three times in live TV shows it for the programme on air; the
   guide and the recordings show it in their details.
 - API keys (and TheTVDB's PIN) are stored as secrets; neutrino's TMDB key
-  is taken over. Answers and images are cached on the box.
+  is taken over.
+- Answers and images are cached for 7 to 90 days, where the
+  [storage](storage.md) module keeps them. Once a day expired answers and
+  images no longer used are deleted.
 - Every place that shows the data names its source.

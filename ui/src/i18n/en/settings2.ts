@@ -290,6 +290,17 @@ const en: Record<string, string> = {
 	'Grün verstärken': 'Green boost',
 	'Blau verstärken': 'Blue boost',
 
+	// Storage.tsx, lib/storage.ts (TV and web interface)
+	'Speicherort': 'Location',
+	'interner Speicher': 'internal storage',
+	'Senderlogos': 'Channel logos',
+	'Datenträger fehlt, solange interner Speicher': 'medium missing, internal storage meanwhile',
+	'Daten verlegt': 'Data moved',
+	'TV-Programm, Senderlogos sowie Film- und Serieninfos liegen zusammen in diesem Verzeichnis; vorhandene Daten ziehen mit um.': 'TV guide, channel logos and film and series info are kept together in this directory; data already there moves along.',
+	'Daten ablegen auf': 'Keep data on',
+	'Daten werden verlegt …': 'Moving the data …',
+	'Verzeichnis auf einem Datenträger': 'Directory on a medium',
+
 	// Waipu.tsx (TV and web interface)
 	'Anmeldung, Sender, TV-Programm': 'Login, channels, TV guide',
 	'Anmeldung': 'Login',

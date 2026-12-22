@@ -158,6 +158,8 @@ export function createClient(base = '', token = ''): Backend {
 		meta: (m) => get<MetaInfo | null>(b(`/api/meta?${q({ ...m })}`)).then((r) => r && img(r)),
 		metaSearch: (m) => get<MetaInfo[]>(b(`/api/meta/search?${q({ ...m })}`)).then((l) => l.map(img)),
 		pinMeta: (target, match) => put<MetaInfo | null>(b('/api/meta/pin'), { ...target, match }).then((r) => r && img(r)),
+		storage: () => get(b('/api/settings/storage')),
+		setStorage: (dir) => put(b('/api/settings/storage'), { dir }),
 		metaSettings: () => get(b('/api/settings/meta')),
 		setMetaSettings: (s) => put(b('/api/settings/meta'), s),
 		testMeta: (p) => post(b(`/api/meta/test/${p}`)),

@@ -20,6 +20,8 @@
 #include "module.h"
 #include "m3u.h"
 #include "evo/services/channels.h"
+#include "evo/services/logos.h"
+#include "storage.h"
 
 #include "fetch.h"
 
@@ -144,7 +146,7 @@ public:
 		i.title = "IPTV (M3U-Playlists)";
 		i.version = "0.1";
 		i.depends = {"player", "channels"};
-		i.uses = {"dvb"};
+		i.uses = {"dvb", "logos"};
 		i.features = {"iptv"};
 		return i;
 	}
@@ -156,8 +158,11 @@ public:
 		if (!channels_)
 			return false;
 		dir_ = ctx.dataDir();
-		logoDir_ = dir_ + "/logos";
-		mkdir(logoDir_.c_str(), 0755);
+		logos_ = ctx.services().get<evo::services::Logos>("logos");
+		logoDir_ = logos_ ? logos_->dir("iptv") : dir_ + "/logos";
+		evo::storage::mkdirs(logoDir_);
+		if (logos_)
+			evo::storage::adopt(dir_ + "/logos", logoDir_);
 		load();
 		// what was there last time, at once (no network needed)
 		for (auto &p : pls_) {
@@ -166,6 +171,8 @@ public:
 				apply(p, text);
 		}
 		epgAsk_ = ctx.events().subscribe("iptv-epg-request", [this](const Json::Value &) { publishEpg(); });
+		if (logos_)
+			logoMove_ = ctx.events().subscribe("logos-dir", [this](const Json::Value &) { logosMoved(); });
 		publishChannels();
 		routes(ctx.http());
 		running_ = true;
@@ -190,6 +197,8 @@ public:
 		if (worker_.joinable())
 			worker_.join();
 		ctx_->events().unsubscribe(epgAsk_);
+		if (logos_)
+			ctx_->events().unsubscribe(logoMove_);
 	}
 
 private:
@@ -253,6 +262,22 @@ private:
 				ext = e;
 		}
 		return logoDir_ + "/" + fnv(url) + "." + ext;
+	}
+
+	/** the logo directory is another one: the channels name their files anew */
+	void logosMoved()
+	{
+		const std::string d = logos_->dir("iptv");
+		{
+			std::lock_guard<std::mutex> l(m_);
+			logoDir_ = d;
+			for (auto &p : pls_) {
+				const std::string text = readFile(dir_ + "/" + p.id + ".m3u");
+				if (!text.empty())
+					apply(p, text);
+			}
+		}
+		publishChannels();
 	}
 
 	/** a playlist's text → its channels (m_ held or before the worker runs) */
@@ -442,7 +467,11 @@ private:
 				break;
 			if (e.logo.empty() || e.logo.rfind("http", 0) != 0)
 				continue;
-			std::string lp = logoPath(e.logo);
+			std::string lp;
+			{
+				std::lock_guard<std::mutex> l(m_);
+				lp = logoPath(e.logo);
+			}
 			if (access(lp.c_str(), F_OK) == 0)
 				continue;
 			// failed before: again after a week
@@ -653,7 +682,8 @@ private:
 	std::condition_variable cv_;
 	std::atomic<bool> running_{false};
 	std::thread worker_;
-	evo::Events::Token epgAsk_ = 0;
+	evo::services::Logos *logos_ = nullptr; // optional
+	evo::Events::Token epgAsk_ = 0, logoMove_ = 0;
 };
 
 } // namespace

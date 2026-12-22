@@ -75,12 +75,13 @@ Rules:
 | Module | depends | uses | Features | Libraries, shared code |
 |---|---|---|---|---|
 | `player` | – | – | `player`, `playback` | libeplayer3 (built from libstb-hal's tree; FFmpeg, libcurl, OpenSSL); lib decoder, demux |
-| `logos` | – | – | `channel-logos` | – (neutrino's logo directories, read where they are); lib neutrino |
+| `storage` | – | – | `storage` | – (/proc/mounts); lib storage |
+| `logos` | – | storage | `channel-logos` | – (neutrino's logo directories, read where they are); lib neutrino, storage |
 | `channels` | – | logos | `channel-lists`, `favorites` | pugixml (neutrino's zapit XML, for the import; evo's lists are JSON — never sqlite) |
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi, eit (SDT texts) |
-| `iptv` | player, channels | dvb | `iptv` | libcurl; lib fetch |
-| `waiputv` | player, channels | dvb, epg | `waiputv` | libcurl, zlib; lib fetch; libeplayer3's DRM handler |
-| `epg` | – | channels | `epg` | own cache file; lib demux, eit |
+| `iptv` | player, channels | dvb, logos | `iptv` | libcurl; lib fetch, storage |
+| `waiputv` | player, channels | dvb, epg, logos | `waiputv` | libcurl, zlib; lib fetch, storage; libeplayer3's DRM handler |
+| `epg` | – | channels, storage | `epg` | own cache file; lib demux, eit, storage |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
 | `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
 | `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
@@ -92,7 +93,7 @@ Rules:
 | `theme` | – | – | `themes` | – (theme.json) |
 | `help` | – | – | `help` | – (texts built in from help.json) |
 | `ait` | – | dvb | `hbbtv` | – (AIT section filter on the live demux); lib demux, psi, eit |
-| `metadata` | – | epg, recordings, media | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino |
+| `metadata` | – | epg, recordings, media, storage | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino, storage |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
 | `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin); lib fetch |
@@ -117,6 +118,7 @@ other).
 | `eit` | EIT present/following and schedule (the system module reads the TDT itself) |
 | `decoder` | video and audio decoders; the video window, corrected per box (hd51: where a scaled plane really appears) |
 | `capmt` | CA PMT and the DVBAPI v3 messages (`ca-softcam`) |
+| `storage` | media for bulky files, moving a module's files there |
 | `fetch` | HTTP(S) GET with libcurl: redirects, gzip, size limit, the image's CA bundle |
 | `neutrino` | `neutrino.conf`, for the modules that take settings from it |
 
@@ -128,6 +130,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | Module | Works | Not yet |
 |---|---|---|
 | `player` | live decoding on the box's decoders, volume, video window (home preview), files, IPTV and recordings through libeplayer3 (video and/or audio; on HiSilicon decoded PCM through ALSA), a spectrum of sound without video, files and streams (event `spectrum`), the media of HbbTV applications (`/api/hbbtv`) | volume and lip sync of the ALSA path (hd6x) unverified |
+| `storage` | one directory for guide, logos and film information, moved with its files | – |
 | `logos` | neutrino's logos by its rules (name, special name, channel id, enigma2 picon names), evo's own directory first; 640 of 2896 TV channels on the test box | a settings page for the directories; neutrino's event logos; downloading logos |
 | `channels` | evo's lists as JSON, taken from neutrino's zapit files when evo has none and on import (overwrite/merge); favourites; favourite and provider lists; a scan's channels merged in (`applyScan`: numbers kept, neutrino's provider lists grown); the user's own lists renamed, reordered (TV: yellow in Senderverwaltung, web interface: drag and drop), their channels moved and removed | – |
 | `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml of OpenPLi, fetched on every build, + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched; cable and terrestrial scan (cables.xml / terrestrial.xml networks and regions or the whole band, NIT, DVB-T2 then DVB-T, antenna power) | cable and terrestrial scan untested on a box; neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
@@ -212,6 +215,7 @@ asks once at start and again on the `modules` event:
 | `favorites` | no Favoriten tile, no favourites row on Home |
 | `themes` | no section "Darstellung", the default colours (eVo) |
 | `hbbtv` | no HbbTV badge and application line in the infobar |
+| `storage` | no group "Speicherort"; the files stay on the flash |
 | `channel-logos` | monograms instead of logos (IPTV channels keep their playlist logos) |
 
 Settings → Info → Module lists every module with its state and reason and

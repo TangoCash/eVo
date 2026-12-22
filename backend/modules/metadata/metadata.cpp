@@ -15,10 +15,14 @@
 // Keys: the module's secrets (tmdbKey, tvdbKey, tvdbPin). neutrino's
 // tmdb_api_key (with tmdb_enabled) is taken into tmdbKey once, when the
 // module has none, and again on POST /meta/import {mode}: "overwrite"
-// replaces evo's key, "merge" only sets a missing one. Answers are cached as JSON files (no database)
-// for cacheDays, images beside them; both in the setting cacheDir
-// (default /var/tuxbox/evo/metadata/cache). A limiter keeps TMDB below
-// its 40 requests per 10 s.
+// replaces evo's key, "merge" only sets a missing one. A limiter keeps TMDB below its
+// 40 requests per 10 s.
+//
+// Cache (cache.cpp): answers as JSON files (no database) for cacheDays,
+// images beside them, in /var/tuxbox/evo/metadata/cache or the storage
+// module's directory (metadata/; `cacheDir` in metadata.json until one is
+// chosen there). Once a day expired answers go, and the images no answer
+// names any more.
 //
 // API: GET /meta, GET /meta/search, PUT /meta/pin, GET /meta/image/{name},
 // GET/PUT /settings/meta, POST /meta/test/{provider}, DELETE /meta/cache.
@@ -26,11 +30,15 @@
 #include "fetch.h"
 #include "neutrino.h"
 #include "match.h"
+#include "cache.h"
+#include "storage.h"
 #include "evo/services/epg.h"
+#include "evo/services/storage.h"
 
 #include <chrono>
 #include <cmath>
-#include <dirent.h>
+#include <condition_variable>
+#include <fcntl.h>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -101,13 +109,6 @@ bool writeFile(const std::string &path, const std::string &data)
 	return true;
 }
 
-void mkdirs(const std::string &p)
-{
-	for (size_t i = 1; i <= p.size(); i++)
-		if (i == p.size() || p[i] == '/')
-			mkdir(p.substr(0, i).c_str(), 0755);
-}
-
 int yearOf(const std::string &date) { return date.size() >= 4 ? atoi(date.substr(0, 4).c_str()) : 0; }
 
 struct Query {
@@ -117,7 +118,7 @@ struct Query {
 	bool haveEpisode = false;
 };
 
-class MetadataModule : public evo::Module {
+class MetadataModule : public evo::Module, public evo::services::StorageUser {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -125,7 +126,7 @@ public:
 		i.name = "metadata";
 		i.title = "Film- & Serieninfos (TMDB, TheTVDB)";
 		i.version = "0.1";
-		i.uses = {"epg", "recordings", "media"};
+		i.uses = {"epg", "recordings", "media", "storage"};
 		i.features = {"tmdb", "tvdb"};
 		return i;
 	}
@@ -135,8 +136,11 @@ public:
 		ctx_ = &ctx;
 		guide_ = ctx.services().get<evo::services::Guide>("epg");
 		Json::Value s = ctx.settings().load();
-		cacheDir_ = s.get("cacheDir", ctx.dataDir() + "/cache").asString();
-		mkdirs(cacheDir_);
+		storage_ = ctx.services().get<evo::services::Storage>("storage");
+		cacheDir_ = storage_ ? storage_->join("metadata", "Film- & Serieninfos", flashDir(), this) : flashDir();
+		if (s.isObject() && s.isMember("cacheDir"))
+			cacheDir_ = evo::storage::usable(s["cacheDir"].asString(), flashDir());
+		evo::storage::mkdirs(cacheDir_);
 		pinsPath_ = ctx.dataDir() + "/pins.json";
 		pins_ = parse(readFile(pinsPath_));
 		if (!pins_.isObject())
@@ -159,10 +163,23 @@ public:
 			return Response::json(j);
 		});
 		routes(ctx.http());
+		running_ = true;
+		sweeper_ = std::thread([this] { runSweep(); });
 		return true;
 	}
 
-	void stop() override {}
+	void stop() override
+	{
+		{
+			std::lock_guard<std::mutex> l(sweepM_);
+			running_ = false;
+		}
+		sweepCv_.notify_all();
+		if (sweeper_.joinable())
+			sweeper_.join();
+		if (storage_)
+			storage_->leave("metadata");
+	}
 
 private:
 	/* --------------------------------------------------------- settings */
@@ -214,19 +231,70 @@ private:
 		return j;
 	}
 
+	/* ------------------------------------------------------------ cache */
+
+	std::string cacheDir()
+	{
+		std::lock_guard<std::mutex> l(m_);
+		return cacheDir_;
+	}
+
 	int64_t cacheSize()
 	{
 		int64_t n = 0;
-		DIR *d = opendir(cacheDir_.c_str());
-		if (!d)
-			return 0;
-		while (struct dirent *e = readdir(d)) {
-			struct stat st;
-			if (e->d_name[0] != '.' && stat((cacheDir_ + "/" + e->d_name).c_str(), &st) == 0)
-				n += st.st_size;
-		}
-		closedir(d);
+		for (const auto &f : evo::meta::cacheFiles(cacheDir()))
+			n += f.size;
 		return n;
+	}
+
+	std::string flashDir() const { return ctx_->dataDir() + "/cache"; }
+
+	/* StorageUser */
+	std::string storageDir() override { return cacheDir(); }
+
+	bool relocate(const std::string &dir, std::string &err) override
+	{
+		std::lock_guard<std::mutex> work(cacheM_);
+		if (!evo::storage::moveTree(cacheDir(), dir, evo::meta::isCacheFile, [&] {
+			    std::lock_guard<std::mutex> l(m_);
+			    cacheDir_ = dir;
+		    }, err))
+			return false;
+		// a directory of its own is over once there is a central one
+		Json::Value s = settings();
+		if (s.isMember("cacheDir")) {
+			s.removeMember("cacheDir");
+			ctx_->settings().save(s);
+		}
+		return true;
+	}
+
+	void sweep()
+	{
+		std::lock_guard<std::mutex> work(cacheM_);
+		std::string pins;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			pins = str(pins_);
+		}
+		const auto r = evo::meta::sweepCache(cacheDir(), now(), settings().get("cacheDays", 30).asInt(), pins);
+		if (r.answers || r.images)
+			ctx_->log().info("Zwischenspeicher aufgeräumt: " + std::to_string(r.answers) + " Antworten, " +
+					 std::to_string(r.images) + " Bilder, " + std::to_string(r.bytes / 1024) + " KB");
+	}
+
+	/** tidies up two minutes after the start, then once a day */
+	void runSweep()
+	{
+		std::unique_lock<std::mutex> l(sweepM_);
+		auto wait = std::chrono::seconds(120);
+		while (!sweepCv_.wait_for(l, wait, [this] { return !running_ || sweepNow_; }) || running_) {
+			sweepNow_ = false;
+			l.unlock();
+			sweep();
+			l.lock();
+			wait = std::chrono::hours(24);
+		}
 	}
 
 	/* ---------------------------------------------------------- network */
@@ -312,8 +380,9 @@ private:
 			return "";
 		std::string ext = url.find(".png") != std::string::npos ? "png" : "jpg";
 		std::string name = "img-" + fnv(url) + "." + ext;
-		std::string path = cacheDir_ + "/" + name;
-		if (access(path.c_str(), R_OK) != 0) {
+		std::string path = cacheDir() + "/" + name;
+		// used again: young for the clean-up until its answer is stored
+		if (utimensat(AT_FDCWD, path.c_str(), nullptr, 0) != 0) {
 			std::string data, err;
 			evo::net::FetchOptions o;
 			o.timeoutSeconds = 15;
@@ -665,8 +734,8 @@ private:
 		}
 		std::string key = pin.isObject() ? "pin|" + pin["provider"].asString() + "|" + pin["id"].asString() + "|" + q.subtitle
 						 : q.title + "|" + q.subtitle + "|" + q.kind + "|" + std::to_string(q.year);
-		std::string file = cacheDir_ + "/q-" + fnv(key + "|" + language()) + ".json";
-		Json::Value cached = parse(readFile(file));
+		const std::string file = "/q-" + fnv(key + "|" + language()) + ".json";
+		Json::Value cached = parse(readFile(cacheDir() + file));
 		int days = settings().get("cacheDays", 30).asInt();
 		if (cached.isObject() && now() - cached.get("at", 0).asInt64() < (int64_t)days * 86400)
 			return cached["result"];
@@ -691,7 +760,7 @@ private:
 		Json::Value c;
 		c["at"] = (Json::Int64)now();
 		c["result"] = m;
-		writeFile(file, str(c));
+		writeFile(cacheDir() + file, str(c));
 		return m;
 	}
 
@@ -800,7 +869,7 @@ private:
 			if (n.find('/') != std::string::npos || n.rfind("img-", 0) != 0)
 				return Response::error(404, "no-image", "Kein Bild");
 			Response res;
-			res.file = cacheDir_ + "/" + n;
+			res.file = cacheDir() + "/" + n;
 			if (access(res.file.c_str(), R_OK) != 0)
 				return Response::error(404, "no-image", "Kein Bild");
 			res.contentType = n.size() > 4 && n.compare(n.size() - 4, 4, ".png") == 0 ? "image/png" : "image/jpeg";
@@ -809,6 +878,8 @@ private:
 		h.add("GET", "/settings/meta", [this](const Request &) { return Response::json(settingsJson()); });
 		h.add("PUT", "/settings/meta", [this](const Request &r) {
 			const Json::Value &b = r.body;
+			if (b.isMember("cacheDays") && (!b["cacheDays"].isInt() || b["cacheDays"].asInt() < 1 || b["cacheDays"].asInt() > 3650))
+				return Response::error(400, "bad-value", "cacheDays: 1 bis 3650");
 			Json::Value s = settings();
 			if (b["tmdb"].isMember("enabled"))
 				s["tmdbEnabled"] = b["tmdb"]["enabled"].asBool();
@@ -831,6 +902,11 @@ private:
 				if (b.isMember(k))
 					s[k] = b[k];
 			ctx_->settings().save(s);
+			if (b.isMember("cacheDays")) {
+				std::lock_guard<std::mutex> l(sweepM_);
+				sweepNow_ = true;
+				sweepCv_.notify_all();
+			}
 			return Response::json(settingsJson());
 		});
 		h.add("POST", "/meta/test/{provider}", [this](const Request &r) {
@@ -853,22 +929,25 @@ private:
 			return Response::json(settingsJson()[p]);
 		});
 		h.add("DELETE", "/meta/cache", [this](const Request &) {
-			DIR *d = opendir(cacheDir_.c_str());
-			if (d) {
-				while (struct dirent *e = readdir(d))
-					if (e->d_name[0] != '.')
-						unlink((cacheDir_ + "/" + e->d_name).c_str());
-				closedir(d);
-			}
+			std::lock_guard<std::mutex> work(cacheM_);
+			evo::storage::clearTree(cacheDir(), evo::meta::isCacheFile);
 			return Response::noContent();
 		});
 	}
 
 	evo::Context *ctx_ = nullptr;
 	evo::services::Guide *guide_ = nullptr;
+	evo::services::Storage *storage_ = nullptr; // optional
 	std::string cacheDir_, pinsPath_;
+	/** pins_ and cacheDir_ */
 	std::mutex m_;
 	Json::Value pins_;
+	/** one at a time: moving, tidying up and clearing the cache */
+	std::mutex cacheM_;
+	std::mutex sweepM_;
+	std::condition_variable sweepCv_;
+	bool running_ = false, sweepNow_ = false;
+	std::thread sweeper_;
 	std::mutex rateM_;
 	std::chrono::steady_clock::time_point lastTmdb_;
 	std::string tvdbToken_;

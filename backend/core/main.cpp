@@ -77,6 +77,8 @@ static const std::vector<std::string> WEBIF_ROUTES = {
 	"PUT /api/settings/meta",
 	"POST /api/meta/test/*",
 	"DELETE /api/meta/cache",
+	"GET /api/settings/storage",
+	"PUT /api/settings/storage",
 	"GET /api/ca/softcams",
 	"POST /api/ca/softcams/*/*",
 	"GET /api/ca/ci",

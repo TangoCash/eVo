@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), waiputv (waipu.tv changed: reload GET /api/waiputv), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), waiputv (waipu.tv changed: reload GET /api/waiputv), storage (as GET /api/settings/storage), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
@@ -578,6 +578,19 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: 'Channel[]; 404 unknown',
 	},
 
+	/* ---------------------------------------------------------- storage */
+	'GET /api/settings/storage': {
+		summary: 'The directory for guide, logos and film information.',
+		answer: 'StorageSettings { dir, available, options: { path, name }[], parts: { name, title, path, size }[] }',
+		note: 'dir "": the box\'s flash. available false: its medium was missing at start, the flash is used meanwhile.',
+	},
+	'PUT /api/settings/storage': {
+		summary: 'Choose that directory; the files move along before the answer.',
+		body: { dir: 'string: "" the flash, or a directory below /media or /mnt, e.g. /media/sda1/evo (epg/, logos/ and metadata/ in it)' },
+		answer: 'StorageSettings; 400 bad-value, 409 not-mounted, 500 not-moved (all as before)',
+		note: 'Publishes event "storage".',
+	},
+
 	/* ------------------------------------------------------------ logos */
 	'GET /api/logos': {
 		summary: 'Logo directories and file counts.',
@@ -644,9 +657,9 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'PUT /api/settings/meta': {
 		summary: 'Change metadata settings; fields left out stay.',
-		body: { '(object)': 'MetaSettingsInput: tmdb { enabled, apiKey }, tvdb { enabled, apiKey, pin }, language, seriesProvider, autoRecordings, showInEpg, cacheDays' },
-		answer: 'MetaSettings',
-		note: 'Keys and PIN are stored as secrets; a new key clears the provider status.',
+		body: { '(object)': 'MetaSettingsInput: tmdb { enabled, apiKey }, tvdb { enabled, apiKey, pin }, language, seriesProvider, autoRecordings, showInEpg, cacheDays (1..3650)' },
+		answer: 'MetaSettings; 400 bad-value',
+		note: 'Expired answers and images no longer used are deleted once a day and after a change of cacheDays. Keys and PIN are stored as secrets; a new key clears the provider status.',
 	},
 
 	/* ---------------------------------------------------------- network */
@@ -914,6 +927,7 @@ export const GROUPS: Record<string, string> = {
 	iptv: 'IPTV',
 	logos: 'Logos',
 	metadata: 'Metadata',
+	storage: 'Storage',
 	network: 'Network',
 	system: 'System',
 	frontpanel: 'Front panel',

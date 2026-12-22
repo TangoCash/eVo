@@ -10,6 +10,7 @@ import { Group } from '../../components/Nav';
 import { Badge, Spinner } from '../../components/display';
 import { Confirm, Dialog } from '../../components/Dialog';
 import { SGroup, SectionLoad, useSettings } from './common';
+import { StorageGroup } from './Storage';
 import { PhoneQr } from '../../components/PhoneQr';
 
 type PowerAction = 'reboot' | 'restart-ui' | 'standby' | 'shutdown' | 'neutrino' | 'update';
@@ -72,6 +73,8 @@ export function SystemSettingsSection() {
 					</SGroup>
 				)}
 			</SectionLoad>
+
+			{app.has('storage') && <StorageGroup />}
 
 			{app.has('network') && (
 				<SGroup title={t('Netzwerk')}>

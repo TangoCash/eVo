@@ -24,6 +24,7 @@ import type {
 	MetaInfo,
 	MetaProvider,
 	MetaSettings,
+	StorageSettings,
 	EpgEvent,
 	EpgSettings,
 	NetworkConfig,
@@ -422,6 +423,17 @@ function mockMeta(title: string, subtitle?: string, variant = 0): MetaInfo {
 	};
 }
 
+let storage: StorageSettings = {
+	dir: '',
+	available: true,
+	options: [{ path: '/media/sda1/evo', name: 'sda1' }],
+	parts: [
+		{ name: 'epg', title: 'TV-Programm', path: '/var/tuxbox/evo/epg', size: 31.7e6 },
+		{ name: 'logos', title: 'Senderlogos', path: '/var/tuxbox/evo/logos', size: 3.3e6 },
+		{ name: 'metadata', title: 'Film- & Serieninfos', path: '/var/tuxbox/evo/metadata/cache', size: 7.5e6 },
+	],
+};
+
 let metaSettings: MetaSettings = {
 	tmdb: { enabled: true, hasKey: true, status: 'ok' },
 	tvdb: { enabled: true, hasKey: false, hasPin: false },
@@ -442,22 +454,23 @@ let metaSettings: MetaSettings = {
 const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	// name, title, depends, uses, features
 	['player', 'Wiedergabe (libstb-hal)', [], [], ['player']],
-	['logos', 'Senderlogos', [], [], ['channel-logos']],
+	['storage', 'Speicherort', [], [], ['storage']],
+	['logos', 'Senderlogos', [], ['storage'], ['channel-logos']],
 	['channels', 'Senderlisten', [], ['logos'], ['channel-lists', 'favorites']],
 	['dvb', 'Live-TV (DVB-S/S2, DVB-C, DVB-T/T2)', ['player', 'channels'], ['epg'], ['live-tv', 'tuners', 'scan', 'sat', 'cable', 'terrestrial', 'unicable', 'positioner', 'fbc']],
-	['iptv', 'IPTV (M3U, XMLTV)', ['player', 'channels'], ['epg'], ['iptv']],
-	['epg', 'TV-Programm (EIT, XMLTV)', ['channels'], ['dvb', 'iptv'], ['epg', 'xmltv']],
+	['iptv', 'IPTV (M3U, XMLTV)', ['player', 'channels'], ['epg', 'logos'], ['iptv']],
+	['epg', 'TV-Programm (EIT, XMLTV)', ['channels'], ['dvb', 'iptv', 'storage'], ['epg', 'xmltv']],
 	['ca-softcam', 'Softcams (DVBAPI)', ['dvb'], [], ['softcam']],
 	['ca-ci', 'CI-Module', ['dvb'], [], ['ci']],
 	['recordings', 'Aufnahmen und Timer', ['player'], ['dvb', 'iptv', 'epg'], ['recordings', 'timers']],
 	['media', 'Mediathek', ['player'], [], ['media']],
-	['metadata', 'Film- & Serieninfos (TMDB, TheTVDB)', [], ['epg', 'recordings', 'media'], ['tmdb', 'tvdb']],
+	['metadata', 'Film- & Serieninfos (TMDB, TheTVDB)', [], ['epg', 'recordings', 'media', 'storage'], ['tmdb', 'tvdb']],
 	['weather', 'Wetter', [], [], ['weather']],
 	['ait', 'HbbTV-Anwendungen (AIT)', [], ['dvb'], ['hbbtv']],
 	['theme', 'Farbschemata', [], [], ['themes']],
 	['stbproc', 'Bild & Ton der Box (/proc/stb)', [], [], ['stbproc']],
 	['tunershare', 'Tuner-Sharing im Heimnetz', ['dvb'], ['channels'], ['tunershare']],
-	['waiputv', 'waipu.tv', ['player', 'channels'], ['dvb', 'epg'], ['waiputv']],
+	['waiputv', 'waipu.tv', ['player', 'channels'], ['dvb', 'epg', 'logos'], ['waiputv']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -1117,6 +1130,11 @@ export function createMock(): Backend {
 			const m = { ...mockMeta(rec?.title ?? match.id, rec?.subtitle, variant), match: 'pinned' as const };
 			pinned.set(key, m);
 			return delay(m);
+		},
+		storage: () => delay(storage),
+		async setStorage(dir) {
+			storage = { ...storage, dir, parts: storage.parts.map((p) => ({ ...p, path: `${dir || '/var/tuxbox/evo'}/${p.name}` })) };
+			return delay(storage, 1200);
 		},
 		metaSettings: () => delay(metaSettings),
 		async setMetaSettings(s) {

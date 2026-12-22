@@ -8,7 +8,8 @@
 //   module) visit the transponders of the channel list, most channels
 //   first, each until nothing new comes (at most 90 s); a pass every
 //   `updateHours`. Live TV takes a lent tuner back at any time.
-// - a disc cache (<dataDir>/epg.cache, or `cacheDir`): read at start,
+// - a disc cache (epg.cache in <dataDir> or the storage module's epg/;
+//   `cacheDir` until a directory is chosen there): read at start,
 //   written after a background pass, every 2 hours when something changed
 //   and on stop — not more often, the data directory is on flash.
 // - a watchdog (every 10 min) drops what ended over an hour ago and what
@@ -38,6 +39,8 @@
 #include "eit.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
+#include "evo/services/storage.h"
+#include "storage.h"
 #include "evo/services/tuners.h"
 
 #include <fstream>
@@ -127,14 +130,6 @@ int64_t num(const Request &r, const char *key, int64_t def)
 	return it == r.query.end() || it->second.empty() ? def : strtoll(it->second.c_str(), nullptr, 10);
 }
 
-/** mkdir -p (cacheDir may point to a disc not prepared for evo) */
-void mkdirs(const std::string &dir)
-{
-	for (size_t i = 1; i <= dir.size(); i++)
-		if (i == dir.size() || dir[i] == '/')
-			::mkdir(dir.substr(0, i).c_str(), 0755);
-}
-
 std::string tpText(const evo::services::Transponder &tp)
 {
 	return std::to_string(tp.frequency / 1000) + (tp.isSat() ? (tp.horizontal() ? " H" : " V") : "");
@@ -197,7 +192,7 @@ struct Filters {
 	}
 };
 
-class EpgModule : public evo::Module, public evo::services::Guide {
+class EpgModule : public evo::Module, public evo::services::Guide, public evo::services::StorageUser {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -205,7 +200,7 @@ public:
 		i.name = "epg";
 		i.title = "TV-Programm (EIT, XMLTV)";
 		i.version = "0.3";
-		i.uses = {"channels"};
+		i.uses = {"channels", "storage"};
 		i.features = {"epg"};
 		return i;
 	}
@@ -217,9 +212,11 @@ public:
 		if (!settings_.isObject())
 			settings_ = Json::Value(Json::objectValue);
 		channels_ = ctx.services().get<evo::services::ChannelList>("channels");
-		dir_ = settings_.get("cacheDir", ctx.dataDir()).asString();
-		mkdirs(dir_);
-		cachePath_ = dir_ + "/epg.cache";
+		storage_ = ctx.services().get<evo::services::Storage>("storage");
+		dir_ = storage_ ? storage_->join("epg", "TV-Programm", ctx.dataDir(), this) : ctx.dataDir();
+		if (settings_.isMember("cacheDir"))
+			dir_ = evo::storage::usable(settings_["cacheDir"].asString(), ctx.dataDir());
+		evo::storage::mkdirs(dir_);
 		// the system module's word that the clock is right (set from or
 		// matching the broadcast's TDT)
 		timeToken_ = ctx.events().subscribe("time", [this](const Json::Value &e) {
@@ -254,6 +251,8 @@ public:
 
 	void stop() override
 	{
+		if (storage_)
+			storage_->leave("epg");
 		{
 			std::lock_guard<std::mutex> l(m_);
 			running_ = false;
@@ -286,7 +285,51 @@ public:
 		return true;
 	}
 
-	std::string dir() const override { return dir_; }
+	std::string dir() const override
+	{
+		std::lock_guard<std::mutex> l(dirM_);
+		return dir_;
+	}
+
+	/* StorageUser */
+	std::string storageDir() override { return dir(); }
+
+	bool relocate(const std::string &to, std::string &err) override
+	{
+		// the cache still being read must not be replaced by half of it
+		for (int i = 0; i < 300 && !loaded_ && running_; i++)
+			usleep(100000);
+		const std::string from = dir();
+		auto set = [this](const std::string &d) {
+			std::lock_guard<std::mutex> l(dirM_);
+			dir_ = d;
+		};
+		if (from != to) {
+			// guides of other modules (waipu.xml.gz); the cache is
+			// written anew from memory
+			auto guides = [](const std::string &n) { return n.size() > 7 && n.compare(n.size() - 7, 7, ".xml.gz") == 0; };
+			evo::storage::mkdirs(to);
+			if (!loaded_ || !evo::storage::copyTree(from, to, guides, err)) {
+				if (err.empty())
+					err = "Das TV-Programm wird noch gelesen";
+				return false;
+			}
+			set(to);
+			if (!saveCache()) {
+				set(from);
+				err = to + " ist nicht beschreibbar oder voll";
+				return false;
+			}
+			evo::storage::clearTree(from, [&](const std::string &n) { return n == "epg.cache" || guides(n); });
+		}
+		// a directory of its own is over once there is a central one
+		std::lock_guard<std::mutex> l(sm_);
+		if (settings_.isMember("cacheDir")) {
+			settings_.removeMember("cacheDir");
+			ctx_->settings().save(settings_);
+		}
+		return true;
+	}
 
 	bool byId(const std::string &id, evo::services::Programme &out) override
 	{
@@ -339,9 +382,10 @@ private:
 	{
 		// a wrong clock must not throw out the cache: with an unchecked
 		// clock everything is loaded, the watchdog sorts it out later
-		long n = store_.load(cachePath_, clockOk() ? now() : 0);
+		long n = store_.load(cachePath(), clockOk() ? now() : 0);
+		loaded_ = true;
 		if (n >= 0)
-			ctx_->log().info("Cache: " + std::to_string(n) + " Sendungen aus " + cachePath_);
+			ctx_->log().info("Cache: " + std::to_string(n) + " Sendungen aus " + cachePath());
 		Filters f;
 		Target cur;
 		unsigned seen = 0;
@@ -575,20 +619,24 @@ private:
 		ctx_->events().publish("epg", e);
 	}
 
-	void saveCache()
+	std::string cachePath() const { return dir() + "/epg.cache"; }
+
+	bool saveCache()
 	{
 		std::lock_guard<std::mutex> l(saveM_);
 		prune();
 		auto t0 = Clock::now();
 		dirty_ = false;
-		if (!store_.save(cachePath_)) {
-			ctx_->log().warn("Cache: " + cachePath_ + " nicht geschrieben");
-			return;
+		const std::string path = cachePath();
+		if (!store_.save(path)) {
+			ctx_->log().warn("Cache: " + path + " nicht geschrieben");
+			return false;
 		}
 		std::lock_guard<std::mutex> s(sm_);
 		lastSave_ = now();
-		ctx_->log().info("Cache: " + std::to_string(store_.events()) + " Sendungen in " + cachePath_ + " (" +
+		ctx_->log().info("Cache: " + std::to_string(store_.events()) + " Sendungen in " + path + " (" +
 				 std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count()) + " ms)");
+		return true;
 	}
 
 	/* ------------------------------------------------------------ xmltv */
@@ -957,7 +1005,7 @@ private:
 		j["scan"]["visited"] = bgVisited_;
 		j["scan"]["total"] = bgTotal_;
 		if (!bgTransponder_.empty()) j["scan"]["transponder"] = bgTransponder_;
-		j["cache"]["path"] = cachePath_;
+		j["cache"]["path"] = cachePath();
 		if (lastSave_) j["cache"]["saved"] = (Json::Int64)lastSave_;
 		j["xmltv"] = Json::arrayValue;
 		std::lock_guard<std::mutex> x(xm_);
@@ -980,7 +1028,10 @@ private:
 	std::atomic<bool> timeOk_{false};
 	std::atomic<int64_t> timeOffset_{0}; // TDT UTC - CLOCK_MONOTONIC
 	evo::epg::Store store_;
-	std::string dir_, cachePath_;
+	evo::services::Storage *storage_ = nullptr; // optional
+	mutable std::mutex dirM_;
+	std::string dir_;
+	std::atomic<bool> loaded_{false};
 	std::atomic<bool> dirty_{false};
 
 	// settings and status, under sm_

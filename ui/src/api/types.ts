@@ -742,6 +742,17 @@ export interface MetaQuery {
 	path?: string;
 }
 
+/** where the bulky files of the modules are (module storage) */
+export interface StorageSettings {
+	/** '' the box's flash (each module's own directory), else e.g. /media/sda1/evo */
+	dir: string;
+	/** false: its medium was missing at start, the flash meanwhile */
+	available: boolean;
+	/** the media there now */
+	options: { path: string; name: string }[];
+	parts: { name: string; title: string; path: string; size: number }[];
+}
+
 export interface MetaProviderSettings {
 	enabled: boolean;
 	/** true once a key is stored; the key itself never leaves evod */
@@ -762,7 +773,7 @@ export interface MetaSettings {
 	/** show artwork in the programme details */
 	showInEpg: boolean;
 	cacheDays: number;
-	/** bytes held in /var/tuxbox/evo/cache/meta */
+	/** bytes held in the cache */
 	cacheSize?: number;
 }
 

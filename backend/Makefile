@@ -123,8 +123,8 @@ $(B)/test/iptv_test: $(B)/test/iptv_test.o $(B)/modules/iptv/m3u.o
 $(B)/test/waipu_test: $(B)/test/waipu_test.o $(B)/modules/waiputv/waipu.o
 	$(CXX) -o $@ $^ $(JSONCPP_LIBS)
 
-$(B)/test/meta_test: $(B)/test/meta_test.o $(B)/modules/metadata/match.o
-	$(CXX) -o $@ $^
+$(B)/test/meta_test: $(B)/test/meta_test.o $(B)/modules/metadata/match.o $(B)/modules/metadata/cache.o $(B)/lib/storage.o
+	$(CXX) -o $@ $^ $(JSONCPP_LIBS)
 
 $(B)/test/logos_test: $(B)/test/logos_test.o $(B)/modules/logos/names.o
 	$(CXX) -o $@ $^

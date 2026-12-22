@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { NetworkConfig, SystemInfo, SystemSettings } from '../../api/types';
 import { setLang, t } from '../../lib/i18n';
-import { Card, Field, Loading, SelectField, ToggleField, useLoad, useSettingsObj, type SP } from './common';
+import { OTHER_DIR, storageHint, storageOptions } from '../../lib/storage';
+import { Card, Field, Loading, SelectField, TextField, ToggleField, useLoad, useSettingsObj, type SP } from './common';
 
 type PowerAction = 'reboot' | 'restart-ui' | 'standby' | 'shutdown' | 'neutrino' | 'update';
 
@@ -46,6 +47,7 @@ export function SystemSection(p: SP) {
 					</>
 				)}
 			</Card>
+			{has('storage') && <StorageCard {...p} />}
 			{has('network') && <NetworkCard {...p} />}
 			{has('update') && (
 				<Card title="Software">
@@ -124,6 +126,37 @@ function NetworkCard({ api, notify, fail }: SP) {
 						{t('Speichern')}
 					</button>
 				</div>
+			)}
+		</Card>
+	);
+}
+
+/* one directory for guide, logos and film information (screens/settings/Storage.tsx) */
+function StorageCard({ api, notify, fail }: SP) {
+	const st = useLoad(() => api.storage(), [api]);
+	const [path, setPath] = useState(false);
+	const [moving, setMoving] = useState(false);
+	const s = st.data;
+	const move = (dir: string) => {
+		setPath(false);
+		if (moving || dir === s?.dir) return;
+		setMoving(true);
+		api.setStorage(dir)
+			.then((n) => {
+				st.set(n);
+				notify(t('Daten verlegt'));
+			}, fail)
+			.then(() => setMoving(false));
+	};
+	return (
+		<Card title={t('Speicherort')} note={t('TV-Programm, Senderlogos sowie Film- und Serieninfos liegen zusammen in diesem Verzeichnis; vorhandene Daten ziehen mit um.')}>
+			{!s ? (
+				<Loading data={s} />
+			) : (
+				<>
+					<SelectField label={t('Daten ablegen auf')} hint={moving ? t('Daten werden verlegt …') : storageHint(s)} value={path ? OTHER_DIR : s.dir} disabled={moving} options={storageOptions(s)} onChange={(v) => (v === OTHER_DIR ? setPath(true) : move(v))} />
+					{path && <TextField label={t('Verzeichnis auf einem Datenträger')} value={s.dir || s.options[0]?.path || '/media/'} onChange={(v) => move(v.trim())} />}
+				</>
 			)}
 		</Card>
 	);

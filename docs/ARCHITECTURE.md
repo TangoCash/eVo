@@ -43,7 +43,7 @@ application shown by `evo-browser`. They talk only through the HTTP API, so:
 evod is a small core (HTTP/SSE, event bus, settings, service registry,
 module host) and one module per feature — `player`, `channels`, `dvb`,
 `iptv`, `waiputv`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
-`weather`, `network`, `update`. A module is a shared object in
+`weather`, `network`, `storage`, `update`. A module is a shared object in
 `/usr/lib/evo/modules/` (or linked in with `STATIC=1`); adding or removing
 it adds or removes the feature, `/var/tuxbox/evo/modules.json` switches one
 off. Modules depend on each other only through declared dependencies,
@@ -291,10 +291,9 @@ neutrino's sectionsd and enigma2's epgcache do, from three places:
   6 s (at least 10 s, at most 90 s), and repeats the pass every
   `updateHours`. Live TV takes a lent tuner back (`pickTuner` prefers idle
   ones; `tuned` names the tuner, the borrower stops).
-- **disc cache:** `epg.cache` in `cacheDir` (default the module's data
-  directory; on the test box /media/sda1/evo/epg), read at start, written
-  after a pass, every 2 hours when something changed and on stop — the data
-  directory is on flash.
+- **disc cache:** `epg.cache` in the module's data directory (flash) or the
+  storage module's `epg/`, read at start, written after a pass, every 2 hours
+  when something changed and on stop.
 - **watchdog:** every 10 minutes (with or without a tuner delivering) it
   drops programmes that ended over an hour ago and those beyond `days`,
   and channels left empty; the next save writes the cache without them.
@@ -438,8 +437,12 @@ answers.
   with a key.
 - **Cache:** answers as JSON files (`q-<hash>.json`, no database), images
   beside them (`img-<hash>.jpg`, served by `GET /api/meta/image/<name>`), in
-  the setting `cacheDir` (default `/var/tuxbox/evo/metadata/cache`);
-  entries expire after `cacheDays`, `DELETE /api/meta/cache` empties it.
+  `/var/tuxbox/evo/metadata/cache` or the storage module's `metadata/`
+  (see "Storage"). Entries expire after
+  `cacheDays`; two minutes after the start and once a day `sweepCache`
+  (`cache.cpp`) deletes them and the images no answer or pin names (younger
+  than a day: kept, their answer may still be on its way).
+  `DELETE /api/meta/cache` empties it.
   Sizes fetched: TMDB `w342` posters, `w780` backdrops, `w185` faces,
   `w300` stills; TheTVDB images as it has them (not scaled yet). A limiter
   keeps TMDB under its rate limit (one request per 260 ms). A failed lookup
@@ -1063,9 +1066,9 @@ When the stream ends, dvb starts it again — not when it ended within 10 s
 of its start (`stream-error`).
 
 Storage in `/var/tuxbox/evo/iptv/`: `playlists.json`, `<id>.m3u` (the last
-copy, read at start without the network), `logos/` (tvg-logo images,
-fetched after an update, served by `GET /api/channels/{id}/logo`; a failed
-one is tried again after a week). Updates on a worker thread: on request,
+copy, read at start without the network). The tvg-logo images are in `iptv/`
+of the logo directory (fetched after an update, served by
+`GET /api/channels/{id}/logo`; a failed one is tried again after a week). Updates on a worker thread: on request,
 at start (`start`, or when no copy exists) or daily. Event `playlist`
 `{playlist}` when one starts and ends. HTTPS: libcurl gets the bundle
 `/etc/ssl/certs/ca-certificates.crt` explicitly — the buildsystem's libcurl
@@ -1091,6 +1094,20 @@ the answer). Checked on the hd51: reading, refusing a bad address, saving
 unchanged settings (no restart); a real change was not tried on the test
 box (it would take it off the network).
 
+### Storage: one directory for the bulky files
+Guide, logos and film information grow to tens of MB. The storage module
+keeps one setting for all (`storage.json` `dir`, e.g. `/media/sda1/evo`;
+`""` = each module's own directory on the flash). Modules join with the name
+of their subdirectory (`services/storage.h`: `epg`, `logos`, `metadata`) and
+get the directory to use; at another one each takes its files along
+(`lib/storage.cpp` `moveTree`: copy, switch, copy what came late, delete the
+old; the EPG cache is written anew from memory). When one fails, those moved
+go back and the setting stays. A medium not mounted at start: the flash
+meanwhile, nothing goes into an empty mount point. `cacheDir` of `epg.json`
+and `metadata.json` still counts until a directory is chosen.
+`GET|PUT /api/settings/storage`, event `storage`; Settings → System →
+Speicherort.
+
 ### Channel logos: the logos module
 modules/logos finds a channel's logo as neutrino does
 (`CPictureViewer::GetLogoName`, the rules in `modules/logos/names.cpp`):
@@ -1100,7 +1117,9 @@ neutrino writes it (`%llx` of tsid, onid, sid — ZDF HD `3f300012b66`) and
 enigma2's picon names (`1_0_<type>_<sid>_<tsid>_<onid>_<namespace>_0_0_0`,
 satellite channels only); the extensions `.svg .png .jpg .gif .webp` come
 first, a `.svg` under any name wins. The directories, in this order:
-evo's own `/var/tuxbox/evo/logos/` (logos put there win), `logos.json`
+evo's own `/var/tuxbox/evo/logos/` or the storage module's `logos/` (logos
+put there win; the logos fetched by iptv and waiputv are in its `iptv/` and
+`waiputv/`, `Logos::dir()`, event `logos-dir` when it moved), `logos.json`
 `dirs` (neutrino's `logo_hdd_dir`, see "Taken from neutrino") and
 neutrino's `/var/tuxbox/icons/logo` and
 `/usr/share/tuxbox/neutrino/icons/logo`, read where they are. Event logos
@@ -1551,9 +1570,9 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
                   media, metadata, network, pip, player, recordings, system,
-                  update, waiputv, weather
+                  storage, update, waiputv, weather
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
-                  CA PMT, HTTP(S) GET (fetch)
+                  CA PMT, HTTP(S) GET (fetch), media and moving files (storage)
   test/           host tests (make test)
 browser/   evo-browser on WPE WebKit (C; package/evo/browser)
 grab/      evo-grab, PNG screenshots of the box (C + zlib; package/evo/grab)

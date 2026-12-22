@@ -1,6 +1,9 @@
 // The logos module: channel logos, found as neutrino finds them (names.h)
 // in these directories, in this order:
-//   /var/tuxbox/evo/logos/                 evo's own (logos put there win)
+//   evo's own (logos put there win): /var/tuxbox/evo/logos/, or
+//                                          logos/ of the storage module; the
+//                                          iptv and waiputv modules keep
+//                                          theirs in its iptv/ and waiputv/
 //   the directories of logos.json "dirs"   neutrino's logo_hdd_dir, taken
 //                                          from neutrino.conf when evo has
 //                                          none and on POST /logos/import
@@ -17,8 +20,10 @@
 // both event "logos" (as GET /logos).
 #include "module.h"
 #include "evo/services/logos.h"
+#include "evo/services/storage.h"
 #include "names.h"
 #include "neutrino.h"
+#include "storage.h"
 
 #include <chrono>
 #include <dirent.h>
@@ -26,6 +31,7 @@
 #include <mutex>
 #include <set>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -38,7 +44,7 @@ using Clock = std::chrono::steady_clock;
 
 const char *const kNeutrinoDirs[] = {"/var/tuxbox/icons/logo", "/usr/share/tuxbox/neutrino/icons/logo"};
 
-class LogosModule : public evo::Module, public evo::services::Logos {
+class LogosModule : public evo::Module, public evo::services::Logos, public evo::services::StorageUser {
 public:
 	evo::ModuleInfo info() const override
 	{
@@ -46,6 +52,7 @@ public:
 		i.name = "logos";
 		i.title = "Senderlogos";
 		i.version = "0.1";
+		i.uses = {"storage"};
 		i.features = {"channel-logos"};
 		return i;
 	}
@@ -53,7 +60,9 @@ public:
 	bool start(evo::Context &ctx) override
 	{
 		ctx_ = &ctx;
-		own_ = ctx.dataDir();
+		storage_ = ctx.services().get<evo::services::Storage>("storage");
+		own_ = storage_ ? storage_->join("logos", "Senderlogos", ctx.dataDir(), this) : ctx.dataDir();
+		evo::storage::mkdirs(own_);
 		Json::Value s = ctx.settings().load();
 		if (!s.isObject() || !s.isMember("imported")) {
 			Json::Value r = importNeutrino("merge");
@@ -68,7 +77,12 @@ public:
 		return true;
 	}
 
-	void stop() override { ctx_ = nullptr; }
+	void stop() override
+	{
+		if (storage_)
+			storage_->leave("logos");
+		ctx_ = nullptr;
+	}
 
 	/* Logos */
 	std::string find(const evo::services::Channel &c) override
@@ -100,6 +114,17 @@ public:
 			}
 		cache_[c.id] = found;
 		return found;
+	}
+
+	std::string dir(const std::string &owner) override
+	{
+		std::string d;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			d = own_ + "/" + owner;
+		}
+		evo::storage::mkdirs(d);
+		return d;
 	}
 
 private:
@@ -179,6 +204,26 @@ private:
 		return changed;
 	}
 
+	/* StorageUser: evo's logos, those put there and the other modules' */
+	std::string storageDir() override
+	{
+		std::lock_guard<std::mutex> l(m_);
+		return own_;
+	}
+
+	bool relocate(const std::string &dir, std::string &err) override
+	{
+		return evo::storage::moveTree(storageDir(), dir, nullptr, [&] {
+			{
+				std::lock_guard<std::mutex> l(m_);
+				own_ = dir;
+				setDirs();
+			}
+			// the modules with logos there name them anew
+			ctx_->events().publish("logos-dir", Json::Value(Json::objectValue));
+		}, err);
+	}
+
 	/** event "logos" {logos} = the number of files (outside m_) */
 	void published(const Json::Value &state) { ctx_->events().publish("logos", state); }
 
@@ -255,6 +300,7 @@ private:
 
 	evo::Context *ctx_ = nullptr;
 	std::string own_;
+	evo::services::Storage *storage_ = nullptr; // optional
 	std::mutex m_;
 	std::vector<Dir> dirs_;
 	Clock::time_point checkAt_{};
