@@ -28,7 +28,8 @@ evo boxes in the home network lend each other their tuners.
   box filters over TCP (port 8096); it enters a virtual frontend of the
   driver (`/dev/misc/vtunerN`), so decoders, recordings, picture in
   picture and the softcam treat it like an own tuner. The infobar names
-  the box.
+  the box. Small writes are filled up with null packets: the HiSilicon
+  driver (hd60) holds back the first packets until about eight are there.
 - **Settings**: the boxes are listed as "name (evo)" or "name (neutrino)";
   share tuners on/off, which tuners, use other boxes'
   tuners on/off, the name in the network; per paired box: use it or not,
