@@ -545,7 +545,7 @@ int main(int argc, char **argv)
 		"allow-file-access-from-file-urls", TRUE,
 		"enable-page-cache", FALSE,
 		NULL);
-	/* Mali: TextureMapper composes, Skia has no GPU context there */
+	/* Mali: TextureMapper composes, Skia only paints there */
 	hbbtv_settings_for_box(settings);
 	const char *ua = webkit_settings_get_user_agent(settings);
 	/* the interface tells the box from a desktop browser by "evo-browser"
