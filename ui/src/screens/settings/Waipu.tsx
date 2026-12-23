@@ -34,6 +34,7 @@ export function epgText(s: WaipuStatus) {
 
 export function wvHint(s: WaipuStatus) {
 	if (s.wvDevice && !s.wvDeviceOk) return t('Datei nicht gefunden');
+	if (s.cdm) return t('nicht nötig, das Widevine-Modul ist da');
 	return s.wvDevice ? undefined : t('ohne sie keine Wiedergabe');
 }
 

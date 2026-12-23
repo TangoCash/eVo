@@ -31,7 +31,7 @@ struct Login {
 /** an answer of /oauth/token; false when it holds no login */
 bool parseLogin(const Json::Value &answer, Login &out);
 
-/** libeplayer3's DRM handler parameters */
+/** libeplayer3's DRM handler parameters; without a device file ("") only its CDM can play */
 std::string drmParameters(const std::string &wvDevice, const std::string &userHandle);
 
 struct Station {

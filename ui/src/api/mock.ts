@@ -544,6 +544,7 @@ let waipu: WaipuStatus = {
 	hasPassword: false,
 	loggedIn: false,
 	subscription: '',
+	cdm: false,
 	wvDevice: '',
 	wvDeviceOk: false,
 	wvDevices: ['/var/tuxbox/evo/waiputv/device.wvd'],

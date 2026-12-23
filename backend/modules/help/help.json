@@ -1597,7 +1597,7 @@
 			},
 			"settings/waiputv": {
 				"title": "waipu.tv",
-				"text": "Die Sender eines waipu.tv-Kontos als IPTV-Sender. Anmelden: »Mit Code anmelden« zeigt eine Adresse und einen Code, der am Handy oder PC bestätigt wird; auf der Box muss nichts eingetippt werden. Benutzer und Passwort gehen auch. Danach lädt die Box die Senderliste (Favoriten, Live-TV, VoD) und einmal täglich neu; Favoriten legt man bei waipu.tv fest. Die Wiedergabe braucht eine Widevine-Datei (.wvd): die Datei nach /var/tuxbox/evo/waiputv kopieren und hier auswählen oder einen anderen Pfad eingeben. Die Sender lassen sich nur ansehen, nicht aufnehmen. Das TV-Programm kommt einmal täglich von waipu.tv: 8 Tage für die Favoriten oder 4 Tage für alle Sender; ausführliche Texte dauern deutlich länger. »Von waipu.tv abmelden« löscht Anmeldung, Sender und Programm von der Box.",
+				"text": "Die Sender eines waipu.tv-Kontos als IPTV-Sender. Anmelden: »Mit Code anmelden« zeigt eine Adresse und einen Code, der am Handy oder PC bestätigt wird; auf der Box muss nichts eingetippt werden. Benutzer und Passwort gehen auch. Danach lädt die Box die Senderliste (Favoriten, Live-TV, VoD) und einmal täglich neu; Favoriten legt man bei waipu.tv fest. Die Wiedergabe braucht das Widevine-Modul, das die Box beim Start selbst lädt. Nur wenn es fehlt, wird eine Widevine-Datei (.wvd) gebraucht: die Datei nach /var/tuxbox/evo/waiputv kopieren und hier auswählen oder einen anderen Pfad eingeben. Die Sender lassen sich nur ansehen, nicht aufnehmen. Das TV-Programm kommt einmal täglich von waipu.tv: 8 Tage für die Favoriten oder 4 Tage für alle Sender; ausführliche Texte dauern deutlich länger. »Von waipu.tv abmelden« löscht Anmeldung, Sender und Programm von der Box.",
 				"keys": [
 					{
 						"keys": [
@@ -4125,7 +4125,7 @@
 			},
 			"settings/waiputv": {
 				"title": "waipu.tv",
-				"text": "The channels of a waipu.tv account as IPTV channels. Logging in: “Log in with a code” shows an address and a code to confirm on a phone or PC; nothing has to be typed on the box. User and password work too. The box then loads the channel list (favourites, live TV, VoD) and again once a day; favourites are chosen at waipu.tv. Playback needs a Widevine file (.wvd): copy it to /var/tuxbox/evo/waiputv and select it here, or enter another path. The channels can only be watched, not recorded. The TV guide comes from waipu.tv once a day: 8 days for the favourites or 4 days for all channels; detailed texts take much longer. “Log out of waipu.tv” deletes the login, channels and guide from the box.",
+				"text": "The channels of a waipu.tv account as IPTV channels. Logging in: “Log in with a code” shows an address and a code to confirm on a phone or PC; nothing has to be typed on the box. User and password work too. The box then loads the channel list (favourites, live TV, VoD) and again once a day; favourites are chosen at waipu.tv. Playback needs the Widevine module, which the box downloads by itself at boot. Only without it a Widevine file (.wvd) is needed: copy it to /var/tuxbox/evo/waiputv and select it here, or enter another path. The channels can only be watched, not recorded. The TV guide comes from waipu.tv once a day: 8 days for the favourites or 4 days for all channels; detailed texts take much longer. “Log out of waipu.tv” deletes the login, channels and guide from the box.",
 				"keys": [
 					{
 						"keys": [

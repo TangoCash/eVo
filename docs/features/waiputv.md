@@ -8,8 +8,11 @@
 - **Login with a code**: the TV shows an address and a code to confirm on
   a phone or PC, nothing is typed on the box. User and password work too.
 - The address of a stream is asked for at every zap. All channels play as
-  DASH with Widevine and need the user's own Widevine device file (`.wvd`)
-  in `/var/tuxbox/evo/waiputv/` or at another path. evo brings none.
+  DASH, most with Widevine: Google's module (CDM,
+  `/var/tuxbox/config/widevine/libwidevinecdm.so`, fetched at boot by the
+  image's `widevine-cdm` script) decrypts them. Without it the user's own
+  Widevine device file (`.wvd`) in `/var/tuxbox/evo/waiputv/` or at another
+  path is used. evo brings neither.
 - The channels are for watching only: no recording, no timeshift.
 - **Guide** once a day from waipu.tv into the [epg](epg.md) module: 8 days
   of the favourites or 4 days of all channels, on request with detailed

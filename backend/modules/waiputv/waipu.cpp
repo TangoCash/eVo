@@ -161,7 +161,8 @@ bool parseLogin(const Json::Value &answer, Login &out)
 std::string drmParameters(const std::string &wvDevice, const std::string &userHandle)
 {
 	Json::Value j;
-	j["wv_device"] = wvDevice;
+	if (!wvDevice.empty())
+		j["wv_device"] = wvDevice;
 	j["license_url"] = LICENSE_URL;
 	Json::Value h(Json::arrayValue);
 	auto add = [&](const char *name, const std::string &value) {

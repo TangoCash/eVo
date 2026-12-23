@@ -38,6 +38,7 @@ int main()
 	const Json::Value drm = parseJson(drmParameters("/var/a.wvd", "h-1"));
 	CHECK_STR(drm["wv_device"].asString(), "/var/a.wvd");
 	CHECK(drm["license_headers"].size() == 4);
+	CHECK(!parseJson(drmParameters("", "h-1")).isMember("wv_device"));
 	CHECK_STR(unbase64(drm["license_headers"][3]["dt-custom-data"].asString()), R"({"merchant" : "exaring", "sessionId" : "default", "userId" : "h-1"})");
 
 	const Json::Value user = parseJson(R"([

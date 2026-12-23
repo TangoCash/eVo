@@ -3,9 +3,10 @@
 //
 // A channel has no fixed address: the dvb module asks for it at every zap
 // (service "stream:waiputv", services/streamresolver.h). All are DASH with
-// DRM: libeplayer3 gets the licence server and the user's Widevine device
-// file (setting `wvDevice`; without it nothing is played). These channels
-// are played only, never recorded.
+// DRM: libeplayer3 gets the licence server and decrypts with Google's CDM
+// (package widevine-cdm) or the user's Widevine device file (setting
+// `wvDevice`); without both nothing is played. These channels are played
+// only, never recorded.
 //
 // Login: with a code confirmed at waipu.tv (OAuth device flow, nothing
 // typed on the box) or with user and password. Name, password, refresh
@@ -39,6 +40,7 @@
 #include <condition_variable>
 #include <cstdio>
 #include <ctime>
+#include <cstdlib>
 #include <dirent.h>
 #include <fstream>
 #include <functional>
@@ -221,8 +223,15 @@ public:
 			st = *it;
 			wv = settings_.get("wvDevice", "").asString();
 		}
-		if (wv.empty() || access(wv.c_str(), R_OK) != 0) {
-			err = wv.empty() ? "Die Wiedergabe braucht eine Widevine-Datei (Einstellungen → waipu.tv)" : "Die Widevine-Datei fehlt: " + wv;
+		if (!wv.empty() && access(wv.c_str(), R_OK) != 0) {
+			if (!cdmPresent()) {
+				err = "Die Widevine-Datei fehlt: " + wv;
+				return false;
+			}
+			wv.clear();
+		}
+		if (wv.empty() && !cdmPresent()) {
+			err = "Die Wiedergabe braucht das Widevine-Modul oder eine Widevine-Datei (Einstellungen → waipu.tv)";
 			return false;
 		}
 		if (!address(st, out.url, err))
@@ -869,6 +878,14 @@ private:
 	bool epgOn() const { return settings_.get("epg", true).asBool(); }
 	bool favoritesOnly() const { return settings_.get("favoritesOnly", true).asBool(); }
 
+	/** Google's CDM, where libeplayer3 looks for it (container_drm_cdm.h) */
+	static bool cdmPresent()
+	{
+		const char *dir = getenv("LIBEPLAYER3_WIDEVINE_DIR");
+		const std::string d = dir && *dir ? dir : "/var/tuxbox/config/widevine";
+		return access((d + "/libwidevinecdm.so").c_str(), R_OK) == 0;
+	}
+
 	/** Widevine device files in the module's directory and /var/keys */
 	std::vector<std::string> wvFiles() const
 	{
@@ -907,6 +924,7 @@ private:
 		const std::string wv = settings_.get("wvDevice", "").asString();
 		j["wvDevice"] = wv;
 		j["wvDeviceOk"] = !wv.empty() && access(wv.c_str(), R_OK) == 0;
+		j["cdm"] = cdmPresent();
 		j["favoritesOnly"] = favoritesOnly();
 		j["epgDetails"] = settings_.get("epgDetails", false).asBool();
 		j["epg"] = epgOn();

@@ -459,6 +459,8 @@ export interface WaipuStatus {
 	loginError?: string;
 	/** a login with a code waits for its confirmation at `url` */
 	pairing?: { code: string; url: string; expires: number };
+	/** Google's Widevine module (CDM) is on the box: no device file needed */
+	cdm: boolean;
 	/** the Widevine device file, and those found on the box */
 	wvDevice: string;
 	wvDeviceOk: boolean;

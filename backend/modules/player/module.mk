@@ -24,7 +24,7 @@ EPLAYER3_SRCS := \
 	output/writer/mipsel/h264.c output/writer/mipsel/mjpeg.c output/writer/mipsel/mpeg2.c \
 	output/writer/mipsel/mpeg4.c output/writer/mipsel/divx3.c output/writer/mipsel/vp.c \
 	output/writer/mipsel/wmv.c output/writer/mipsel/vc1.c
-EPLAYER3_OBJS := $(addprefix $(B)/eplayer3/,$(EPLAYER3_SRCS:.c=.o))
+EPLAYER3_OBJS := $(addprefix $(B)/eplayer3/,$(EPLAYER3_SRCS:.c=.o) container/container_drm_cdm.o)
 EPLAYER3_INC  := -I$(EPLAYER3_DIR)/include -Imodules/player/eplayer3
 
 # libeplayer3's structs hold an off_t: eplayer.cpp and the C sources must agree
@@ -39,5 +39,10 @@ $(B)/modules/player.so: $(EPLAYER3_OBJS)
 $(B)/eplayer3/%.o: $(EPLAYER3_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -fPIC -Wall $(EPLAYER3_LFS) \
+		$(EPLAYER3_INC) -I$(EPLAYER3_DIR)/external -MMD -MP -c -o $@ $<
+
+$(B)/eplayer3/%.o: $(EPLAYER3_DIR)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -fPIC -Wall $(EPLAYER3_LFS) \
 		$(EPLAYER3_INC) -I$(EPLAYER3_DIR)/external -MMD -MP -c -o $@ $<
 endif

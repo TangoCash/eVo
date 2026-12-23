@@ -426,14 +426,14 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/waiputv': {
 		summary: 'waipu.tv: login state, channels, guide and settings.',
 		answer: 'WaipuStatus',
-		note: 'User name, password and tokens are never in the answer (hasUser, hasPassword, loggedIn). pairing {code, url, expires}: a code login waits for its confirmation. busy "channels" | "epg" with done/total while loading. Event "waiputv" on every change.',
+		note: 'User name, password and tokens are never in the answer (hasUser, hasPassword, loggedIn). pairing {code, url, expires}: a code login waits for its confirmation. cdm: the Widevine module (CDM) is on the box, no device file needed. busy "channels" | "epg" with done/total while loading. Event "waiputv" on every change.',
 	},
 	'PUT /api/waiputv': {
 		summary: 'waipu.tv settings, or a login with user and password.',
 		body: {
 			user: 'string, optional ("" removes it)',
 			password: 'string, optional ("" removes it)',
-			wvDevice: 'string, optional: absolute path of the Widevine device file (.wvd), "" none',
+			wvDevice: 'string, optional: absolute path of the Widevine device file (.wvd), used when the box has no Widevine module; "" none',
 			epg: 'boolean, optional: load the guide from waipu.tv once a day',
 			favoritesOnly: 'boolean, optional: the guide of the favourites only (8 days, else 4 days of all)',
 			epgDetails: 'boolean, optional: detailed texts (one request per programme)',

@@ -330,6 +330,7 @@ const en: Record<string, string> = {
 	'anderer Pfad …': 'other path …',
 	'Pfad der Widevine-Datei': 'Path of the Widevine file',
 	'ohne sie keine Wiedergabe': 'no playback without it',
+	'nicht nötig, das Widevine-Modul ist da': 'not needed, the Widevine module is there',
 	'Datei nicht gefunden': 'File not found',
 	'Sender von waipu.tv lassen sich nur ansehen, nicht aufnehmen.': 'waipu.tv channels can only be watched, not recorded.',
 	'TV-Programm laden': 'Load the TV guide',
