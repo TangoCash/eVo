@@ -341,6 +341,7 @@ static gboolean hbbtv_send_red(gpointer d)
 {
 	(void)d;
 	hbbtv_red_id = 0;
+	hbbtv_red = FALSE;
 	if (hbbtv) {
 		hbbtv_view_key(hbbtv, KEY_RED, 1);
 		hbbtv_view_key(hbbtv, KEY_RED, 0);
@@ -352,11 +353,13 @@ static void on_hbbtv_load(WebKitWebView *v, WebKitLoadEvent e, gpointer d)
 {
 	(void)d;
 	/* the start application shows itself on red: once it has its key
-	   handlers (a moment after the load) */
-	if (v == hbbtv && e == WEBKIT_LOAD_FINISHED && hbbtv_red) {
-		hbbtv_red = FALSE;
-		hbbtv_red_id = g_timeout_add(1000, hbbtv_send_red, NULL);
-	}
+	   handlers (a moment after the load), on the page it leads on to when
+	   it does until then */
+	if (v != hbbtv || !hbbtv_red || (e != WEBKIT_LOAD_STARTED && e != WEBKIT_LOAD_FINISHED))
+		return;
+	if (hbbtv_red_id)
+		g_source_remove(hbbtv_red_id);
+	hbbtv_red_id = e == WEBKIT_LOAD_FINISHED ? g_timeout_add(1500, hbbtv_send_red, NULL) : 0;
 }
 
 static void on_hbbtv_close(WebKitWebView *v, gpointer d)
