@@ -6,8 +6,8 @@
  * on the FIFO /tmp/evo-browser.cmd writes /tmp/evo-browser.screen for
  * evo-grab.
  *
- * HbbTV: the interface posts {action: "open", url, onid, tsid, sid, lang,
- * red} to the message handler "evoHbbtv" (or {action: "close"}); the
+ * HbbTV: the interface posts {action: "open", url, onid, tsid, sid, channel,
+ * lang, red} to the message handler "evoHbbtv" (or {action: "close"}); the
  * application gets a view of its own above the interface (libwpe-hbbtv of
  * wpe-browser), with a web process and network session of its own (a crash
  * of the application leaves the interface alone, no cookies shared), evod's
@@ -413,6 +413,7 @@ static WebKitNetworkSession *hbbtv_session_get(void)
 static void hbbtv_open(JSCValue *m)
 {
 	char *url = string_property(m, "url"), *lang = string_property(m, "lang");
+	char *channel = string_property(m, "channel");
 	if (!url || (!g_str_has_prefix(url, "http://") && !g_str_has_prefix(url, "https://"))) {
 		fprintf(stderr, "hbbtv: no http(s) url\n");
 		goto out;
@@ -429,6 +430,7 @@ static void hbbtv_open(JSCValue *m)
 	o.onid = int_property(m, "onid", -1);
 	o.tsid = int_property(m, "tsid", -1);
 	o.sid = int_property(m, "sid", -1);
+	o.channel = channel;
 	uint32_t w = 1280, h = 720;
 	wpe_stb_view_size(&w, &h);
 	o.view_width = w;
@@ -466,6 +468,7 @@ static void hbbtv_open(JSCValue *m)
 out:
 	g_free(url);
 	g_free(lang);
+	g_free(channel);
 }
 
 static void on_hbbtv_message(WebKitUserContentManager *m, JSCValue *v, gpointer d)
