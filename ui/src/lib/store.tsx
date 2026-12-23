@@ -391,9 +391,11 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			setHbbtv(true);
 			// the start application shows itself on red only: evo-browser
 			// hands it that key once it has loaded
-			handler.postMessage({ action: 'open', url: app.url, onid, tsid, sid, lang: lang === 'en' ? 'ENG' : 'DEU', red: app.control === 'autostart' });
+			// (apps: they refer to each other as dvb://current.ait/<org>.<app>)
+			const apps = (current?.hbbtv ?? [app]).map((a) => `${parseInt(a.orgId, 16).toString(16)}.${a.appId.toString(16)}=${a.url}`);
+			handler.postMessage({ action: 'open', url: app.url, apps, onid, tsid, sid, lang: lang === 'en' ? 'ENG' : 'DEU', red: app.control === 'autostart' });
 		},
-		[current?.channel?.id, lang, toast],
+		[current?.channel?.id, current?.hbbtv, lang, toast],
 	);
 
 	const value = useMemo<AppState>(

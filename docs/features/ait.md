@@ -6,7 +6,9 @@
   details.
 - RED starts the channel's start application in a view of its own over
   the interface; its videos play on the video plane. MENU closes it and
-  live TV comes back; volume and mute stay the box's.
+  live TV comes back; volume and mute stay the box's. An application that
+  ends itself closes the view too, and one may hand over to another of the
+  channel (`dvb://current.ait/<organisation>.<application>`).
 - A start page with a TV window (its video/broadcast object, e.g. the
   ProSieben and kabel eins pages) gets the live picture scaled into it
   (POST /api/hbbtv/window); leaving the page or closing the view gives

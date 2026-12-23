@@ -432,9 +432,26 @@ static void hbbtv_open(JSCValue *m)
 	o.api_port = 8090;
 	o.api_path = "/api/hbbtv";
 	o.filter = hbbtv_filter;
+	/* the channel's applications, which refer to each other as
+	   dvb://current.ait/<organisation>.<application> */
+	JSCValue *list = jsc_value_object_get_property(m, "apps");
+	GPtrArray *apps = g_ptr_array_new_with_free_func(g_free);
+	int n = list && jsc_value_is_array(list) ? int_property(list, "length", 0) : 0;
+	for (int i = 0; i < n && i < 64; i++) {
+		JSCValue *a = jsc_value_object_get_property_at_index(list, i);
+		if (a && jsc_value_is_string(a))
+			g_ptr_array_add(apps, jsc_value_to_string(a));
+		if (a)
+			g_object_unref(a);
+	}
+	g_ptr_array_add(apps, NULL);
+	if (list)
+		g_object_unref(list);
+	o.apps = (const char *const *)apps->pdata;
 	/* the HbbTV size, nxpl scales each window to the display */
 	WebKitWebViewBackend *backend = webkit_web_view_backend_new(wpe_stb_view_backend_create(1280, 720), NULL, NULL);
 	hbbtv = hbbtv_view_new(backend, NULL, hbbtv_session_get(), &o);
+	g_ptr_array_unref(apps);
 	JSCValue *red = jsc_value_object_get_property(m, "red");
 	hbbtv_red = red && jsc_value_to_boolean(red);
 	if (red)
