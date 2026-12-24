@@ -84,7 +84,7 @@ Rules:
 | `epg` | – | channels, storage | `epg` | own cache file; lib demux, eit, storage |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
 | `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
-| `frontpanel` | – | – | `frontpanel` | – (/dev/dbox/oled0, /proc/stb/lcd) |
+| `frontpanel` | – | epg, player | `frontpanel` | freetype2, libpng (/dev/dbox/lcd0, oled0, /proc/stb/lcd) |
 | `system` | – | – | `standby`, `power` | – (standby, power actions, time from the TDT); lib demux, eit |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
 | `media` | player | – | `media` | – (/proc/mounts) |
@@ -139,7 +139,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache, XMLTV (gzip, tvg-id/name matching) | |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
 | `ca-ci` | CI slots, the EN 50221 stack (CAM name, CAIDs, menus and questions), live TV descrambled through the CAM (auto/always/off), CI+ with the host's certificates — hd51 with a HD+ module: RTL HD, SAT.1 HD, on its own and on a lent tuner | recordings and PIP through the CAM |
-| `frontpanel` | hd51 OLED text and LCD brightness | other boxes' displays |
+| `frontpanel` | hd51 OLED text and LCD brightness, the colour display of the Vu+ 4K | other boxes' displays |
 | `system` | standby, reboot/shutdown, time from the TDT, the HDMI video mode (720p to 2160p at 24 to 60 Hz, those the TV reports marked; auto from the TV; optional automatic frame rate during playback, 30 s to confirm a change; evo-browser follows with 1920x1080 at 1080i/p) | the plane map at 1080p unmeasured |
 | `recordings` | DVB and IPTV recordings (IPTV remuxed with libavformat) and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP; timeshift (PLAY/PAUSE: live TV paused into a buffer on the disk, played delayed) | timeshift for IPTV, a buffer that drops its oldest part (it grows until stopped); cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |

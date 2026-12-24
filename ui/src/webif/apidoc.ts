@@ -767,12 +767,17 @@ export const ROUTES: Record<string, RouteDoc> = {
 	/* ------------------------------------------------------- frontpanel */
 	'GET /api/settings/frontpanel': {
 		summary: 'Front panel display settings.',
-		answer: '{ model, width, mode, brightness, standbyBrightness }',
+		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), mode, brightness, standbyBrightness }',
 	},
 	'PUT /api/settings/frontpanel': {
 		summary: 'Change front panel settings; fields left out stay.',
 		body: { mode: '"name" | "number" | "clock", optional', brightness: 'number 0-15, optional', standbyBrightness: 'number 0-15, optional' },
-		answer: '{ model, width, mode, brightness, standbyBrightness }',
+		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), mode, brightness, standbyBrightness }',
+	},
+
+	'GET /api/frontpanel/image': {
+		summary: 'What a colour front display shows, as a PNG.',
+		answer: 'image/png; 404 on a text display',
 	},
 
 	/* ------------------------------------------------------------ theme */
