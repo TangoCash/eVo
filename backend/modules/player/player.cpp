@@ -208,7 +208,9 @@ public:
 			error = "Ohne libeplayer3 gebaut: keine Datei- und Stream-Wiedergabe";
 			return false;
 		}
-		endPlayback("stopped");
+		// "dvb": one playback follows the other, live TV is not to come back
+		// in between and take the decoders from it
+		bool replaced = endPlayback("dvb");
 		bool ok;
 		{
 			std::lock_guard<std::mutex> l(m_);
@@ -237,6 +239,9 @@ public:
 		}
 		if (!ok) {
 			ctx_->log().warn("Wiedergabe " + (r.privateUrl || !r.drm.empty() ? r.title : r.url) + ": " + error);
+			// neither the old one nor the new one: now live TV may
+			if (replaced)
+				ctx_->events().publish("playback", eventJson(PlayRequest(), false, "error"));
 			return false;
 		}
 		ctx_->log().info("Wiedergabe: " + (r.title.empty() && !r.privateUrl ? r.url : r.title));
@@ -485,15 +490,15 @@ private:
 		}
 	}
 
-	/** ends a running playback; event "playback" (outside m_) */
-	void endPlayback(const std::string &reason)
+	/** ends a running playback; event "playback" (outside m_). false: none ran */
+	bool endPlayback(const std::string &reason)
 	{
 		PlayRequest r;
 		int64_t posMs = 0, durMs = 0;
 		{
 			std::lock_guard<std::mutex> l(m_);
 			if (!playing_)
-				return;
+				return false;
 			r = req_;
 			positionLocked(posMs, durMs);
 			if (fileLocked())
@@ -514,6 +519,7 @@ private:
 		e["position"] = (Json::Int64)(posMs / 1000);
 		e["duration"] = (Json::Int64)(durMs / 1000);
 		ctx_->events().publish("playback", e);
+		return true;
 	}
 
 	/** event "spectrum" {bands: 32 × 0..100, low to high} every 40 ms while
