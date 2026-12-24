@@ -68,7 +68,7 @@ export type PlayState = 'live' | 'iptv' | 'recording' | 'media' | 'none' | 'time
 /** a file or stream that plays (player module, libeplayer3); seconds */
 export interface PlaybackInfo {
 	active: boolean;
-	kind?: 'recording' | 'media' | 'iptv' | 'timeshift';
+	kind?: 'recording' | 'media' | 'iptv' | 'timeshift' | 'hdmi';
 	title?: string;
 	/** recording id or path, as the caller gave it */
 	ref?: string;

@@ -71,6 +71,7 @@ export function createClient(base = '', token = ''): Backend {
 		zapRelative: (step) => post<Current>(b('/api/zap'), { step }),
 		playRecording: (id) => post(b(`/api/recordings/${id}/play`)),
 		stopPlayback: () => post(b('/api/playback/stop')),
+		playHdmiIn: () => post(b('/api/playback/hdmi')),
 		playUrl: (url, title, kind = 'media', start) => post(b('/api/playback/play'), { url, title, kind, start }),
 		playback: () => get(b('/api/playback')),
 		playbackControl: (action) => post(b(`/api/playback/${action}`)),

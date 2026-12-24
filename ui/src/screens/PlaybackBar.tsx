@@ -3,7 +3,7 @@
  * while it shows; LiveTV shows it after each key and keeps it while paused.
  */
 import { useEffect, useState } from 'react';
-import { Film, HardDrive, History, Pause, Play, Tv } from 'lucide-react';
+import { Film, HardDrive, HdmiPort, History, Pause, Play, Tv } from 'lucide-react';
 import type { PlaybackInfo } from '../api/types';
 import { useApp } from '../lib/store';
 import { Progress } from '../components/display';
@@ -40,7 +40,7 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 
 	const pos = pb.position ?? 0;
 	const dur = pb.duration ?? 0;
-	const Icon = pb.kind === 'recording' ? HardDrive : pb.kind === 'iptv' ? Tv : pb.kind === 'timeshift' ? History : Film;
+	const Icon = pb.kind === 'recording' ? HardDrive : pb.kind === 'iptv' ? Tv : pb.kind === 'timeshift' ? History : pb.kind === 'hdmi' ? HdmiPort : Film;
 	// timeshift: the buffer so far, how far behind live TV
 	const ts = pb.kind === 'timeshift';
 	return (
@@ -60,9 +60,9 @@ export function PlaybackBar({ initial, note }: { initial: PlaybackInfo; note?: s
 						<span className={`pbar__left muted num ${ts ? 'pbar__left--wide' : ''}`}>{ts ? t('{t} hinter Live', { t: `−${clock(dur - pos)}` }) : `−${clock(dur - pos)}`}</span>
 					</div>
 				) : (
-					<div className="pbar__line muted">{t('Live-Stream')}</div>
+					pb.kind !== 'hdmi' && <div className="pbar__line muted">{t('Live-Stream')}</div>
 				)}
-				<div className="pbar__keys muted">{ts ? t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: zu Live') : t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende')}</div>
+				<div className="pbar__keys muted">{pb.kind === 'hdmi' ? t('TV halten / Zurück: Ende') : ts ? t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: zu Live') : t('◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende')}</div>
 			</div>
 		</div>
 	);

@@ -15,6 +15,11 @@
 // POST /playback/{pause,resume,toggle,stop},
 // POST /playback/seek {seconds, relative}, PUT /playback/audio {track}.
 //
+// The HDMI input (feature "hdmi-in", Vu+ 4K boxes that have one): POST
+// /playback/hdmi. The decoders take it as their source, as libstb-hal and
+// enigma2 (servicehdmi.cpp) do; for the other modules a playback of kind
+// "hdmi" without position, pause or tracks. Stop goes back to live TV.
+//
 // The media of an HbbTV page (evo-browser's HbbTV view, the video script
 // of wpe-browser's libwpe-hbbtv): the routes neutrino has for it under
 // /api/v1/hbbtv, with its answers. GET /hbbtv {state, position, duration}
@@ -49,6 +54,14 @@ using evo::Response;
 using evo::services::PlaybackStatus;
 using evo::services::PlayRequest;
 
+/** the boxes with an HDMI input (libstb-hal's hardware_caps.c) */
+bool hasHdmiIn()
+{
+	std::string model;
+	std::ifstream("/proc/stb/info/vumodel") >> model;
+	return model == "duo4k" || model == "duo4kse" || model == "uno4kse" || model == "ultimo4k";
+}
+
 class PlayerModule : public evo::Module, public evo::services::AvOutput, public evo::services::Playback {
 public:
 	evo::ModuleInfo info() const override
@@ -58,6 +71,8 @@ public:
 		i.title = "Wiedergabe (Bild und Ton)";
 		i.version = "0.2";
 		i.features = {"player", "playback"};
+		if (hasHdmiIn())
+			i.features.push_back("hdmi-in");
 		return i;
 	}
 
@@ -232,6 +247,45 @@ public:
 		return true;
 	}
 
+	/** the HDMI input: the module's own decoders stay open for it */
+	bool playHdmiIn(std::string &error)
+	{
+		{
+			std::lock_guard<std::mutex> l(m_);
+			if (playing_ && !fileLocked())
+				return true; // shown already
+		}
+		// "dvb": live TV is not to come back in between
+		endPlayback("dvb");
+		PlayRequest r;
+		r.kind = "hdmi";
+		r.title = "HDMI-IN";
+		{
+			std::lock_guard<std::mutex> l(m_);
+			pcr_.close();
+			video_.stop();
+			audio_.stop();
+			if (!video_.startHdmiIn(error) || !audio_.startHdmiIn(error)) {
+				video_.stop();
+				audio_.stop();
+				ctx_->log().warn("HDMI-IN: " + error);
+				return false;
+			}
+			playing_ = true;
+			req_ = r;
+			pendingSeek_ = 0;
+			pausedSeek_ = -1;
+			coded_ = evo::player::Coded::None;
+			applyLevelLocked();
+		}
+		ctx_->log().info("Wiedergabe: HDMI-IN");
+		ctx_->events().publish("playback", eventJson(r, true, ""));
+		Json::Value z;
+		z["current"] = currentJson();
+		ctx_->events().publish("zap", z);
+		return true;
+	}
+
 	void stopPlayback() override { endPlayback("stopped"); }
 
 	PlaybackStatus status() override
@@ -253,7 +307,7 @@ public:
 		j["state"] = s.kind == "iptv" || s.kind == "recording" || s.kind == "timeshift" ? s.kind : "media";
 		j["channel"] = s.channel.isObject() ? s.channel : Json::Value(Json::nullValue);
 		int cur = 0;
-		auto tracks = ep_.audioTracks(cur);
+		auto tracks = fileLocked() ? ep_.audioTracks(cur) : std::vector<evo::player::Track>();
 		if (!tracks.empty()) {
 			Json::Value a(Json::arrayValue);
 			int sel = 0;
@@ -284,7 +338,7 @@ public:
 	bool selectAudio(int track) override
 	{
 		std::lock_guard<std::mutex> l(m_);
-		if (!playing_)
+		if (!fileLocked())
 			return false;
 		int cur = 0;
 		auto tracks = ep_.audioTracks(cur);
@@ -298,6 +352,9 @@ public:
 	}
 
 private:
+	/** m_ held: libeplayer3 plays something, not the HDMI input */
+	bool fileLocked() const { return playing_ && req_.kind != "hdmi"; }
+
 	// m_ held
 	PlaybackStatus statusLocked()
 	{
@@ -305,7 +362,7 @@ private:
 		if (!playing_)
 			return s;
 		s.active = true;
-		s.paused = ep_.paused();
+		s.paused = fileLocked() && ep_.paused();
 		s.kind = req_.kind;
 		s.title = req_.title;
 		s.ref = req_.ref;
@@ -319,6 +376,8 @@ private:
 	 *  (the PTS of a TS is absolute) and the time it has been written (m_ held) */
 	void positionLocked(int64_t &posMs, int64_t &durMs)
 	{
+		if (!fileLocked())
+			return;
 		ep_.position(posMs, durMs);
 		if (req_.growingSince <= 0)
 			return;
@@ -437,7 +496,13 @@ private:
 				return;
 			r = req_;
 			positionLocked(posMs, durMs);
-			ep_.stop();
+			if (fileLocked())
+				ep_.stop();
+			else {
+				// closed and opened again below: back to the demux as source
+				video_.close();
+				audio_.close();
+			}
 			playing_ = false;
 			if (r.kind == "hbbtv")
 				hbbtvEnd_ = reason == "ended" ? "ended" : "";
@@ -466,7 +531,7 @@ private:
 			int64_t posMs = -1, durMs = 0;
 			{
 				std::lock_guard<std::mutex> l(m_);
-				if (playing_ && !ep_.paused())
+				if (fileLocked() && !ep_.paused())
 					ep_.position(posMs, durMs);
 			}
 			std::vector<int> b;
@@ -492,7 +557,7 @@ private:
 			bool ended = false;
 			{
 				std::lock_guard<std::mutex> l(m_);
-				if (playing_) {
+				if (fileLocked()) {
 					// libeplayer3 takes a seek only once it plays (cPlayback's init_jump)
 					if (pendingSeek_ > 0 && !ep_.paused() && std::chrono::steady_clock::now() - startedAt_ > std::chrono::milliseconds(1000)) {
 						ep_.seek(pendingSeek_, true);
@@ -577,6 +642,19 @@ private:
 					return Response::error(500, "playback", err);
 				return Response::json(currentJson());
 			}
+			if (a == "hdmi") {
+				if (!hasHdmiIn())
+					return Response::error(404, "no-hdmi-in", "Diese Box hat keinen HDMI-Eingang");
+				std::string err;
+				if (!playHdmiIn(err)) {
+					// live TV was stopped for it: an ended playback brings it back
+					PlayRequest none;
+					none.kind = "hdmi";
+					ctx_->events().publish("playback", eventJson(none, false, "error"));
+					return Response::error(500, "playback", err);
+				}
+				return Response::json(currentJson());
+			}
 			if (a == "stop") {
 				// a file: it ends (dvb plays the channel again); live TV: off
 				bool playing;
@@ -596,7 +674,7 @@ private:
 			bool ok = false;
 			{
 				std::lock_guard<std::mutex> l(m_);
-				if (!playing_)
+				if (!fileLocked())
 					return Response::error(409, "not-playing", "Es läuft keine Wiedergabe");
 				if (a == "pause")
 					ok = ep_.pause();

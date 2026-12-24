@@ -746,6 +746,13 @@ module closes its own video0/audio0 (libeplayer3's writers open them
 themselves) and opens them again after the stop. Volume and mute then go
 through `/proc/stb/avs/0/volume` only.
 
+**HDMI input** (`POST /api/playback/hdmi`, feature `hdmi-in`: Vu+ Duo 4K, Duo
+4K SE, Uno 4K SE, Ultimo 4K, by `/proc/stb/info/vumodel`): the module's own
+decoders take source 2 instead of the demux (`VIDEO_SELECT_SOURCE`,
+`AUDIO_SELECT_SOURCE`, as libstb-hal and enigma2). For the other modules it is
+a playback of kind `hdmi` without position, pause and tracks, so zapping,
+standby and the way back to live TV need nothing of their own.
+
 **Level** (`applyLevelLocked()`, lib/bitstream.h): a track /proc/stb/audio
 hands on undecoded (ac3, ac3plus, dts on passthrough) goes out at level 100,
 as its volume is set where it is decoded; so does all sound when ac3 is on

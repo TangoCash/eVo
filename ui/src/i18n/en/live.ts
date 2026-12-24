@@ -55,6 +55,7 @@ const en: Record<string, string> = {
 	'Live-Stream': 'Live stream',
 	'◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: Ende': '◀ ▶ 15 s / 30 s · ▲ ▼ 5 min · Play: pause · Stop / Back: end',
 	'◀ ▶ 15 s / 30 s · ▲ ▼ 5 Min. · Play: Pause · Stop / Zurück: zu Live': '◀ ▶ 15 s / 30 s · ▲ ▼ 5 min · Play: pause · Stop / Back: to live',
+	'TV halten / Zurück: Ende': 'hold TV / Back: end',
 	'Timeshift · {name}': 'Timeshift · {name}',
 	'{t} hinter Live': '{t} behind live',
 	'Zurück zu Live': 'Back to live',

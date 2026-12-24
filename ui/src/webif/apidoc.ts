@@ -357,7 +357,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: 'PlaybackInfo',
 	},
 	'POST /api/playback/{action}': {
-		summary: 'Control file/stream playback. action: play, stop, pause, resume, toggle, seek.',
+		summary: 'Control file/stream playback. action: play, hdmi, stop, pause, resume, toggle, seek.',
 		body: {
 			url: 'play: string, required (file path or address)',
 			title: 'play: string, optional',
@@ -366,8 +366,8 @@ export const ROUTES: Record<string, RouteDoc> = {
 			seconds: 'seek: number',
 			relative: 'seek: boolean, default true',
 		},
-		answer: 'play: Current; stop: 204; others: PlaybackInfo; 409 nothing playing',
-		note: 'stop without playback stops the live decoders. seek resumes a paused playback.',
+		answer: 'play, hdmi: Current; stop: 204; others: PlaybackInfo; 409 nothing playing',
+		note: 'hdmi shows the HDMI input of the box (feature "hdmi-in", else 404) as a playback of kind "hdmi", without position, pause and tracks; stop goes back to live TV. stop without playback stops the live decoders. seek resumes a paused playback.',
 	},
 	'PUT /api/playback/audio': {
 		summary: 'Select an audio track of the playback.',

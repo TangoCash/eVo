@@ -331,13 +331,13 @@ private:
 		if (playback_)
 			p = playback_->status();
 		if (p.active && p.kind != "iptv") {
-			title = p.title;
+			title = p.kind == "hdmi" ? "" : p.title;
 			at = p.positionMs / 1000;
 			of = p.durationMs / 1000;
-			left = hms(at);
+			left = of > 0 ? hms(at) : "";
 			right = p.paused ? "Pause" : of > 0 ? hms(of) : "";
 			if (name.empty())
-				name = p.kind == "recording" ? "Aufnahme" : "Mediathek";
+				name = p.kind == "recording" ? "Aufnahme" : p.kind == "hdmi" ? p.title : "Mediathek";
 		} else if (guide_ && !s.id.empty()) {
 			evo::services::Programme e, n;
 			if (guide_->at(s.id, now, e)) {

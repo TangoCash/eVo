@@ -77,6 +77,11 @@ function Shell() {
 			case 'tv':
 				app.toTv();
 				return true;
+			case 'av':
+				// live TV ↔ the box's HDMI input; without one TV held is TV
+				if (app.has('hdmi-in')) app.toggleHdmiIn();
+				else app.toTv();
+				return true;
 			case 'record':
 				if (!app.has('recordings')) return false;
 				app.api.recordNow().then(

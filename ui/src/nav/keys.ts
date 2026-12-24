@@ -24,6 +24,7 @@ export type Action =
 	| 'guide'
 	| 'info'
 	| 'tv'
+	| 'av'
 	| 'radio'
 	| 'fav'
 	| 'playPause'
@@ -82,6 +83,7 @@ const byKey: Record<string, Action> = {
 	i: 'info',
 	TV: 'tv',
 	t: 'tv',
+	a: 'av',
 	Radio: 'radio',
 	r: 'radio',
 	Favorites: 'fav',

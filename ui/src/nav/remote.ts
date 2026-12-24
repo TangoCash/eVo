@@ -11,6 +11,8 @@
  * - EXIT / BACK: a short press is 'back' (one level up), holding it
  *   'exit' (straight back to TV). The remotes have one such key; the
  *   desktop keyboard has Backspace and Esc for the two.
+ * - TV: a short press is 'tv', holding it 'av' (the HDMI input). The AV key
+ *   of the Vu+ remotes is for the television, the box gets nothing of it.
  * - Auto-repeat is dropped while the previous action is not on the screen
  *   yet: a box that paints slower than the remote repeats would otherwise
  *   keep moving the focus after the key is let go.
@@ -50,8 +52,7 @@ const byCode: Record<number, Action> = {
 	365: 'guide', // KEY_EPG
 	362: 'guide', // KEY_PROGRAM
 	358: 'info', // KEY_INFO
-	377: 'tv', // KEY_TV
-	378: 'tv', // KEY_TV2
+	390: 'av', // KEY_AUX
 	385: 'radio', // KEY_RADIO
 	364: 'fav', // KEY_FAVORITES
 	164: 'playPause', // KEY_PLAYPAUSE
@@ -76,6 +77,7 @@ const byCode: Record<number, Action> = {
 	34: 'guide', // KEY_G
 	23: 'info', // KEY_I
 	20: 'tv', // KEY_T
+	30: 'av', // KEY_A
 	19: 'radio', // KEY_R
 	33: 'fav', // KEY_F
 	50: 'menu', // KEY_M
@@ -93,6 +95,8 @@ for (let d = 1; d <= 9; d++) digits[d + 1] = d;
 // KEY_EXIT, KEY_BACK, KEY_HOME (neutrino's "home" is the remotes' exit),
 // KEY_BACKSPACE
 const backKeys = new Set([174, 158, 102, 14]);
+// KEY_TV, KEY_TV2
+const tvKeys = new Set([377, 378]);
 const HOLD_MS = 700;
 
 export interface RawKey {
@@ -130,18 +134,19 @@ export function installRemote(dispatch: (e: ActionEvent) => void): () => void {
 		if (!raw) return;
 		const { code, value } = raw;
 
-		if (backKeys.has(code)) {
+		const twofold: [Action, Action] | null = backKeys.has(code) ? ['back', 'exit'] : tvKeys.has(code) ? ['tv', 'av'] : null;
+		if (twofold) {
 			if (value === 1) {
 				if (hold) clearTimeout(hold.timer);
 				const h = { code, long: false, timer: 0 };
 				h.timer = window.setTimeout(() => {
 					h.long = true;
-					send({ action: 'exit', repeat: false }, raw);
+					send({ action: twofold[1], repeat: false }, raw);
 				}, HOLD_MS);
 				hold = h;
 			} else if (value === 0 && hold && hold.code === code) {
 				clearTimeout(hold.timer);
-				if (!hold.long) send({ action: 'back', repeat: false }, raw);
+				if (!hold.long) send({ action: twofold[0], repeat: false }, raw);
 				hold = null;
 			}
 			return;

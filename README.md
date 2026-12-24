@@ -19,6 +19,7 @@ Module anbieten.
 - TV-, Radio- und IPTV-Listen; Favoriten, eigene und Anbieterlisten
 - Infoleiste mit jetzt/danach, Details und Film-/Serieninfos
 - Bild im Bild, Timeshift, Sleep-Timer, Standby
+- HDMI-Eingang (Vu+ Duo 4K, Duo 4K SE, Uno 4K SE, Ultimo 4K) mit langem Druck auf TV
 - Tuner-Sharing: Tuner anderer evo-Boxen im Heimnetz nutzen
 
 **TV-Programm**
@@ -83,6 +84,7 @@ feature is a module; the interface shows what the installed modules offer.
 - TV, radio and IPTV lists; favourites, user and provider lists
 - infobar with now/next, details and film/series info
 - picture in picture, timeshift, sleep timer, standby
+- HDMI input (Vu+ Duo 4K, Duo 4K SE, Uno 4K SE, Ultimo 4K) by holding TV
 - tuner sharing: use the tuners of other evo boxes in the LAN
 
 **Programme guide**

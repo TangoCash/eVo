@@ -19,6 +19,8 @@ public:
 	void close();
 	/** PES filter on `demux`, stream type, freeze + play */
 	bool start(int demux, uint16_t pid, int streamType, std::string &error);
+	/** the box's HDMI input instead of a demux: runs at once */
+	bool startHdmiIn(std::string &error);
 	void unfreeze();
 	void stop(bool blank = true);
 	/** from /proc/stb/vmpeg/<dev>: 0 while nothing is decoded */
@@ -40,6 +42,7 @@ public:
 	bool open(std::string &error);
 	void close();
 	bool start(int demux, uint16_t pid, int bypass, std::string &error);
+	bool startHdmiIn(std::string &error);
 	void unfreeze();
 	void stop();
 	/** 0–100 */

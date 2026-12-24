@@ -66,6 +66,8 @@ interface AppState {
 	changeVolume(delta: number): void;
 	toggleMute(): void;
 	toggleFavorite(ch: Channel): Promise<void>;
+	/** the box's HDMI input as the picture, or back to live TV */
+	toggleHdmiIn(): void;
 	/** picture in picture on (the channel, else the live one) or off */
 	togglePip(channelId?: string): void;
 	/** live TV and picture in picture change channels */
@@ -353,6 +355,12 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 		[api, favorites, toast],
 	);
 
+	const hdmiIn = !!current?.playback?.active && current.playback.kind === 'hdmi';
+	const toggleHdmiIn = useCallback(() => {
+		setStack([{ name: 'tv' }]);
+		(hdmiIn ? api.stopPlayback() : api.playHdmiIn()).catch((e) => toast(e.message, 'error'));
+	}, [api, hdmiIn, toast]);
+
 	const togglePip = useCallback(
 		(channelId?: string) => {
 			// another channel while it runs: that one in the window
@@ -428,6 +436,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			changeVolume,
 			toggleMute,
 			toggleFavorite,
+			toggleHdmiIn,
 			togglePip,
 			swapPip,
 			toast,
@@ -444,7 +453,7 @@ export function AppProvider({ api, children }: { api: Backend; children: ReactNo
 			},
 			lang,
 		}),
-		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, sleepAt, zap, zapStep, changeVolume, toggleMute, toggleFavorite, togglePip, swapPip, pip, hbbtv, startHbbtv, weather, toast, loadNowNext],
+		[api, lang, takeLang, currentCa, nowNext, volume, favorites, settings, metaInEpg, modules, features, stack, infobarTick, volumeTick, toasts, standby, sleepAt, zap, zapStep, changeVolume, toggleMute, toggleFavorite, toggleHdmiIn, togglePip, swapPip, pip, hbbtv, startHbbtv, weather, toast, loadNowNext],
 	);
 
 	return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

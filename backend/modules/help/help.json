@@ -84,7 +84,13 @@
 						"keys": [
 							"yellow"
 						],
-						"text": "Empfangsart: Satellit, Kabel, DVB-T2, IPTV"
+						"text": "Empfangsart: Satellit, Kabel, DVB-T2, IPTV, HDMI-IN (wenn vorhanden)"
+					},
+					{
+						"keys": [
+							"av"
+						],
+						"text": "HDMI-Eingang der Box ein / aus (nur Boxen mit HDMI-IN)"
 					},
 					{
 						"keys": [
@@ -426,6 +432,12 @@
 							"stop"
 						],
 						"text": "Wiedergabe beenden"
+					},
+					{
+						"keys": [
+							"av"
+						],
+						"text": "zwischen HDMI-Eingang und Fernsehen wechseln (nur Boxen mit HDMI-IN)"
 					},
 					{
 						"keys": [
@@ -2612,7 +2624,13 @@
 						"keys": [
 							"yellow"
 						],
-						"text": "reception: satellite, cable, DVB-T2, IPTV"
+						"text": "reception: satellite, cable, DVB-T2, IPTV, HDMI-IN (if there is one)"
+					},
+					{
+						"keys": [
+							"av"
+						],
+						"text": "the box's HDMI input on / off (only boxes with HDMI-IN)"
 					},
 					{
 						"keys": [
@@ -2954,6 +2972,12 @@
 							"stop"
 						],
 						"text": "stop playback"
+					},
+					{
+						"keys": [
+							"av"
+						],
+						"text": "switch between the HDMI input and television (only boxes with HDMI-IN)"
 					},
 					{
 						"keys": [

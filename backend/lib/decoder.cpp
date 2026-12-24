@@ -14,6 +14,9 @@ using namespace evo::dvbapi;
 
 namespace {
 
+// the third source of both decoders, after demux and memory (Vu+ 4K)
+constexpr int kSourceHdmi = 2;
+
 std::string dev(const char *kind, int adapter, int n)
 {
 	return "/dev/dvb/adapter" + std::to_string(adapter) + "/" + kind + std::to_string(n);
@@ -95,6 +98,24 @@ bool VideoDecoder::start(int demux, uint16_t pid, int streamType, std::string &e
 		error = std::string("VIDEO_PLAY: ") + strerror(errno);
 		return false;
 	}
+	return true;
+}
+
+bool VideoDecoder::startHdmiIn(std::string &error)
+{
+	if (!open(error))
+		return false;
+	dmx_.close();
+	if (::ioctl(fd_, k_VIDEO_SELECT_SOURCE, kSourceHdmi) < 0) {
+		error = std::string("VIDEO_SELECT_SOURCE: ") + strerror(errno);
+		return false;
+	}
+	::ioctl(fd_, k_VIDEO_SET_STREAMTYPE, 0);
+	if (::ioctl(fd_, k_VIDEO_PLAY) < 0) {
+		error = std::string("VIDEO_PLAY: ") + strerror(errno);
+		return false;
+	}
+	::ioctl(fd_, k_VIDEO_CONTINUE);
 	return true;
 }
 
@@ -190,6 +211,24 @@ bool AudioDecoder::start(int demux, uint16_t pid, int bypass, std::string &error
 		error = std::string("AUDIO_PLAY: ") + strerror(errno);
 		return false;
 	}
+	return true;
+}
+
+bool AudioDecoder::startHdmiIn(std::string &error)
+{
+	if (!open(error))
+		return false;
+	dmx_.close();
+	if (::ioctl(fd_, k_AUDIO_SELECT_SOURCE, kSourceHdmi) < 0) {
+		error = std::string("AUDIO_SELECT_SOURCE: ") + strerror(errno);
+		return false;
+	}
+	::ioctl(fd_, k_AUDIO_SET_BYPASS_MODE, 1);
+	if (::ioctl(fd_, k_AUDIO_PLAY) < 0) {
+		error = std::string("AUDIO_PLAY: ") + strerror(errno);
+		return false;
+	}
+	::ioctl(fd_, k_AUDIO_CONTINUE);
 	return true;
 }
 

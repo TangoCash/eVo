@@ -781,6 +781,7 @@ export function createMock(): Backend {
 		},
 		playRecording: () => delay(undefined),
 		stopPlayback: () => delay(undefined),
+		playHdmiIn: () => delay(undefined),
 		playUrl: () => Promise.reject(new ApiError(501, 'mock', 'Wiedergabe gibt es nur auf dem Receiver')),
 		playback: () => delay({ active: false }),
 		playbackControl: () => delay({ active: false }),

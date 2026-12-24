@@ -74,7 +74,7 @@ Rules:
 
 | Module | depends | uses | Features | Libraries, shared code |
 |---|---|---|---|---|
-| `player` | – | – | `player`, `playback` | libeplayer3 (built from libstb-hal's tree; FFmpeg, libcurl, OpenSSL); lib decoder, demux |
+| `player` | – | – | `player`, `playback`, `hdmi-in` (boxes that have one) | libeplayer3 (built from libstb-hal's tree; FFmpeg, libcurl, OpenSSL); lib decoder, demux |
 | `storage` | – | – | `storage` | – (/proc/mounts); lib storage |
 | `logos` | – | storage | `channel-logos` | – (neutrino's logo directories, read where they are); lib neutrino, storage |
 | `channels` | – | logos | `channel-lists`, `favorites` | pugixml (neutrino's zapit XML, for the import; evo's lists are JSON — never sqlite) |

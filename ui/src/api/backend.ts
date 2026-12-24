@@ -27,6 +27,8 @@ export interface Backend {
 	zapRelative(step: number): Promise<Current>;
 	playRecording(id: string): Promise<void>;
 	stopPlayback(): Promise<void>;
+	/** the HDMI input as the picture (feature hdmi-in); stopPlayback ends it */
+	playHdmiIn(): Promise<void>;
 	/** any file or address */
 	playUrl(url: string, title?: string, kind?: 'media' | 'iptv' | 'recording', start?: number): Promise<Current>;
 	playback(): Promise<PlaybackInfo>;

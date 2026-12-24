@@ -4,6 +4,7 @@
  *   OK / LEFT        channel list          CH± / UP DOWN   zap
  *   INFO             banner, twice: details, three times: TMDB 0–9           zap by number
  *   BACK             previous channel       FAV / RADIO    list of those
+ *   TV held, AV      the HDMI input, on boxes that have one, and back
  *   TV               the IPTV list (in IPTV: the TV list)
  *
  * Three modes (lib/bouquets.ts): TV, radio, IPTV — the one of the channel
@@ -148,6 +149,8 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 	};
 
 	const playbackKey = (action: string): boolean => {
+		// the HDMI input has nothing to seek or pause: only the bar and its end
+		if (playback?.kind === 'hdmi' && ['left', 'right', 'up', 'down', 'chUp', 'chDown', 'rewind', 'forward', 'playPause', 'record'].includes(action)) return true;
 		switch (action) {
 			case 'left':
 				return seek(-15), true;
@@ -427,10 +430,12 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 						{ value: 'src-cable', label: t('Kabel') },
 						{ value: 'src-terrestrial', label: 'DVB-T2' },
 						{ value: 'src-iptv', label: 'IPTV' },
+						...(app.has('hdmi-in') ? [{ value: 'src-hdmi', label: 'HDMI-IN' }] : []),
 					]}
 					onClose={() => setSourcePicker(false)}
 					onPick={(b) => {
 						setSourcePicker(false);
+						if (b === 'src-hdmi') return app.toggleHdmiIn();
 						setList(b === 'src-iptv' ? { mode: 'iptv' } : { mode: 'tv', bouquet: b });
 					}}
 				/>
