@@ -10,7 +10,7 @@
  * Three modes (lib/bouquets.ts): TV, radio, IPTV — the one of the channel
  * that plays; the list, zapping and the numbers stay in it.
  *   red              HbbTV (the channel's start application)
- *   green            audio track            yellow         switch source
+ *   green, AUDIO     audio track            yellow         switch source
  *   blue             quick menu (guide, recordings, media, IPTV, favourites, settings)
  *   REC              record (to the programme's end)
  *   PLAY/PAUSE       timeshift: live TV stands still, then plays delayed
@@ -19,7 +19,8 @@
  *
  * While a recording, file or stream plays (current.playback): LEFT/RIGHT
  * −15/+30 s, UP/DOWN and CH± ±5 min, ⏪/⏩ ∓/±2 min, PLAY/PAUSE, STOP or
- * BACK ends it (the box plays the channel again), OK/INFO the bar.
+ * BACK ends it (the box plays the channel again), OK/INFO the bar;
+ * PREVIOUSSONG back to its beginning, NEXTSONG the next file or recording.
  */
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Lock, Radio as RadioIcon, SignalZero, WifiOff } from 'lucide-react';
@@ -37,7 +38,7 @@ import { Spectrum } from './Spectrum';
 import { modeOf } from '../lib/bouquets';
 import './LiveTV.css';
 
-export function LiveTV({ active, request }: { active: boolean; request?: { list?: ListMode } }) {
+export function LiveTV({ active, request }: { active: boolean; request?: { list?: ListMode; bouquet?: string } }) {
 	const app = useApp();
 	const { api, current, nowNext, settings, infobarTick, favorites, pip } = app;
 	const [banner, setBanner] = useState<'off' | 'on' | 'expanded' | 'meta'>('off');
@@ -67,7 +68,7 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 
 	// asked to open a mode's list (the IPTV tile of Home)
 	useEffect(() => {
-		if (active && request?.list) setList({ mode: request.list });
+		if (active && request?.list) setList({ mode: request.list, bouquet: request.bouquet });
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [request]);
 
@@ -148,9 +149,26 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 		api.seek(sec).catch((e) => app.toast(e.message, 'error'));
 	};
 
+	// what comes after the running one: the next file of its folder, by name,
+	// or the next recording, newest first, as the lists show them
+	const nextFile = async () => {
+		if (!playback?.ref) return;
+		if (playback.kind === 'media') {
+			const dir = await api.media(playback.ref.slice(0, playback.ref.lastIndexOf('/')));
+			const files = dir.entries.filter((f) => f.kind === 'video' || f.kind === 'audio').sort((a, b) => a.name.localeCompare(b.name, 'de'));
+			const next = files[files.findIndex((f) => f.path === playback.ref) + 1];
+			if (next) return api.playFile(next.path);
+		} else if (playback.kind === 'recording') {
+			const recs = (await api.recordings()).sort((a, b) => b.start - a.start);
+			const next = recs[recs.findIndex((r) => r.id === playback.ref) + 1];
+			if (next) return api.playRecording(next.id);
+		} else return;
+		app.toast(t('Ende der Liste'));
+	};
+
 	const playbackKey = (action: string): boolean => {
 		// the HDMI input has nothing to seek or pause: only the bar and its end
-		if (playback?.kind === 'hdmi' && ['left', 'right', 'up', 'down', 'chUp', 'chDown', 'rewind', 'forward', 'playPause', 'record'].includes(action)) return true;
+		if (playback?.kind === 'hdmi' && ['left', 'right', 'up', 'down', 'chUp', 'chDown', 'rewind', 'forward', 'playPause', 'record', 'toStart', 'nextFile'].includes(action)) return true;
 		switch (action) {
 			case 'left':
 				return seek(-15), true;
@@ -166,6 +184,13 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 				return seek(-120), true;
 			case 'forward':
 				return seek(120), true;
+			case 'toStart':
+				showPbar(t('Zum Anfang'));
+				api.seek(0, true).catch((e) => app.toast(e.message, 'error'));
+				return true;
+			case 'nextFile':
+				nextFile().catch((e) => app.toast(e.message, 'error'));
+				return true;
 			case 'playPause':
 				api.playbackControl('toggle').then(
 					(p) => showPbar(p.paused ? t('Pause') : undefined, !!p.paused),
@@ -280,6 +305,7 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 				return true;
 			}
 			case 'green':
+			case 'audio':
 				if (current?.audio?.tracks.length) setAudioPicker(true);
 				else app.toast(t('Keine weiteren Tonspuren'));
 				return true;
@@ -386,7 +412,7 @@ export function LiveTV({ active, request }: { active: boolean; request?: { list?
 				</div>
 			)}
 
-			{active && list && <ChannelList key={list.mode} mode={list.mode} initialBouquet={list.bouquet} onClose={() => setList(null)} onMode={(mode) => setList({ mode })} />}
+			{active && list && <ChannelList key={`${list.mode} ${list.bouquet ?? ''}`} mode={list.mode} initialBouquet={list.bouquet} onClose={() => setList(null)} onMode={(mode) => setList({ mode })} />}
 
 			{audioPicker && current?.audio && (
 				<Picker

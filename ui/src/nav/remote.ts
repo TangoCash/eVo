@@ -50,11 +50,17 @@ const byCode: Record<number, Action> = {
 	61: 'yellow', // KEY_F3
 	62: 'blue', // KEY_F4
 	365: 'guide', // KEY_EPG
-	362: 'guide', // KEY_PROGRAM
+	362: 'timers', // KEY_PROGRAM: the clock key
 	358: 'info', // KEY_INFO
 	390: 'av', // KEY_AUX
 	385: 'radio', // KEY_RADIO
 	364: 'fav', // KEY_FAVORITES
+	156: 'fav', // KEY_BOOKMARKS: CONTEXT of the HD51 remote, which has no FAV
+	392: 'audio', // KEY_AUDIO
+	393: 'recordings', // KEY_VIDEO: the list key with an R of the Vu+ remotes
+	366: 'recordings', // KEY_PVR
+	144: 'recordings', // KEY_FILE: the list key of the hd6x remotes
+	227: 'aspect', // KEY_SWITCHVIDEOMODE
 	164: 'playPause', // KEY_PLAYPAUSE
 	207: 'playPause', // KEY_PLAY
 	119: 'playPause', // KEY_PAUSE
@@ -65,6 +71,8 @@ const byCode: Record<number, Action> = {
 	168: 'rewind', // KEY_REWIND
 	208: 'forward', // KEY_FASTFORWARD
 	167: 'record', // KEY_RECORD
+	165: 'toStart', // KEY_PREVIOUSSONG
+	163: 'nextFile', // KEY_NEXTSONG
 	// picture in picture: neutrino's key_pip_close / key_pip_swap defaults
 	412: 'pip', // KEY_PREVIOUS
 	407: 'pipSwap', // KEY_NEXT
@@ -93,8 +101,8 @@ const digits: Record<number, number> = { 11: 0, 82: 0, 71: 7, 72: 8, 73: 9, 75: 
 for (let d = 1; d <= 9; d++) digits[d + 1] = d;
 
 // KEY_EXIT, KEY_BACK, KEY_HOME (neutrino's "home" is the remotes' exit),
-// KEY_BACKSPACE
-const backKeys = new Set([174, 158, 102, 14]);
+// KEY_BACKSPACE, KEY_LAST (the back key beside EXIT of the hd6x remotes)
+const backKeys = new Set([174, 158, 102, 14, 405]);
 // KEY_TV, KEY_TV2
 const tvKeys = new Set([377, 378]);
 const HOLD_MS = 700;

@@ -76,7 +76,8 @@
 					},
 					{
 						"keys": [
-							"green"
+							"green",
+							"audio"
 						],
 						"text": "Tonspur wählen"
 					},
@@ -155,6 +156,24 @@
 					},
 					{
 						"keys": [
+							"recordings"
+						],
+						"text": "Aufnahmen"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "Timerliste"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "wie 4:3-Sendungen das Bild füllen (Taste V.FORMAT / VMODE)"
+					},
+					{
+						"keys": [
 							"exit"
 						],
 						"text": "zurück zum Fernsehen"
@@ -198,7 +217,8 @@
 					},
 					{
 						"keys": [
-							"green"
+							"green",
+							"audio"
 						],
 						"text": "Tonspur"
 					},
@@ -231,6 +251,24 @@
 							"guide"
 						],
 						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "Aufnahmen"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "Timerliste"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "wie 4:3-Sendungen das Bild füllen (Taste V.FORMAT / VMODE)"
 					},
 					{
 						"keys": [
@@ -293,6 +331,18 @@
 							"guide"
 						],
 						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "Aufnahmen"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "Timerliste"
 					},
 					{
 						"keys": [
@@ -383,6 +433,24 @@
 					},
 					{
 						"keys": [
+							"recordings"
+						],
+						"text": "Aufnahmen"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "Timerliste"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "wie 4:3-Sendungen das Bild füllen (Taste V.FORMAT / VMODE)"
+					},
+					{
+						"keys": [
 							"help"
 						],
 						"text": "diese Hilfe"
@@ -422,6 +490,18 @@
 					},
 					{
 						"keys": [
+							"toStart"
+						],
+						"text": "zurück zum Anfang"
+					},
+					{
+						"keys": [
+							"nextFile"
+						],
+						"text": "nächste Datei des Ordners / nächste Aufnahme der Liste"
+					},
+					{
+						"keys": [
 							"ok",
 							"info"
 						],
@@ -456,6 +536,24 @@
 							"guide"
 						],
 						"text": "TV-Programm"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "Aufnahmen"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "Timerliste"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "wie 4:3-Sendungen das Bild füllen (Taste V.FORMAT / VMODE)"
 					},
 					{
 						"keys": [
@@ -2616,7 +2714,8 @@
 					},
 					{
 						"keys": [
-							"green"
+							"green",
+							"audio"
 						],
 						"text": "choose the audio track"
 					},
@@ -2695,6 +2794,24 @@
 					},
 					{
 						"keys": [
+							"recordings"
+						],
+						"text": "recordings"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "timer list"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "how 4:3 programmes fill the screen (V.FORMAT / VMODE key)"
+					},
+					{
+						"keys": [
 							"exit"
 						],
 						"text": "back to television"
@@ -2738,7 +2855,8 @@
 					},
 					{
 						"keys": [
-							"green"
+							"green",
+							"audio"
 						],
 						"text": "audio track"
 					},
@@ -2771,6 +2889,24 @@
 							"guide"
 						],
 						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "recordings"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "timer list"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "how 4:3 programmes fill the screen (V.FORMAT / VMODE key)"
 					},
 					{
 						"keys": [
@@ -2833,6 +2969,18 @@
 							"guide"
 						],
 						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "recordings"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "timer list"
 					},
 					{
 						"keys": [
@@ -2923,6 +3071,24 @@
 					},
 					{
 						"keys": [
+							"recordings"
+						],
+						"text": "recordings"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "timer list"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "how 4:3 programmes fill the screen (V.FORMAT / VMODE key)"
+					},
+					{
+						"keys": [
 							"help"
 						],
 						"text": "this help"
@@ -2962,6 +3128,18 @@
 					},
 					{
 						"keys": [
+							"toStart"
+						],
+						"text": "back to the beginning"
+					},
+					{
+						"keys": [
+							"nextFile"
+						],
+						"text": "next file of the folder / next recording of the list"
+					},
+					{
+						"keys": [
 							"ok",
 							"info"
 						],
@@ -2996,6 +3174,24 @@
 							"guide"
 						],
 						"text": "TV guide"
+					},
+					{
+						"keys": [
+							"recordings"
+						],
+						"text": "recordings"
+					},
+					{
+						"keys": [
+							"timers"
+						],
+						"text": "timer list"
+					},
+					{
+						"keys": [
+							"aspect"
+						],
+						"text": "how 4:3 programmes fill the screen (V.FORMAT / VMODE key)"
 					},
 					{
 						"keys": [

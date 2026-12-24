@@ -59,6 +59,8 @@ const en: Record<string, string> = {
 	'Timeshift · {name}': 'Timeshift · {name}',
 	'{t} hinter Live': '{t} behind live',
 	'Zurück zu Live': 'Back to live',
+	'Zum Anfang': 'To the beginning',
+	'Ende der Liste': 'End of the list',
 	'Timeshift ist nicht verfügbar': 'Timeshift is not available',
 	'Timeshift gibt es in der Vorschau nicht': 'No timeshift in the preview',
 

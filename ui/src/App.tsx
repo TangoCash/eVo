@@ -65,6 +65,19 @@ function Shell() {
 				if (!app.has('epg')) return false;
 				app.go({ name: 'guide' });
 				return true;
+			case 'recordings':
+			case 'timers':
+				if (!app.has('recordings')) return false;
+				if (screen.name === 'recordings' && screen.tab === e.action) app.toTv();
+				else app.go({ name: 'recordings', tab: e.action });
+				return true;
+			case 'fav':
+				app.toTv('tv', 'fav');
+				return true;
+			case 'aspect':
+				if (!app.has('stbproc')) return false;
+				if (!e.repeat) nextPolicy(app);
+				return true;
 			case 'volUp':
 				app.changeVolume(e.repeat ? 3 : 2);
 				return true;
@@ -109,7 +122,7 @@ function Shell() {
 			<LiveTV active={screen.name === 'tv'} request={screen.name === 'tv' ? screen : undefined} />
 			{screen.name === 'home' && <Home />}
 			{screen.name === 'guide' && <Guide channelId={screen.channelId} search={screen.search} />}
-			{screen.name === 'recordings' && <Recordings tab={screen.tab} />}
+			{screen.name === 'recordings' && <Recordings key={screen.tab} tab={screen.tab} />}
 			{screen.name === 'favorites' && <Favorites />}
 			{screen.name === 'iptv' && <IPTVManager />}
 			{screen.name === 'settings' && <Settings section={screen.section} />}
@@ -136,6 +149,21 @@ function Shell() {
 			{help && <HelpOverlay topic={help} onClose={() => setHelp(null)} />}
 		</div>
 	);
+}
+
+/* The picture format key: how 4:3 programmes fill the screen, one choice of
+ * the driver after the other (Bild & Ton → Erweitert has the same setting). */
+function nextPolicy(app: ReturnType<typeof useApp>) {
+	app.api
+		.stbProc()
+		.then(async ({ items }) => {
+			const p = items.find((i) => i.id === 'policy');
+			if (!p?.choices?.length) return;
+			const next = p.choices[(p.choices.findIndex((c) => c.value === p.value) + 1) % p.choices.length];
+			await app.api.setStbProc({ policy: next.value });
+			app.toast(`${t(p.label)}: ${t(next.label)}`, 'info', { key: 'aspect' });
+		})
+		.catch((err) => app.toast(err.message, 'error'));
 }
 
 /* A changed resolution waits for a yes (system module): a mode the TV

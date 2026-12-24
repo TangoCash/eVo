@@ -31,21 +31,26 @@ restarted without touching live TV or a recording.
 | 0–9 | zap by number |
 | INFO | infobar; again: details; a third time: film/series info |
 | BACK | previous channel |
-| FAV / RADIO / TV | favourites / radio list / IPTV list |
+| FAV (HD51: CONTEXT) / RADIO / TV | favourites / radio list / IPTV list |
 | red | HbbTV application of the channel |
-| green | audio track |
+| green / AUDIO | audio track |
 | yellow | source (satellite, cable, terrestrial, IPTV) |
 | blue | quick menu (guide, recordings, media, IPTV, favourites, settings) |
 | REC | record to the end of the programme |
 | PLAY/PAUSE | timeshift |
 | PIP (⏮) / PIP swap (⏭) | picture in picture on/off / swap |
+| list key (≡ R, LIST, PVR) | recordings |
+| clock key (TIMER) | timers |
+| picture format (V.FORMAT, VMODE) | how 4:3 programmes fill the screen, the driver's next choice |
 | SLEEP | sleep timer |
 | POWER | standby (asks first) |
 | HELP | help for the place |
 | EXIT held | straight back to TV |
 
 While a recording, file or stream plays: LEFT/RIGHT −15/+30 s, UP/DOWN and
-CH± ±5 min, ⏪/⏩ ∓2 min, PLAY/PAUSE, STOP or BACK ends it.
+CH± ±5 min, ⏪/⏩ ∓2 min, PLAY/PAUSE, STOP or BACK ends it; the track
+keys go back to the beginning (KEY_PREVIOUSSONG) and on to the next file of
+the folder or the next recording of the list (KEY_NEXTSONG).
 
 ## Guide keys
 

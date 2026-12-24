@@ -60,11 +60,16 @@ const LABEL: Record<string, string> = {
 	digits: '0 – 9',
 	text: 'TEXT',
 	audio: 'AUDIO',
+	recordings: '≡ R',
+	timers: '◷',
+	toStart: '|◀◀',
+	nextFile: '▶▶|',
 };
 
 export function KeyChip({ name }: { name: string }) {
 	if (name === 'red' || name === 'green' || name === 'yellow' || name === 'blue') return <span className={`helpkey helpkey--color helpkey--${name}`} />;
 	if (name === 'exit') return <span className="helpkey">{t('EXIT halten')}</span>;
+	if (name === 'aspect') return <span className="helpkey">{t('Bildformat')}</span>;
 	if (name === 'av') return <span className="helpkey">{t('TV halten')}</span>;
 	return <span className="helpkey">{ARROW[name] ?? LABEL[name] ?? name.toUpperCase()}</span>;
 }

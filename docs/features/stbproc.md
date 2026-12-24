@@ -11,3 +11,7 @@ under Bild & Ton → Erweitert:
 
 Only what the box's driver has is offered. What the user changed is
 written again at every start; reset restores the defaults.
+
+The picture format key (V.FORMAT, VMODE) goes through the choices of
+`policy` (4:3 programmes). The Vu+ Ultimo 4K's driver takes the value but
+ignores it: MPEG-2 in 4:3 always has bars left and right there.

@@ -26,6 +26,12 @@ export type Action =
 	| 'tv'
 	| 'av'
 	| 'radio'
+	| 'audio'
+	| 'recordings'
+	| 'timers'
+	| 'aspect'
+	| 'toStart'
+	| 'nextFile'
 	| 'fav'
 	| 'playPause'
 	| 'stop'
@@ -99,6 +105,8 @@ const byKey: Record<string, Action> = {
 	MediaRewind: 'rewind',
 	MediaFastForward: 'forward',
 	MediaRecord: 'record',
+	MediaTrackPrevious: 'toStart',
+	MediaTrackNext: 'nextFile',
 	Power: 'power',
 	Standby: 'power',
 	Help: 'help',

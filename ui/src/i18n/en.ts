@@ -16,6 +16,7 @@ const own: Record<string, string> = {
 	'Hilfe ist nicht verfügbar': 'Help is not available',
 	'Keine Hilfe für diese Stelle': 'No help for this place',
 	'EXIT halten': 'hold EXIT',
+	'Bildformat': 'FORMAT',
 	'TV halten': 'hold TV',
 	'Siehe auch': 'See also',
 	// evod's own list names (lib/bouquets.ts bouquetName)
