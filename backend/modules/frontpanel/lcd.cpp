@@ -4,8 +4,10 @@
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
+#include <linux/fb.h>
 #include <png.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include <ft2build.h>
@@ -65,8 +67,81 @@ Lcd::~Lcd()
 		FT_Done_Face(face_);
 	if (ft_)
 		FT_Done_FreeType(ft_);
+	if (fb_)
+		munmap(fb_, fbSize_);
 	if (fd_ >= 0)
 		::close(fd_);
+}
+
+bool Lcd::loadFont()
+{
+	if (FT_Init_FreeType(&ft_))
+		return false;
+	for (const char *f : kFonts)
+		if (!FT_New_Face(ft_, f, 0, &face_))
+			break;
+	return face_ != nullptr;
+}
+
+bool Lcd::openFramebuffer(const std::string &device)
+{
+	const int fd = ::open(device.c_str(), O_RDWR | O_CLOEXEC);
+	if (fd < 0)
+		return false;
+	fb_var_screeninfo v;
+	fb_fix_screeninfo f;
+	memset(&v, 0, sizeof v);
+	memset(&f, 0, sizeof f);
+	// its size and format as the driver has them; larger ones are no front display
+	const bool ok = !ioctl(fd, FBIOGET_VSCREENINFO, &v) && !ioctl(fd, FBIOGET_FSCREENINFO, &f) &&
+			(v.bits_per_pixel == 16 || v.bits_per_pixel == 32) && v.xres >= 200 && v.yres >= 120 && v.xres <= 800 && v.yres <= 480;
+	const size_t bytes = v.bits_per_pixel / 8, start = (size_t)v.yoffset * f.line_length + v.xoffset * bytes;
+	const size_t size = ((size_t)v.yoffset + v.yres) * f.line_length;
+	if (!ok || f.line_length < (v.xoffset + v.xres) * bytes || (f.smem_len && size > f.smem_len) || (!face_ && !loadFont())) {
+		::close(fd);
+		return false;
+	}
+	void *map = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+	if (map == MAP_FAILED) {
+		::close(fd);
+		return false;
+	}
+	fd_ = fd;
+	fb_ = (uint8_t *)map;
+	fbSize_ = size;
+	fbStart_ = start;
+	fbLine_ = (int)f.line_length;
+	fbBytes_ = (int)bytes;
+	auto channel = [](const fb_bitfield &b) {
+		Channel c;
+		c.offset = (int)b.offset;
+		c.length = (int)std::min<uint32_t>(b.length, 8);
+		return c;
+	};
+	red_ = channel(v.red);
+	green_ = channel(v.green);
+	blue_ = channel(v.blue);
+	alpha_ = channel(v.transp);
+	w_ = (int)v.xres;
+	h_ = (int)v.yres;
+	px_.assign((size_t)w_ * h_, 0xff000000);
+	return true;
+}
+
+void Lcd::writeFramebuffer()
+{
+	auto put = [](uint32_t c, int shift, const Channel &to) { return (c >> shift & 0xff) >> (8 - to.length) << to.offset; };
+	for (int y = 0; y < h_; y++) {
+		uint8_t *line = fb_ + fbStart_ + (size_t)y * fbLine_;
+		for (int x = 0; x < w_; x++) {
+			const uint32_t c = px_[(size_t)y * w_ + x];
+			const uint32_t raw = put(c, 24, alpha_) | put(c, 16, red_) | put(c, 8, green_) | put(c, 0, blue_);
+			if (fbBytes_ == 2)
+				((uint16_t *)line)[x] = (uint16_t)raw;
+			else
+				((uint32_t *)line)[x] = raw;
+		}
+	}
 }
 
 bool Lcd::open(const std::string &device)
@@ -75,12 +150,7 @@ bool Lcd::open(const std::string &device)
 	h_ = procHex("/proc/stb/lcd/yres");
 	if (procHex("/proc/stb/lcd/bpp") != 32 || w_ < 200 || h_ < 120 || w_ > 2000 || h_ > 2000)
 		return false;
-	if (FT_Init_FreeType(&ft_))
-		return false;
-	for (const char *f : kFonts)
-		if (!FT_New_Face(ft_, f, 0, &face_))
-			break;
-	if (!face_)
+	if (!face_ && !loadFont())
 		return false;
 	fd_ = ::open(device.c_str(), O_RDWR | O_CLOEXEC);
 	if (fd_ < 0)
@@ -251,6 +321,11 @@ void Lcd::show()
 {
 	if (px_ == shown_)
 		return;
+	if (fb_) {
+		writeFramebuffer();
+		shown_ = px_;
+		return;
+	}
 	// B, G, R, A in memory: 0xAARRGGBB on these little-endian boxes
 	const ssize_t size = (ssize_t)(px_.size() * 4);
 	if (::write(fd_, px_.data(), size) == size)

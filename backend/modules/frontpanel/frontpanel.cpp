@@ -2,8 +2,9 @@
 //   text    hd51 and its kin: /dev/dbox/oled0, a line of 16 characters the
 //           driver scrolls when longer, /proc/stb/lcd: brightness and
 //           symbols, as neutrino's simple_display.cpp drives it
-//   colour  Vu+ 4K: a picture of its own (lcd.h): logo, clock, channel,
-//           the programme with its progress and the next one
+//   colour  Vu+ 4K, AXAS E4HD 4K Ultra, Protek 4K: a picture of its own
+//           (lcd.h): logo, clock, channel, the programme with its progress
+//           and the next one
 //
 // Text: shows the channel (name or number) after a zap, the volume for a few
 // seconds, the clock in standby or when set so; sets the TV, mute and
@@ -39,6 +40,24 @@ using evo::Request;
 using evo::Response;
 
 const char *const kDisplays[] = {"/dev/dbox/lcd0", "/dev/dbox/oled0"};
+/** the colour display of the E4HD and the Protek 4K */
+const char *const kFramebuffer = "/dev/fb1";
+
+/** where things are on the colour display, in pixels of a w x h one; others
+ *  are scaled from it. Texts: size and baseline. */
+struct Layout {
+	int w, h, margin, radius, gap;
+	int plateY, plateW, plateH, padX, padY;
+	int clock, clockY, name, nameY, title, titleY, titleStep;
+	int bar, barY, times, timesY, next, nextY;
+	int state, stateY; // 0: too narrow beside the name, in place of the next programme
+	int volume, volumeY, level, levelY, volumeBarY;
+	int idle, idleY, date, dateY; // from the middle
+};
+constexpr Layout kLarge = {800, 480, 28, 14, 18, 24, 220, 120, 14, 10, 104, 118, 50, 212, 42, 272, 50, 12, 346, 30, 394, 32, 450,
+			   28, 210, 50, 330, 80, 334, 370, 230, 50, 42, 130};
+constexpr Layout kSmall = {220, 176, 7, 5, 6, 6, 84, 46, 5, 4, 42, 44, 19, 73, 16, 94, 18, 5, 119, 13, 139, 14, 164,
+			   0, 0, 18, 118, 28, 119, 132, 76, 16, 16, 46};
 
 bool exists(const std::string &p)
 {
@@ -84,15 +103,27 @@ public:
 
 	bool start(evo::Context &ctx) override
 	{
+		// Vu+ boxes call themselves dm8000 or the like in "model"
+		model_ = readLine("/proc/stb/info/vumodel");
+		if (model_.empty())
+			model_ = readLine("/proc/stb/info/model");
+		// only an LED, though their driver has an oled0 (it drops what is written)
+		if (model_ == "uno4k" || model_ == "zero4k") {
+			ctx.log().info("kein Display (" + model_ + ")");
+			return false;
+		}
+		if ((model_ == "e4hd" || model_ == "e4hdultra" || model_ == "protek4k") && lcd_.openFramebuffer(kFramebuffer)) {
+			device_ = kFramebuffer;
+			color_ = true;
+		}
 		for (const char *d : kDisplays)
 			if (device_.empty() && exists(d))
 				device_ = d;
 		if (device_.empty()) {
-			ctx.log().info("kein Display (/dev/dbox/lcd0, oled0)");
+			ctx.log().info("kein Display (/dev/dbox/lcd0, oled0, /dev/fb1)");
 			return false;
 		}
 		ctx_ = &ctx;
-		model_ = readLine("/proc/stb/info/model");
 		brightnessPath_ = exists("/proc/stb/lcd/oled_brightness") ? "/proc/stb/lcd/oled_brightness"
 				  : exists("/proc/stb/fp/oled_brightness") ? "/proc/stb/fp/oled_brightness"
 									   : "";
@@ -136,7 +167,7 @@ public:
 			cv_.notify_all();
 		});
 
-		color_ = lcd_.open(device_);
+		color_ = color_ || lcd_.open(device_);
 		guide_ = ctx.services().get<evo::services::Guide>("epg");
 		playback_ = ctx.services().get<evo::services::Playback>("playback");
 		routes(ctx.http());
@@ -255,24 +286,28 @@ private:
 		return std::string(days[tm.tm_wday]) + ", " + std::to_string(tm.tm_mday) + ". " + months[tm.tm_mon];
 	}
 
-	/** a length of the layout, which is made for 800x480 */
-	int u(int v) const { return std::max(1, (int)(v * std::min(lcd_.width() / 800.0, lcd_.height() / 480.0))); }
+	const Layout &layout() const { return lcd_.width() < 320 ? kSmall : kLarge; }
+	/** a length or text size of the layout */
+	int u(int v) const { return std::max(1, (int)(v * std::min(lcd_.width() / (double)layout().w, lcd_.height() / (double)layout().h))); }
+	/** a height in the layout: 480x320 is taller than 800x480 scaled down */
+	int v(int y) const { return y * lcd_.height() / layout().h; }
 
 	void drawIdle(const std::string &time, bool dark)
 	{
 		std::lock_guard<std::mutex> l(lcdM_);
+		const Layout &a = layout();
 		const uint32_t front = dark ? 0xff9aa3b2 : kWhite;
 		const std::string d = date();
 		const int w = lcd_.width(), mid = lcd_.height() / 2;
 		lcd_.clear(kBack);
-		lcd_.text((w - lcd_.textWidth(u(230), time)) / 2, mid + u(50), u(230), front, time);
-		lcd_.text((w - lcd_.textWidth(u(42), d)) / 2, mid + u(130), u(42), kGrey, d);
+		lcd_.text((w - lcd_.textWidth(u(a.idle), time)) / 2, mid + u(a.idleY), u(a.idle), front, time);
+		lcd_.text((w - lcd_.textWidth(u(a.date), d)) / 2, mid + u(a.dateY), u(a.date), kGrey, d);
 		lcd_.show();
 	}
 
 	void progress(int y, int64_t at, int64_t of)
 	{
-		const int x = u(28), w = lcd_.width() - 2 * x, h = u(12);
+		const int x = u(layout().margin), w = lcd_.width() - 2 * x, h = u(layout().bar);
 		lcd_.rect(x, y, w, h, kLine, h / 2);
 		if (of > 0)
 			lcd_.rect(x, y, std::max<int>(h, (int)(w * std::min(std::max<int64_t>(at, 0), of) / of)), h, kAccent, h / 2);
@@ -332,46 +367,50 @@ private:
 		}
 
 		std::lock_guard<std::mutex> l(lcdM_);
-		const int m = u(28), w = lcd_.width() - 2 * m;
+		const Layout &a = layout();
+		const int m = u(a.margin), w = lcd_.width() - 2 * m;
 		lcd_.clear(kBack);
 		if (logo_.width > 0) {
 			// a plate as in the interface: many logos are dark
-			lcd_.rect(m, u(24), u(220), u(120), kPlate, u(14));
-			lcd_.image(logo_, m + u(14), u(34), u(192), u(100));
+			lcd_.rect(m, v(a.plateY), u(a.plateW), u(a.plateH), kPlate, u(a.radius));
+			lcd_.image(logo_, m + u(a.padX), v(a.plateY) + u(a.padY), u(a.plateW - 2 * a.padX), u(a.plateH - 2 * a.padY));
 		}
 		const std::string t = clock();
-		lcd_.text(m + w - lcd_.textWidth(u(104), t), u(118), u(104), kWhite, t);
+		lcd_.text(m + w - lcd_.textWidth(u(a.clock), t), v(a.clockY), u(a.clock), kWhite, t);
 
 		const std::string number = s.number > 0 ? std::to_string(s.number) : "";
 		int x = m;
 		if (!number.empty())
-			x += lcd_.text(x, u(212), u(50), kAccent, number, true) + u(18);
+			x += lcd_.text(x, v(a.nameY), u(a.name), kAccent, number, true) + u(a.gap);
 		const std::string state = s.scrambled ? "verschlüsselt" : s.muted ? "Ton aus" : "";
-		const int stateW = state.empty() ? 0 : lcd_.textWidth(u(28), state) + u(18);
-		lcd_.text(x, u(212), u(50), kWhite, lcd_.fit(u(50), name, m + w - x - stateW, true), true);
-		if (!state.empty())
-			lcd_.text(m + w - stateW + u(18), u(210), u(28), kWarn, state);
+		const bool beside = a.state > 0 && !state.empty();
+		const int stateW = beside ? lcd_.textWidth(u(a.state), state) + u(a.gap) : 0;
+		lcd_.text(x, v(a.nameY), u(a.name), kWhite, lcd_.fit(u(a.name), name, m + w - x - stateW, true), true);
+		if (beside)
+			lcd_.text(m + w - stateW + u(a.gap), v(a.stateY), u(a.state), kWarn, state);
 
 		if (s.volumeShown) {
-			const std::string v = s.muted ? "Ton aus" : std::to_string(s.volume);
-			lcd_.text(m, u(330), u(50), kGrey, "Lautstärke");
-			lcd_.text(m + w - lcd_.textWidth(u(80), v, true), u(334), u(80), kWhite, v, true);
-			progress(u(370), s.muted ? 0 : s.volume, 100);
+			const std::string level = s.muted ? "Ton aus" : std::to_string(s.volume);
+			lcd_.text(m, v(a.volumeY), u(a.volume), kGrey, "Lautstärke");
+			lcd_.text(m + w - lcd_.textWidth(u(a.level), level, true), v(a.levelY), u(a.level), kWhite, level, true);
+			progress(v(a.volumeBarY), s.muted ? 0 : s.volume, 100);
 			lcd_.show();
 			return;
 		}
-		int y = u(272);
-		for (const std::string &line : lcd_.wrap(u(42), title, w, 2)) {
-			lcd_.text(m, y, u(42), kText, line);
-			y += u(50);
+		int y = v(a.titleY);
+		for (const std::string &line : lcd_.wrap(u(a.title), title, w, 2)) {
+			lcd_.text(m, y, u(a.title), kText, line);
+			y += v(a.titleStep);
 		}
 		if (of > 0) {
-			progress(u(346), at, of);
-			lcd_.text(m, u(394), u(30), kGrey, left);
-			lcd_.text(m + w - lcd_.textWidth(u(30), right), u(394), u(30), kGrey, right);
+			progress(v(a.barY), at, of);
+			lcd_.text(m, v(a.timesY), u(a.times), kGrey, left);
+			lcd_.text(m + w - lcd_.textWidth(u(a.times), right), v(a.timesY), u(a.times), kGrey, right);
 		}
-		if (!after.empty())
-			lcd_.text(m, u(450), u(32), kGrey, lcd_.fit(u(32), after, w));
+		if (!state.empty() && !beside)
+			lcd_.text(m, v(a.nextY), u(a.next), kWarn, state);
+		else if (!after.empty())
+			lcd_.text(m, v(a.nextY), u(a.next), kGrey, lcd_.fit(u(a.next), after, w));
 		lcd_.show();
 	}
 

@@ -84,7 +84,7 @@ Rules:
 | `epg` | – | channels, storage | `epg` | own cache file; lib demux, eit, storage |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
 | `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
-| `frontpanel` | – | epg, player | `frontpanel` | freetype2, libpng (/dev/dbox/lcd0, oled0, /proc/stb/lcd) |
+| `frontpanel` | – | epg, player | `frontpanel` | freetype2, libpng (/dev/dbox/lcd0, oled0, /dev/fb1, /proc/stb/lcd) |
 | `system` | – | – | `standby`, `power` | – (standby, power actions, time from the TDT); lib demux, eit |
 | `recordings` | player, channels | dvb, epg | `recordings`, `timers` | pugixml (neutrino's .xml); lib demux, psi, neutrino |
 | `media` | player | – | `media` | – (/proc/mounts) |

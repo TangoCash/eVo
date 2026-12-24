@@ -1560,13 +1560,19 @@ the scrolling), brightness 0–15 as `255/15 × n` in
 `/proc/stb/lcd/oled_brightness`, symbols in `/proc/stb/lcd/symbol_*`. It
 shows the channel name (or number, or the clock: `mode`), the volume for 3 s
 and the clock in standby, and sets the TV, mute and scrambled symbols —
-from the events `zap`, `volume`, `standby` alone. Without `/dev/dbox/lcd0`
-or `oled0` it does not start. A colour display (`/proc/stb/lcd/xres`, `yres`,
+from the events `zap`, `volume`, `standby` alone. Without a display it does
+not start. A colour display (`/proc/stb/lcd/xres`, `yres`,
 `bpp` = 32, numbers in hex: Vu+ 4K) takes whole BGRA frames after the ioctl
-LCD_MODE_BIN; lcd.cpp draws them with FreeType and libpng, laid out for
-800x480 and scaled, only when something shown changed. `GET
-/api/frontpanel/image` gives the frame as a PNG. On stop it leaves the clock. Checked on the hd51: the
-channel name after a zap and the volume show on the display.
+LCD_MODE_BIN; lcd.cpp draws them with FreeType and libpng, only when
+something shown changed. The display of the AXAS E4HD 4K Ultra and the Protek
+4K (220x176) is a framebuffer, `/dev/fb1`: size and pixel format come from the
+driver, the picture is written through mmap. Two layouts, both scaled: 800x480
+(Ultimo 4K; Solo 4K, Duo 4K, Duo 4K SE 480x320; Uno 4K SE 400x240) and, below
+320 pixels in width, 220x176. The Uno 4K and the Zero 4K have only an LED,
+though an `oled0` that drops what is written: the module does not start there.
+`GET /api/frontpanel/image` gives the frame as a PNG. On stop it leaves the
+clock. Checked on the hd51 (channel name after a zap, volume) and the Ultimo
+4K; the other sizes as drawn pictures, not on such a box.
 
 ## Layout of this repository
 
