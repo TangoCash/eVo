@@ -212,6 +212,7 @@ public:
 				ptsBase_ = -1;
 				pausedOnce_ = false;
 				pendingSeek_ = std::max<int64_t>(0, r.startSeconds);
+				pausedSeek_ = -1;
 				startedAt_ = std::chrono::steady_clock::now();
 				preferAc3Locked();
 				codedOfPlaybackLocked();
@@ -493,7 +494,7 @@ private:
 				std::lock_guard<std::mutex> l(m_);
 				if (playing_) {
 					// libeplayer3 takes a seek only once it plays (cPlayback's init_jump)
-					if (pendingSeek_ > 0 && std::chrono::steady_clock::now() - startedAt_ > std::chrono::milliseconds(1000)) {
+					if (pendingSeek_ > 0 && !ep_.paused() && std::chrono::steady_clock::now() - startedAt_ > std::chrono::milliseconds(1000)) {
 						ep_.seek(pendingSeek_, true);
 						pendingSeek_ = 0;
 					}
@@ -609,6 +610,7 @@ private:
 					if (ep_.paused())
 						ep_.resume();
 					pendingSeek_ = 0;
+					pausedSeek_ = -1;
 					ok = ep_.seek(sec, absolute);
 				} else
 					return Response::error(404, "unknown-action", "Unbekannte Aktion " + a);
@@ -637,6 +639,8 @@ private:
 			if (hbbtvPlayingLocked()) {
 				j["state"] = ep_.paused() ? "paused" : "playing";
 				ep_.position(pos, dur);
+				if (ep_.paused() && pausedSeek_ >= 0)
+					pos = pausedSeek_ * 1000;
 			} else {
 				j["state"] = hbbtvEnd_.empty() ? "idle" : hbbtvEnd_;
 				if (hbbtvEnd_ == "error")
@@ -703,12 +707,21 @@ private:
 				return Response::noContent();
 			if (a == "pause")
 				ep_.pause();
-			else if (a == "resume")
+			else if (a == "resume") {
 				ep_.resume();
-			else {
+				if (pausedSeek_ >= 0) {
+					pendingSeek_ = 0;
+					ep_.seek(pausedSeek_, true);
+				}
+				pausedSeek_ = -1;
+			} else {
 				int64_t sec = std::max<int64_t>(0, b.get("position", 0).asInt64() / 1000);
-				// libeplayer3 takes a seek only once it plays (watch())
-				if (std::chrono::steady_clock::now() - startedAt_ < std::chrono::milliseconds(1000))
+				// libeplayer3 takes no seek in pause, and applications
+				// pause, seek and play: done when it goes on
+				if (ep_.paused())
+					pausedSeek_ = sec;
+				// nor before it plays (watch())
+				else if (std::chrono::steady_clock::now() - startedAt_ < std::chrono::milliseconds(1000))
 					pendingSeek_ = sec;
 				else
 					ep_.seek(sec, true);
@@ -733,6 +746,7 @@ private:
 	bool playing_ = false;
 	PlayRequest req_;
 	int64_t pendingSeek_ = 0;
+	int64_t pausedSeek_ = -1; // asked for by an HbbTV application in pause, -1: none
 	int64_t ptsBase_ = -1;    // growing file: the first picture's position
 	bool pausedOnce_ = false; // startPaused done
 	std::chrono::steady_clock::time_point startedAt_;
