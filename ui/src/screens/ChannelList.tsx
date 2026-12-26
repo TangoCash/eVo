@@ -61,6 +61,9 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 	const [bouquets, setBouquets] = useState<Bouquet[]>();
 	const [bouquetId, setBouquetId] = useState<string | undefined>(initialBouquet ?? lastBouquet[mode]);
 	const [channels, setChannels] = useState<Channel[]>();
+	// the list `channels` belongs to: another than bouquetId while that loads
+	const [loadedId, setLoadedId] = useState<string>();
+	const loading = loadedId !== bouquetId || !channels;
 	const [error, setError] = useState<Error>();
 	const [index, setIndex] = useState(0);
 	const [filter, setFilter] = useState('');
@@ -90,10 +93,15 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 		);
 	}, [api, mode]);
 
+	// only the answer to the newest request counts
+	const request = useRef(0);
 	const loadChannels = (id: string, keepIndex = false) => {
+		const n = ++request.current;
 		api.channels(id).then(
 			(l) => {
+				if (n !== request.current) return;
 				setChannels(l);
+				setLoadedId(id);
 				setError(undefined);
 				if (!keepIndex) {
 					const was = lastChannel[id] ? l.findIndex((c) => c.id === lastChannel[id]) : -1;
@@ -101,20 +109,30 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 					setIndex(was >= 0 ? was : cur >= 0 ? cur : 0);
 				}
 			},
-			setError,
+			(e) => n === request.current && setError(e),
 		);
 	};
+
+	// The rows of the list before stay (dimmed) until the new ones are there:
+	// taken away, they took the focus with them, and the keys pressed until
+	// the next list was loaded went nowhere. Stepped through quickly, only
+	// the list it rests on is loaded.
+	const picked = useRef(0);
 
 	useEffect(() => {
 		if (!bouquetId) return;
 		lastBouquet[mode] = bouquetId;
 		const b = bouquets?.find((x) => x.id === bouquetId);
 		if (b) lastInGroup[mode + groupOf(b)] = bouquetId;
-		setChannels(undefined);
+		setError(undefined);
 		setFilter('');
 		setEditing(false);
 		setMoving(null);
-		loadChannels(bouquetId);
+		request.current++;
+		const quick = performance.now() - picked.current < 400;
+		picked.current = performance.now();
+		const timer = window.setTimeout(() => loadChannels(bouquetId), quick ? 200 : 0);
+		return () => window.clearTimeout(timer);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [api, bouquetId]);
 
@@ -130,7 +148,7 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 	// answers it
 	const hasEpg = app.has('epg');
 	useEffect(() => {
-		if (!hasEpg || !shown?.length) return;
+		if (!hasEpg || loading || !shown?.length) return;
 		const ids = shown.slice(Math.max(0, index - 12), index + 16).map((c) => c.id).filter((id) => !epg[id] || (epg[id].now && epg[id].now!.start + epg[id].now!.duration < ts));
 		if (!ids.length) return;
 		const timer = window.setTimeout(() => {
@@ -138,30 +156,22 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 		}, 300);
 		return () => window.clearTimeout(timer);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [shown, index, api, hasEpg]);
+	}, [shown, index, api, hasEpg, loading]);
 
-	// stable, for the memoised rail. The channels of the picked list come
-	// later (and an empty list has none): the focus moves over once the
-	// list is on screen, not at once — while it loads there is no list to
-	// take it, and it stayed in the rail, where OK picks a list, not a channel
+	// stable, for the memoised rail. The focus moves over to the channels at
+	// once, whether they are there yet or not — or with the list when an
+	// error stands in its place
 	const focusList = useRef(false);
-	const bouquetRef = useRef(bouquetId);
-	bouquetRef.current = bouquetId;
 	const pickBouquet = useCallback((id: string) => {
-		// the list already shown: nothing loads, move over now
-		if (id === bouquetRef.current && focusById('clist')) return;
-		focusList.current = true;
 		setBouquetId(id);
+		focusList.current = !focusById('clist');
 	}, []);
 	useEffect(() => {
-		if (focusList.current && shown?.length) {
-			focusList.current = false;
-			focusById('clist');
-		}
-	}, [shown]);
+		if (focusList.current && !error) focusList.current = !focusById('clist');
+	}, [error, shown]);
 
 	const bouquet = bouquets?.find((b) => b.id === bouquetId);
-	const sel = shown?.[index];
+	const sel = loading ? undefined : shown?.[index];
 	const selEpg = sel ? epg[sel.id] : undefined;
 
 	const rail = useMemo(() => inGroup(bouquets, group), [bouquets, group]);
@@ -274,64 +284,66 @@ export function ChannelList({ mode, initialBouquet, onClose, onMode }: { mode: L
 							</Badge>
 						)}
 						{editing && <Badge kind="warn">{moving ? t('Verschieben – OK setzt ab') : t('Bearbeiten')}</Badge>}
-						<span className="clist__count num dim">{shown ? `${shown.length ? index + 1 : 0} / ${shown.length}` : ''}</span>
+						<span className="clist__count num dim">{shown && !loading ? `${shown.length ? index + 1 : 0} / ${shown.length}` : ''}</span>
 					</div>
 					{error ? (
 						<ErrorState error={error} onRetry={() => bouquetId && loadChannels(bouquetId)} />
-					) : !shown ? (
-						<Spinner />
-					) : !shown.length ? (
-						<Empty title={filter ? t('Kein Sender gefunden') : t('Diese Liste ist leer')} text={filter ? t('Kein Sendername enthält „{filter}“.', { filter }) : bouquet?.kind === 'favorites' ? t('Mit der grünen Taste wird ein Sender zum Favoriten.') : undefined} />
 					) : (
-						<VirtualList
-							id="clist"
-							items={shown}
-							index={index}
-							rowHeight={4.25}
-							autoFocus
-							onIndex={(i) => {
-								if (moving && channels) {
-									// carry the channel along while moving
-									const from = channels.findIndex((c) => c.id === moving);
-									const next = [...channels];
-									const [c] = next.splice(from, 1);
-									next.splice(i, 0, c);
-									setChannels(next);
-								}
-								setIndex(i);
-								if (!moving && bouquetId && shown[i]) lastChannel[bouquetId] = shown[i].id;
-							}}
-							onOk={(c) => {
-								if (editing) {
-									if (moving) commitMove();
-									else setMoving(c.id);
-									return;
-								}
-								// a channel picked: zap and close at once
-								if (bouquetId) lastChannel[bouquetId] = c.id;
-								if (current?.channel?.id !== c.id) app.zap(c, bouquetId);
-								onClose();
-							}}
-							onAction={(e) => {
-								if (editing || moving) return;
-								if (e.action === 'left') return stepBouquet(-1), true;
-								if (e.action === 'right') return stepBouquet(1), true;
-								// MENU: the lists
-								if (e.action === 'menu') return focusById('clist-rail');
-							}}
-							renderRow={(c, _i, selected) => (
-								<ChannelRow
-									channel={c}
-									now={epg[c.id]?.now}
-									ts={ts}
-									selected={selected}
-									playing={current?.channel?.id === c.id}
-									favorite={favorites.has(c.id)}
-									editing={editing}
-									moving={moving === c.id}
-								/>
-							)}
-						/>
+						<div className={`clist__list ${loading ? 'clist__list--loading' : ''}`}>
+							<VirtualList
+								id="clist"
+								items={shown ?? []}
+								index={index}
+								rowHeight={4.25}
+								autoFocus
+								onIndex={(i) => {
+									if (loading) return;
+									if (moving && channels) {
+										// carry the channel along while moving
+										const from = channels.findIndex((c) => c.id === moving);
+										const next = [...channels];
+										const [c] = next.splice(from, 1);
+										next.splice(i, 0, c);
+										setChannels(next);
+									}
+									setIndex(i);
+									if (!moving && bouquetId && shown?.[i]) lastChannel[bouquetId] = shown[i].id;
+								}}
+								onOk={(c) => {
+									if (editing) {
+										if (moving) commitMove();
+										else setMoving(c.id);
+										return;
+									}
+									// a channel picked: zap and close at once
+									if (bouquetId) lastChannel[bouquetId] = c.id;
+									if (current?.channel?.id !== c.id) app.zap(c, bouquetId);
+									onClose();
+								}}
+								onAction={(e) => {
+									if (editing || moving) return;
+									if (e.action === 'left') return stepBouquet(-1), true;
+									if (e.action === 'right') return stepBouquet(1), true;
+									// rows of the list before, or none: nothing to move on or pick
+									if ((loading || !shown?.length) && ['up', 'down', 'chUp', 'chDown', 'ok'].includes(e.action)) return true;
+									// MENU: the lists
+									if (e.action === 'menu') return focusById('clist-rail');
+								}}
+								renderRow={(c, _i, selected) => (
+									<ChannelRow
+										channel={c}
+										now={epg[c.id]?.now}
+										ts={ts}
+										selected={selected}
+										playing={current?.channel?.id === c.id}
+										favorite={favorites.has(c.id)}
+										editing={editing}
+										moving={moving === c.id}
+									/>
+								)}
+							/>
+							{loading ? !shown && <div className="clist__none"><Spinner /></div> : !shown?.length && <div className="clist__none"><Empty title={filter ? t('Kein Sender gefunden') : t('Diese Liste ist leer')} text={filter ? t('Kein Sendername enthält „{filter}“.', { filter }) : bouquet?.kind === 'favorites' ? t('Mit der grünen Taste wird ein Sender zum Favoriten.') : undefined} /></div>}
+						</div>
 					)}
 					<ColorKeys
 						className="clist__keys"
