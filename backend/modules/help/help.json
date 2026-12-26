@@ -862,7 +862,7 @@
 			},
 			"home": {
 				"title": "Startseite",
-				"text": "Oben das laufende Programm in der Vorschau, darunter alle Bereiche und die Favoriten.",
+				"text": "Oben das laufende Programm in der Vorschau, darunter alle Bereiche und die Favoriten. Die Kachel »Neustart« führt zu den Neustarts, zum Wechsel zu Neutrino und zu Multiboot.",
 				"keys": [
 					{
 						"keys": [
@@ -899,6 +899,36 @@
 							"text"
 						],
 						"text": "QR-Code: Handy als Fernbedienung"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"home/power": {
+				"title": "Neustart",
+				"text": "Oberfläche oder Receiver neu starten, zu Neutrino wechseln oder ein anderes Image starten (Multiboot). Vor jeder Aktion fragt evo nach. Angeboten wird nur, was die Box kann.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "starten / ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
 					},
 					{
 						"keys": [
@@ -2103,7 +2133,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Sprache, Bedienung, Netzwerk, Handy als Fernbedienung, Updates und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.\n\n»Speicherort« legt TV-Programm, Senderlogos sowie Film- und Serieninfos zusammen auf den internen Speicher oder in ein Verzeichnis auf einer Festplatte oder einem USB-Speicher, z. B. /media/sda1/evo; vorhandene Daten ziehen mit um. Fehlt der Datenträger beim Start, nimmt evo solange den internen Speicher.",
+				"text": "Sprache, Bedienung, Netzwerk, Handy als Fernbedienung, Updates, Multiboot und Ausschalten. Eine andere Sprache gilt sofort für die ganze Oberfläche und die Hilfe.\n\n»Speicherort« legt TV-Programm, Senderlogos sowie Film- und Serieninfos zusammen auf den internen Speicher oder in ein Verzeichnis auf einer Festplatte oder einem USB-Speicher, z. B. /media/sda1/evo; vorhandene Daten ziehen mit um. Fehlt der Datenträger beim Start, nimmt evo solange den internen Speicher.",
 				"keys": [
 					{
 						"keys": [
@@ -2506,6 +2536,42 @@
 							"leftright"
 						],
 						"text": "Auswahl ändern"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/system/multiboot": {
+				"title": "Multiboot",
+				"text": "Die Images in den Startplätzen (Slots) der Box. OK auf einem Slot startet den Receiver nach einer Rückfrage mit diesem Image neu; er startet dann immer damit, bis ein anderes gewählt wird. Zurück geht es dort mit Multiboot von Neutrino oder Enigma2.\n\nBoxmode (hd51, h7, bre2ze4k): 1 ohne, 12 mit Bild im Bild. Er gilt für den nächsten Start; für einen anderen Boxmode beim laufenden Image dessen Slot wählen.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "Wert ändern (Boxmode)"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "starten / ausführen"
 					},
 					{
 						"keys": [
@@ -3536,7 +3602,7 @@
 			},
 			"home": {
 				"title": "home screen",
-				"text": "The current programme in the preview at the top, below it all areas and the favourites.",
+				"text": "The current programme in the preview at the top, below it all areas and the favourites. The tile “Reboot” leads to the restarts, the switch to Neutrino and multiboot.",
 				"keys": [
 					{
 						"keys": [
@@ -3573,6 +3639,36 @@
 							"text"
 						],
 						"text": "QR code: phone as remote"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"home/power": {
+				"title": "Reboot",
+				"text": "Restart the interface or the receiver, switch to Neutrino or start another image (multiboot). evo asks before each action. Only what the box can do is offered.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "start / carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
 					},
 					{
 						"keys": [
@@ -4777,7 +4873,7 @@
 			},
 			"settings/system": {
 				"title": "System",
-				"text": "Language, operation, network, phone as remote, updates and power. Another language applies at once to the whole interface and the help.\n\n“Location” keeps TV guide, channel logos and film and series info together on the internal storage or in a directory on a hard disk or USB storage, e.g. /media/sda1/evo; data already there moves along. When the medium is missing at start, evo uses the internal storage meanwhile.",
+				"text": "Language, operation, network, phone as remote, updates, multiboot and power. Another language applies at once to the whole interface and the help.\n\n“Location” keeps TV guide, channel logos and film and series info together on the internal storage or in a directory on a hard disk or USB storage, e.g. /media/sda1/evo; data already there moves along. When the medium is missing at start, evo uses the internal storage meanwhile.",
 				"keys": [
 					{
 						"keys": [
@@ -5180,6 +5276,42 @@
 							"leftright"
 						],
 						"text": "change the choice"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/system/multiboot": {
+				"title": "Multiboot",
+				"text": "The images in the box's boot slots. OK on a slot restarts the receiver with that image after a question; from then on it always starts with it until another one is chosen. The way back is Neutrino's or Enigma2's multiboot there.\n\nBoxmode (hd51, h7, bre2ze4k): 1 without, 12 with picture in picture. It applies to the next start; for another boxmode with the running image choose its slot.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "change the value (boxmode)"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "start / carry out"
 					},
 					{
 						"keys": [

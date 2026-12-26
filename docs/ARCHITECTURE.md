@@ -42,7 +42,7 @@ application shown by `evo-browser`. They talk only through the HTTP API, so:
 ### Modules
 evod is a small core (HTTP/SSE, event bus, settings, service registry,
 module host) and one module per feature — `player`, `channels`, `dvb`,
-`iptv`, `waiputv`, `listupdate`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
+`iptv`, `waiputv`, `listupdate`, `multiboot`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
 `weather`, `network`, `storage`, `update`. A module is a shared object in
 `/usr/lib/evo/modules/` (or linked in with `STATIC=1`); adding or removing
 it adds or removes the feature, `/var/tuxbox/evo/modules.json` switches one
@@ -1032,6 +1032,37 @@ file through service `playback` (kind `media`) from where it was stopped
 last (`positions.json`, the newest 300 files; played to the end = from the
 start next time). Pictures are not shown yet.
 
+### Boot slots: the multiboot module
+A multiboot box boots what the file `STARTUP` on its boot partition says.
+The slots are files next to it, one per image:
+
+| Boxes | Boot partition | Files |
+|---|---|---|
+| hd51, h7, bre2ze4k, e4hdultra, protek4k | `boot` (`/boot`) | `STARTUP_<n>`; enigma2 also `STARTUP_LINUX_<n>_BOXMODE_<m>` |
+| hd60, hd61, multibox, multiboxse | `bootoptions` | `STARTUP_LINUX_<n>` (two lines, `bootcmd` and `bootargs`) |
+| osmini4k, osmio4k, osmio4kplus | `boot` | `STARTUP_<n>` |
+| Vu+ 4K | first partition (`/boot`) | `STARTUP_<n>` |
+
+`modules/multiboot/slots.cpp` reads them, on its own for the host test, by
+the rules of enigma2 (`Tools/MultiBoot.py`) and of neutrino's plugin
+stb-startup, so the three can be used in turn: choosing a slot copies its
+file to `STARTUP`, in place, and the slots' files are never changed. The
+running slot is the one whose `root=` and `rootsubdir=` are in
+`/proc/cmdline`. Android, recovery and USB entries are left out.
+
+Boxmode: a line with `<driver>_4.boxmode=1` or `=12` can be had in both. A
+file made for the mode is copied as it is (enigma2); otherwise the line is
+changed as stb-startup does: without `brcm_cma` for 1, with
+`brcm_cma=520M@248M brcm_cma=192M@768M` for 12. Any other mode (5 on
+e4hdultra and protek4k) stays. Not chosen, the running mode is kept.
+
+An image is named by its `usr/lib/enigma.info`, `etc/image-version`,
+`.version` or `etc/os-release`. Its partition is read where it is mounted, else mounted
+read-only without its journal for that moment; its links are followed
+within it. A slot without an image cannot be chosen. `STARTUP` is read back
+after writing, and gets its old content when that failed. The restart is the
+system module's.
+
 ### Ready-made channel lists: the listupdate module
 What neutrino's plugin "Settings Updater" loads: github.com/horsti58/lua-data
 has a directory per orbital position (`19.2E/`) with `services.xml` and
@@ -1608,7 +1639,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
-                  listupdate, media, metadata, network, pip, player, recordings, system,
+                  listupdate, media, metadata, multiboot, network, pip, player, recordings, system,
                   storage, update, waiputv, weather
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
                   CA PMT, HTTP(S) GET (fetch), media and moving files (storage)

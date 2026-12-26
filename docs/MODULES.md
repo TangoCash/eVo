@@ -96,6 +96,7 @@ Rules:
 | `ait` | – | dvb | `hbbtv` | – (AIT section filter on the live demux); lib demux, psi, eit |
 | `metadata` | – | epg, recordings, media, storage | `tmdb`, `tvdb` | libcurl, jsoncpp (cache as JSON files); lib fetch, neutrino, storage |
 | `weather` | – | – | `weather` | libcurl (OpenWeatherMap / Open-Meteo); lib fetch, neutrino |
+| `multiboot` | – | – | `multiboot` (boxes with two boot slots or more) | – (STARTUP files on the boot partition) |
 | `network` | – | – | `network` | – (ifupdown files) |
 | `update` | – | system | `update` | libcurl (neutrino's update lists, evo-update .bin); lib fetch |
 | `cec` | – | system | `cec` | – (/dev/cec0, the kernel's CEC framework, else the HiSilicon driver's /dev/hdmi_cec; from libstb-hal's hdmi_cec.cpp, linux-uapi-cec.h) |
@@ -148,10 +149,11 @@ Astra 19.2E, OSCam), and what is still missing.
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
 | `tunershare` | boxes find each other (UDP broadcast heartbeat, 5 s, gone after 15 s), pairing by PIN (an API token of the other box), lending tuners (TS of the PIDs asked for over TCP, below everything the lending box does itself), using them through a virtual frontend behind the own tuners (live TV, recordings, PiP, softcam); vtuner data path checked on the hd51 | a test between two boxes; a box without virtual tuners (/dev/misc/vtuner*) only lends; recordings on a remote tuner end without data when its box takes it back; channel lists of the other box |
 | `theme` | seven themes (eVo, Glut, Nordlicht; Cupertino, Borg and Neutrino also with their own layout, Borg, Steampunk and Neutrino with their own fonts, Borg and Steampunk with ornaments; Neutrino after the box's NI neutrino), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS; Neutrino: no footer button hints in settings, no mini TV in the channel list) |
-| `help` | HELP explains the place the user is at (41 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
+| `help` | HELP explains the place the user is at (43 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | DSMCC object carousels (the applications run in evo-browser's HbbTV view, ARCHITECTURE.md) |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
+| `multiboot` | the images in the boot slots (names, versions, dates), starting another one, boxmode 1/12 on hd51, h7, bre2ze4k; rules and files as enigma2's MultiBoot.py and neutrino's plugin stb-startup | Vu+ boxes multibooting with enigma2's kexec; flashing or emptying a slot |
 | `network` | DHCP or static (ifupdown) | WLAN |
 | `update` | neutrino's update lists, the evo addon (`make evo-update`; adds the evo check to `start_neutrino` when missing), installs and restarts | – |
 
@@ -184,7 +186,8 @@ Astra 19.2E, OSCam), and what is still missing.
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `waipu_test` (tokens, stations, grid),
-`lists_test` (the repository of the ready-made lists), `meta_test` (title
+`lists_test` (the repository of the ready-made lists),
+`multiboot_test` (STARTUP files of the box families, boxmode, image names), `meta_test` (title
 matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting), `spectrum_test` (the bands of the decoded PCM) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
 channels, ready-made lists) and `routes_test` (from the sources: every API call of the
@@ -214,6 +217,7 @@ asks once at start and again on the `modules` event:
 | `tuners` | no tuner rows (`scan`: no scan row); with `iptv` also missing, "Empfang" is hidden |
 | `channel-lists` | section "Senderverwaltung" hidden |
 | `player` | section "Bild & Ton" hidden |
+| `multiboot` | no Multiboot row in System and in the restart menu |
 | `network` / `update` | no network / update rows in System |
 | `weather` | no weather on Home |
 | `favorites` | no Favoriten tile, no favourites row on Home |

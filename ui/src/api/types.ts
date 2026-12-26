@@ -450,6 +450,27 @@ export interface TunerShareBox {
 	tuners?: { tuner: number; name?: string; types?: TunerType[]; satellites: number[]; free: boolean; inUse: boolean }[];
 }
 
+/** the images in the box's boot slots (module multiboot): GET /api/multiboot */
+export interface MultibootStatus {
+	/** the running slot and the one that starts next, 0 = none of them */
+	current: number;
+	next: number;
+	/** boxmode of the running system and of the next start; hd51, h7, bre2ze4k */
+	mode?: string;
+	nextMode?: string;
+	slots: {
+		number: number;
+		/** no image in it */
+		empty: boolean;
+		name: string;
+		version: string;
+		/** when the image was built, "2026-12-10" */
+		date?: string;
+		/** boxmodes to choose from, empty: no choice */
+		modes: string[];
+	}[];
+}
+
 /** ready-made channel lists from the net (module listupdate): GET /api/listupdate */
 export interface ListUpdateStatus {
 	/** GitHub repository the lists come from */

@@ -32,6 +32,7 @@ import type {
 	TunerShareStatus,
 	WaipuStatus,
 	ListUpdateStatus,
+	MultibootStatus,
 	Playlist,
 	Recording,
 	ScanStatus,
@@ -473,6 +474,8 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['tunershare', 'Tuner-Sharing im Heimnetz', ['dvb'], ['channels'], ['tunershare']],
 	['waiputv', 'waipu.tv', ['player', 'channels'], ['dvb', 'epg', 'logos'], ['waiputv']],
 	['listupdate', 'Senderlisten aus dem Internet', ['channels'], [], ['list-update']],
+	['system', 'System (Standby, Ein/Aus, Uhrzeit)', [], [], ['standby', 'power']],
+	['multiboot', 'Multiboot (Image beim Start wählen)', [], [], ['multiboot']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -540,6 +543,19 @@ let playlists: Playlist[] = [
 ];
 
 /* ----------------------------------------------------------- tuner sharing */
+
+let multiboot: MultibootStatus = {
+	current: 3,
+	next: 3,
+	mode: '12',
+	nextMode: '12',
+	slots: [
+		{ number: 1, empty: false, name: 'TANGOS', version: 'rev20164', date: '2021-09-17', modes: ['1', '12'] },
+		{ number: 2, empty: false, name: 'openATV', version: '7.6', date: '2026-11-08', modes: ['1', '12'] },
+		{ number: 3, empty: false, name: 'NI', version: '2026.12.149', date: '2026-12-10', modes: ['1', '12'] },
+		{ number: 4, empty: true, name: '', version: '', modes: ['1', '12'] },
+	],
+};
 
 let listUpdate: ListUpdateStatus = {
 	source: 'horsti58/lua-data',
@@ -903,6 +919,11 @@ export function createMock(): Backend {
 		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
 		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
 
+		multiboot: () => delay(multiboot),
+		async selectSlot(slot, mode) {
+			multiboot = { ...multiboot, next: slot, nextMode: mode ?? multiboot.mode };
+			return delay(multiboot);
+		},
 		listUpdate: () => delay(listUpdate),
 		async setListUpdate({ positions, mode }) {
 			listUpdate = { ...listUpdate, mode: mode ?? listUpdate.mode, positions: listUpdate.positions.map((p) => (positions ? { ...p, selected: positions.includes(p.id) } : p)) };

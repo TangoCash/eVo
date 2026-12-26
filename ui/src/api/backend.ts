@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { ListUpdateStatus, AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
+import type { ListUpdateStatus, MultibootStatus, AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -85,6 +85,10 @@ export interface Backend {
 	/** ends what an HbbTV application played, the live picture whole again (module player) */
 	hbbtvStop(): Promise<void>;
 
+	// boot slots (module multiboot)
+	multiboot(): Promise<MultibootStatus>;
+	/** what starts next; the restart itself is system('reboot') */
+	selectSlot(slot: number, mode?: string): Promise<MultibootStatus>;
 	// ready-made channel lists (module listupdate)
 	listUpdate(): Promise<ListUpdateStatus>;
 	setListUpdate(change: { positions?: string[]; mode?: ListUpdateStatus['mode'] }): Promise<ListUpdateStatus>;

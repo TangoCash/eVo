@@ -50,6 +50,7 @@ Module anbieten.
 - Bildformat bis 2160p, automatische Bildrate, Bild- und Toneinstellungen
 - HDMI-CEC, Frontdisplay, Netzwerk, Updates
 - TV-Programm, Logos und Filminfos auf Wunsch gemeinsam auf Festplatte oder USB
+- Multiboot: anderes Image starten, Boxmode 1/12; Kachel für Neustart und Wechsel zu neutrino
 - übernimmt Sender und Einstellungen von neutrino, Wechsel zurück zu neutrino
 
 **Weboberfläche**
@@ -116,6 +117,7 @@ feature is a module; the interface shows what the installed modules offer.
 - video mode up to 2160p, automatic frame rate, picture and sound settings
 - HDMI-CEC, front display, network setup, updates
 - guide, logos and film info together on a hard disk or USB stick if wanted
+- multiboot: start another image, boxmode 1/12; a tile for restarts and switching to neutrino
 - takes over neutrino's channels and settings, switches back to neutrino
 
 **Web interface**

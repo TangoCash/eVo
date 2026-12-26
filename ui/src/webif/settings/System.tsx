@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { NetworkConfig, SystemInfo, SystemSettings } from '../../api/types';
 import { setLang, t } from '../../lib/i18n';
+import { bootMode, hasModes, imageName, modeOptions, slotHint, slotName } from '../../lib/multiboot';
 import { OTHER_DIR, storageHint, storageOptions } from '../../lib/storage';
 import { Card, Field, Loading, SelectField, TextField, ToggleField, useLoad, useSettingsObj, type SP } from './common';
 
@@ -73,7 +74,47 @@ export function SystemSection(p: SP) {
 					</button>
 				</div>
 			</Card>
+			{has('multiboot') && <MultibootCard {...p} />}
 		</>
+	);
+}
+
+/** the images in the boot slots (screens/settings/Multiboot.tsx) */
+function MultibootCard({ api, notify, fail }: SP) {
+	const st = useLoad(() => api.multiboot(), [api]);
+	const [chosen, setChosen] = useState<string | null>(null);
+	const b = st.data;
+	if (!b) return <Card title="Multiboot">{<Loading data={b} />}</Card>;
+	const start = (s: (typeof b.slots)[number]) => {
+		const mode = s.modes.length ? bootMode(b, chosen) : undefined;
+		if (!confirm(`${t('{image} starten?', { image: imageName(s) })} ${t('Der Receiver startet neu mit Slot {n}.', { n: s.number })}${mode ? ` Boxmode ${mode}.` : ''} ${t('Laufende Aufnahmen werden beendet.')}`)) return;
+		api.selectSlot(s.number, mode)
+			.then((x) => {
+				st.set(x);
+				return api.system('reboot');
+			})
+			.then(() => notify(t('{image} startet', { image: imageName(s) })))
+			.catch(fail);
+	};
+	return (
+		<Card title="Multiboot">
+			<ul className="wi-set-list">
+				{b.slots.map((s) => (
+					<li key={s.number}>
+						<span className="grow">
+							{slotName(s)}
+							<br />
+							<small className="dim">{slotHint(s)}</small>
+						</span>
+						{s.number === b.current ? <span className="wi-badge ok">{t('läuft')}</span> : s.number === b.next && <span className="wi-badge">{t('nächster Start')}</span>}
+						<button className="small" disabled={s.empty} onClick={() => start(s)}>
+							{t('Starten …')}
+						</button>
+					</li>
+				))}
+			</ul>
+			{hasModes(b) && <SelectField label="Boxmode" hint={t('gilt für den nächsten Start; jetzt läuft {mode}', { mode: b.mode ?? '–' })} value={bootMode(b, chosen)} options={modeOptions()} onChange={setChosen} />}
+		</Card>
 	);
 }
 

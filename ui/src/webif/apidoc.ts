@@ -422,6 +422,19 @@ export const ROUTES: Record<string, RouteDoc> = {
 		answer: '204; 404 no file, 415 not playable',
 	},
 
+	/* -------------------------------------------------------- multiboot */
+	'GET /api/multiboot': {
+		summary: 'The images in the box\'s boot slots, the running one and the next.',
+		answer: 'MultibootStatus {current, next, mode?, nextMode?, slots [{number, empty, name, version, date?, modes}]}',
+		note: 'current, next: slot number, 0 = none of them. mode: boxmode of the running system, nextMode of the next start (hd51, h7, bre2ze4k). modes: boxmodes to choose from, empty without a choice.',
+	},
+	'POST /api/multiboot/select': {
+		summary: 'Choose the slot that starts next (writes STARTUP on the boot partition).',
+		body: { slot: 'number, required', mode: '"1" | "12", optional: boxmode; without it the running one' },
+		answer: 'MultibootStatus; 400 bad-value, 404 no-slot, 409 empty (no image in it), 500 io, no-boot-partition',
+		note: 'Does not restart: POST /api/system/reboot. A STARTUP file made for the boxmode is taken as it is, else the slot\'s line is changed for it, as enigma2 and neutrino do.',
+	},
+
 	/* ------------------------------------------------------- listupdate */
 	'GET /api/listupdate': {
 		summary: 'Ready-made channel lists per satellite from the net: what there is, chosen and installed.',
@@ -953,6 +966,7 @@ export const GROUPS: Record<string, string> = {
 	media: 'Media files',
 	pip: 'Picture in picture',
 	listupdate: 'Channel lists from the net',
+	multiboot: 'Multiboot',
 	waiputv: 'waipu.tv',
 	tunershare: 'Tuner sharing',
 	iptv: 'IPTV',

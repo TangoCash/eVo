@@ -1,28 +1,19 @@
 /* System: language, operation, network, updates, power. */
 import { useState } from 'react';
-import { ArrowLeftRight, CloudDownload, Globe2, Hash, Info as InfoIcon, Moon, Network, Power, PowerOff, QrCode, RefreshCw, RotateCcw, Timer, Wifi } from 'lucide-react';
+import { ArrowLeftRight, CloudDownload, Layers, Globe2, Hash, Info as InfoIcon, Moon, Network, Power, PowerOff, QrCode, RefreshCw, RotateCcw, Timer, Wifi } from 'lucide-react';
 import type { NetworkConfig, SystemSettings } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { useAsync } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
+import { POWER, type PowerAction } from '../../lib/power';
 import { Button, Row, Select, TextField, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { Badge, Spinner } from '../../components/display';
 import { Confirm, Dialog } from '../../components/Dialog';
 import { SGroup, SectionLoad, useSettings } from './common';
 import { StorageGroup } from './Storage';
+import { MultibootDialog } from './Multiboot';
 import { PhoneQr } from '../../components/PhoneQr';
-
-type PowerAction = 'reboot' | 'restart-ui' | 'standby' | 'shutdown' | 'neutrino' | 'update';
-
-const POWER: Record<PowerAction, { title: string; text: string; confirm: string; done: string }> = {
-	standby: { title: 'In Standby schalten?', text: 'Laufende Aufnahmen gehen weiter.', confirm: 'Standby', done: 'Standby' },
-	'restart-ui': { title: 'Oberfläche neu starten?', text: 'evod und die Oberfläche starten neu, Aufnahmen laufen weiter.', confirm: 'Neu starten', done: 'Oberfläche startet neu' },
-	reboot: { title: 'Receiver neu starten?', text: 'Laufende Aufnahmen werden beendet.', confirm: 'Neu starten', done: 'Receiver startet neu' },
-	neutrino: { title: 'Zu Neutrino wechseln?', text: 'evo wird beendet, der Receiver startet ab jetzt Neutrino.', confirm: 'Wechseln', done: 'Neutrino startet' },
-	shutdown: { title: 'Receiver ausschalten?', text: 'Laufende Aufnahmen werden beendet, Timer starten ihn nicht mehr.', confirm: 'Ausschalten', done: 'Receiver wird ausgeschaltet' },
-	update: { title: 'Update installieren?', text: 'Der Receiver startet danach neu.', confirm: 'Installieren', done: 'Update wird installiert' },
-};
 
 export function SystemSettingsSection() {
 	const app = useApp();
@@ -38,6 +29,7 @@ export function SystemSettingsSection() {
 	const info = useAsync(() => app.api.systemInfo(), [app.api]);
 	const [netOpen, setNetOpen] = useState(false);
 	const [phoneOpen, setPhoneOpen] = useState(false);
+	const [bootOpen, setBootOpen] = useState(false);
 	const [ask, setAsk] = useState<PowerAction | null>(null);
 	const update = info.data?.update;
 
@@ -100,12 +92,14 @@ export function SystemSettingsSection() {
 				<Row id="sys-standby" icon={Moon} label="Standby" onOk={() => setAsk('standby')} />
 				<Row id="sys-restart-ui" icon={RotateCcw} label={t('Oberfläche neu starten')} onOk={() => setAsk('restart-ui')} />
 				<Row id="sys-reboot" icon={RefreshCw} label={t('Receiver neu starten')} onOk={() => setAsk('reboot')} />
+				{app.has('multiboot') && <Row id="sys-multiboot" icon={Layers} label="Multiboot" hint={t('ein anderes Image starten')} chevron onOk={() => setBootOpen(true)} />}
 				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} hint={t('evo startet wieder, wenn /var/etc/.evo angelegt wird')} onOk={() => setAsk('neutrino')} />}
 				<Row id="sys-shutdown" icon={PowerOff} label={t('Ausschalten')} onOk={() => setAsk('shutdown')} />
 			</SGroup>
 
 			{netOpen && <NetworkSettings onClose={() => setNetOpen(false)} />}
 			{phoneOpen && <PhoneQr onClose={() => setPhoneOpen(false)} />}
+			{bootOpen && <MultibootDialog onClose={() => setBootOpen(false)} />}
 			{ask && <Confirm title={t(POWER[ask].title)} text={t(POWER[ask].text)} confirm={t(POWER[ask].confirm)} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
 		</Group>
 	);

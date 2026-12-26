@@ -406,6 +406,21 @@ const en: Record<string, string> = {
 	'Stand {date}': 'as of {date}',
 	'Auswählen …': 'Choose …',
 	'nur die der gewählten Satelliten; sonst werden neue ergänzt. Favoriten und eigene Listen bleiben': 'only those of the chosen satellites; otherwise new ones are added. Favourites and your own lists stay',
+
+	// Multiboot.tsx, PowerMenu.tsx, lib/multiboot.ts, the home tile
+	'und Multiboot': 'and multiboot',
+	'des Receivers': 'of the receiver',
+	'ein anderes Image starten': 'start another image',
+	'kein Image': 'no image',
+	'unbekanntes Image': 'unknown image',
+	'1 – ohne Bild im Bild': '1 – without picture in picture',
+	'12 – mit Bild im Bild': '12 – with picture in picture',
+	'nächster Start': 'next start',
+	'gilt für den nächsten Start; jetzt läuft {mode}': 'for the next start; {mode} is running now',
+	'{image} startet': '{image} starts',
+	'{image} starten?': 'Start {image}?',
+	'Der Receiver startet neu mit Slot {n}.': 'The receiver restarts with slot {n}.',
+	'Starten …': 'Start …',
 };
 
 export default en;

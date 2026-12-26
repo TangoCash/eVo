@@ -620,6 +620,10 @@ html[data-theme='cupertino'] [data-nav-id='tile-favorites'] {
 	--plate: linear-gradient(180deg, #ff6482 0%, #d30f45 100%);
 }
 
+html[data-theme='cupertino'] [data-nav-id='tile-power'] {
+	--plate: linear-gradient(180deg, #5bd778 0%, #248a3d 100%);
+}
+
 html[data-theme='cupertino'] .fcard {
 	background: var(--c-surface-1);
 	box-shadow: none;
@@ -963,6 +967,10 @@ html[data-theme='steampunk'] [data-nav-id='tile-media'] {
 }
 html[data-theme='steampunk'] [data-nav-id='tile-favorites'] {
 	--plate: linear-gradient(180deg, #4a1f2a 0%, #2a1016 100%);
+}
+
+html[data-theme='steampunk'] [data-nav-id='tile-power'] {
+	--plate: linear-gradient(180deg, #2c3a1f 0%, #171f10 100%);
 }
 
 /* focused: the plate turns to polished brass */

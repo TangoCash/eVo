@@ -1,6 +1,6 @@
 /* Home: live preview, what is on, quick access, favourites. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, Clapperboard, Disc3, Globe, Heart, Play, Settings as SettingsIcon, Tv } from 'lucide-react';
+import { CalendarDays, Clapperboard, Disc3, Globe, Heart, Play, RefreshCw, Settings as SettingsIcon, Tv } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Channel, NowNext } from '../api/types';
 import { useApp, type Screen } from '../lib/store';
@@ -11,6 +11,7 @@ import { hhmm, progress, remaining } from '../lib/format';
 import { useNow } from '../lib/hooks';
 import { t } from '../lib/i18n';
 import { PhoneQr } from '../components/PhoneQr';
+import { PowerMenu } from '../components/PowerMenu';
 import './Home.css';
 
 interface Tile {
@@ -18,7 +19,7 @@ interface Tile {
 	label: string;
 	hint: string;
 	icon: LucideIcon;
-	to: Screen | 'tv' | 'iptv';
+	to: Screen | 'tv' | 'iptv' | 'power';
 	/** shown when a running module offers one of these (docs/MODULES.md) */
 	needs?: string[];
 }
@@ -31,6 +32,7 @@ const TILES: Tile[] = [
 	{ id: 'media', label: 'Mediathek', hint: 'Filme & Musik', icon: Clapperboard, to: { name: 'recordings', tab: 'media' }, needs: ['media'] },
 	{ id: 'favorites', label: 'Favoriten', hint: 'verwalten', icon: Heart, to: { name: 'favorites' }, needs: ['favorites'] },
 	{ id: 'settings', label: 'Einstellungen', hint: 'System', icon: SettingsIcon, to: { name: 'settings' } },
+	{ id: 'power', label: 'Neustart', hint: 'und Multiboot', icon: RefreshCw, to: 'power', needs: ['power'] },
 ];
 
 export function Home() {
@@ -65,6 +67,7 @@ export function Home() {
 
 	// TEXT: the QR code of the phone remote (web interface)
 	const [qr, setQr] = useState(false);
+	const [power, setPower] = useState(false);
 	useActions((e) => {
 		if (e.action === 'back' || e.action === 'exit') {
 			app.toTv();
@@ -76,7 +79,7 @@ export function Home() {
 		}
 	});
 
-	const open = (to: Tile['to']) => (to === 'tv' ? app.toTv() : to === 'iptv' ? app.toTv('iptv') : app.go(to));
+	const open = (to: Tile['to']) => (to === 'tv' ? app.toTv() : to === 'iptv' ? app.toTv('iptv') : to === 'power' ? setPower(true) : app.go(to));
 	const ch = current?.channel;
 	const now = nowNext?.now;
 	const next = nowNext?.next;
@@ -146,7 +149,7 @@ export function Home() {
 					<Nav key={tile.id} id={`tile-${tile.id}`} className="tile" onOk={() => open(tile.to)}>
 						<tile.icon className="tile__icon" strokeWidth={1.6} />
 						<span className="tile__label">{t(tile.label)}</span>
-						<span className="tile__hint">{t(tile.hint)}</span>
+						<span className="tile__hint">{t(tile.id === 'power' && !app.has('multiboot') ? 'des Receivers' : tile.hint)}</span>
 					</Nav>
 				))}
 			</Group>
@@ -171,6 +174,7 @@ export function Home() {
 					</Group>
 				</section>
 			)}
+			{power && <PowerMenu onClose={() => setPower(false)} />}
 			{qr && <PhoneQr onClose={() => setQr(false)} />}
 		</Layer>
 	);
