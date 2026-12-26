@@ -862,7 +862,7 @@
 			},
 			"home": {
 				"title": "Startseite",
-				"text": "Oben das laufende Programm in der Vorschau, darunter alle Bereiche und die Favoriten. Die Kachel »Neustart« führt zu den Neustarts, zum Wechsel zu Neutrino und zu Multiboot.",
+				"text": "Oben das laufende Programm in der Vorschau, darunter alle Bereiche und die Favoriten. Die Kachel »Ein/Aus« führt zu Standby, Neustart, Multiboot, dem Wechsel zu Neutrino und zum Ausschalten.",
 				"keys": [
 					{
 						"keys": [
@@ -909,8 +909,8 @@
 				]
 			},
 			"home/power": {
-				"title": "Neustart",
-				"text": "Oberfläche oder Receiver neu starten, zu Neutrino wechseln oder ein anderes Image starten (Multiboot). Vor jeder Aktion fragt evo nach. Angeboten wird nur, was die Box kann.",
+				"title": "Ein/Aus",
+				"text": "Standby, die Oberfläche oder den Receiver neu starten, ein anderes Image starten (Multiboot), zu Neutrino wechseln oder ausschalten. Vor jeder Aktion fragt evo nach. Angeboten wird nur, was die Box kann.",
 				"keys": [
 					{
 						"keys": [
@@ -3602,7 +3602,7 @@
 			},
 			"home": {
 				"title": "home screen",
-				"text": "The current programme in the preview at the top, below it all areas and the favourites. The tile “Reboot” leads to the restarts, the switch to Neutrino and multiboot.",
+				"text": "The current programme in the preview at the top, below it all areas and the favourites. The tile “Power” leads to standby, the restarts, multiboot, the switch to Neutrino and switching off.",
 				"keys": [
 					{
 						"keys": [
@@ -3649,8 +3649,8 @@
 				]
 			},
 			"home/power": {
-				"title": "Reboot",
-				"text": "Restart the interface or the receiver, switch to Neutrino or start another image (multiboot). evo asks before each action. Only what the box can do is offered.",
+				"title": "Power",
+				"text": "Standby, restart the interface or the receiver, start another image (multiboot), switch to Neutrino or switch off. evo asks before each action. Only what the box can do is offered.",
 				"keys": [
 					{
 						"keys": [

@@ -419,7 +419,7 @@ const en: Record<string, string> = {
 	'nur die der gewählten Satelliten; sonst werden neue ergänzt. Favoriten und eigene Listen bleiben': 'only those of the chosen satellites; otherwise new ones are added. Favourites and your own lists stay',
 
 	// Multiboot.tsx, PowerMenu.tsx, lib/multiboot.ts, the home tile
-	'und Multiboot': 'and multiboot',
+	'Neustart, Multiboot': 'restart, multiboot',
 	'des Receivers': 'of the receiver',
 	'ein anderes Image starten': 'start another image',
 	'kein Image': 'no image',

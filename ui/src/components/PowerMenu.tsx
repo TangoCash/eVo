@@ -1,7 +1,7 @@
-/* The home screen's tile "Neustart": the restarts, the switch to neutrino and
- * multiboot in one place, as in Settings → System → Ein/Aus. */
+/* The home screen's tile "Ein/Aus": standby, the restarts, multiboot, the switch
+ * to neutrino and off, as in Settings → System → Ein/Aus. */
 import { useState } from 'react';
-import { ArrowLeftRight, Layers, RefreshCw, RotateCcw } from 'lucide-react';
+import { ArrowLeftRight, Layers, Moon, PowerOff, RefreshCw, RotateCcw } from 'lucide-react';
 import { useApp } from '../lib/store';
 import { useAsync } from '../lib/hooks';
 import { t } from '../lib/i18n';
@@ -31,7 +31,7 @@ export function PowerMenu({ onClose }: { onClose: () => void }) {
 
 	return (
 		<Dialog
-			title={t('Neustart')}
+			title={t('Ein/Aus')}
 			help="home/power"
 			onClose={onClose}
 			footer={
@@ -41,12 +41,14 @@ export function PowerMenu({ onClose }: { onClose: () => void }) {
 			}
 		>
 			<Group id="pm-rows" className="sdialog">
-				<Row id="pm-restart-ui" icon={RotateCcw} label={t('Oberfläche neu starten')} autoFocus onOk={() => setAsk('restart-ui')} />
+				<Row id="pm-standby" icon={Moon} label="Standby" autoFocus onOk={() => setAsk('standby')} />
+				<Row id="pm-restart-ui" icon={RotateCcw} label={t('Oberfläche neu starten')} onOk={() => setAsk('restart-ui')} />
 				<Row id="pm-reboot" icon={RefreshCw} label={t('Receiver neu starten')} onOk={() => setAsk('reboot')} />
-				{info.data?.canSwitch && <Row id="pm-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} onOk={() => setAsk('neutrino')} />}
 				{app.has('multiboot') && <Row id="pm-multiboot" icon={Layers} label="Multiboot" hint={t('ein anderes Image starten')} chevron onOk={() => setBoot(true)} />}
+				{info.data?.canSwitch && <Row id="pm-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} onOk={() => setAsk('neutrino')} />}
+				<Row id="pm-shutdown" icon={PowerOff} label={t('Ausschalten')} onOk={() => setAsk('shutdown')} />
 			</Group>
-			{ask && <Confirm title={t(POWER[ask].title)} text={t(POWER[ask].text)} confirm={t(POWER[ask].confirm)} danger={ask === 'reboot'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
+			{ask && <Confirm title={t(POWER[ask].title)} text={t(POWER[ask].text)} confirm={t(POWER[ask].confirm)} danger={ask === 'reboot' || ask === 'shutdown'} onCancel={() => setAsk(null)} onConfirm={() => power(ask)} />}
 			{boot && <MultibootDialog onClose={() => setBoot(false)} />}
 		</Dialog>
 	);

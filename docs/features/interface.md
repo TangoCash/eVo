@@ -8,8 +8,8 @@ restarted without touching live TV or a recording.
 
 - **Home**: live preview, what runs now, tiles for Live-TV, IPTV,
   TV-Programm, Aufnahmen, Mediathek, Favoriten, Einstellungen (only those
-  the modules offer) and Neustart (restarts, switch to neutrino,
-  multiboot), favourites, weather.
+  the modules offer) and Ein/Aus (standby, restarts, multiboot,
+  switch to neutrino, off), favourites, weather.
 - **Live TV**: the picture, with overlays that come and go: infobar,
   channel list, playback bar, quick menu, spectrum.
 - **Channel list**: lists on the left, channels in the middle, the

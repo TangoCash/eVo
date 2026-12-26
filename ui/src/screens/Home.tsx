@@ -1,6 +1,6 @@
 /* Home: live preview, what is on, quick access, favourites. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, Clapperboard, Disc3, Globe, Heart, Play, RefreshCw, Settings as SettingsIcon, Tv } from 'lucide-react';
+import { CalendarDays, Clapperboard, Disc3, Globe, Heart, Play, Power, Settings as SettingsIcon, Tv } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Channel, NowNext } from '../api/types';
 import { useApp, type Screen } from '../lib/store';
@@ -32,7 +32,7 @@ const TILES: Tile[] = [
 	{ id: 'media', label: 'Mediathek', hint: 'Filme & Musik', icon: Clapperboard, to: { name: 'recordings', tab: 'media' }, needs: ['media'] },
 	{ id: 'favorites', label: 'Favoriten', hint: 'verwalten', icon: Heart, to: { name: 'favorites' }, needs: ['favorites'] },
 	{ id: 'settings', label: 'Einstellungen', hint: 'System', icon: SettingsIcon, to: { name: 'settings' } },
-	{ id: 'power', label: 'Neustart', hint: 'und Multiboot', icon: RefreshCw, to: 'power', needs: ['power'] },
+	{ id: 'power', label: 'Ein/Aus', hint: 'Neustart, Multiboot', icon: Power, to: 'power', needs: ['power'] },
 ];
 
 export function Home() {
