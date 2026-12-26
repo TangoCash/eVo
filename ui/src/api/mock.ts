@@ -919,6 +919,8 @@ export function createMock(): Backend {
 		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
 		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
 
+		frontpanel: () => delay({ kind: 'text' as const }),
+		frontpanelShow: () => delay(undefined),
 		multiboot: () => delay(multiboot),
 		async selectSlot(slot, mode) {
 			multiboot = { ...multiboot, next: slot, nextMode: mode ?? multiboot.mode };

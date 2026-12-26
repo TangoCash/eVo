@@ -805,14 +805,20 @@ export const ROUTES: Record<string, RouteDoc> = {
 	/* ------------------------------------------------------- frontpanel */
 	'GET /api/settings/frontpanel': {
 		summary: 'Front panel display settings.',
-		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), mode, brightness, standbyBrightness }',
+		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), text (text: what it shows now), mode, brightness, standbyBrightness }',
 	},
 	'PUT /api/settings/frontpanel': {
 		summary: 'Change front panel settings; fields left out stay.',
 		body: { mode: '"name" | "number" | "clock", optional', brightness: 'number 0-15, optional', standbyBrightness: 'number 0-15, optional' },
-		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), mode, brightness, standbyBrightness }',
+		answer: '{ model, kind: "text" | "color", width (characters or pixels), height (color), text (text: what it shows now), mode, brightness, standbyBrightness }',
 	},
 
+	'POST /api/frontpanel/show': {
+		summary: 'What a text display shows: the clock or the channel.',
+		body: { what: '"clock" | "channel", required' },
+		answer: '{}; 400 bad-value',
+		note: 'From the TV interface: the clock after 5 s of live TV without a key (not in a menu), the channel on the next one. A long name is shown to its end first; a zap or the volume brings the channel back. No effect on a colour display.',
+	},
 	'GET /api/frontpanel/image': {
 		summary: 'What a colour front display shows, as a PNG.',
 		answer: 'image/png; 404 on a text display',

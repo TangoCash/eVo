@@ -9,6 +9,7 @@ import { Button } from './components/controls';
 import { Layer, Nav } from './components/Nav';
 import { hhmm } from './lib/format';
 import { useNow } from './lib/hooks';
+import { useFrontClock } from './lib/frontClock';
 import { LiveTV } from './screens/LiveTV';
 import { Home } from './screens/Home';
 import { Guide } from './screens/Guide';
@@ -43,6 +44,7 @@ function LangShell() {
 function Shell() {
 	const app = useApp();
 	useSplashOut(app.current !== null);
+	useFrontClock(app.api, app.has('frontpanel') && !app.hbbtv);
 	const { screen } = app;
 	const [standby, setStandby] = useState(false);
 	const [help, setHelp] = useState<string | null>(null);

@@ -1,13 +1,16 @@
 // The frontpanel module: the box's front display, one of two kinds:
-//   text    hd51 and its kin: /dev/dbox/oled0, a line of 16 characters the
-//           driver scrolls when longer, /proc/stb/lcd: brightness and
-//           symbols, as neutrino's simple_display.cpp drives it
+//   text    hd51: /dev/dbox/oled0, a line of 16 characters, a longer text
+//           runs to its end and back (line.h); hd60, hd61, h7, bre2ze4k and
+//           the small Edision boxes: four digits. /proc/stb/lcd: brightness
+//           and symbols, as neutrino's simple_display.cpp drives it
 //   colour  Vu+ 4K, AXAS E4HD 4K Ultra, Protek 4K: a picture of its own
 //           (lcd.h): logo, clock, channel, the programme with its progress
 //           and the next one
 //
-// Text: shows the channel (name or number) after a zap, the volume for a few
-// seconds, the clock in standby or when set so; sets the TV, mute and
+// Text: shows the channel (name or number; digits: the number) after a zap,
+// the clock when the interface says so (no key for 5 seconds: POST
+// /frontpanel/show), in standby or when set so, the volume for a few seconds.
+// The keys go to the browser alone (it grabs the input devices). Sets the TV, mute and
 // scrambled symbols; a brightness for operation and one for standby (0–15,
 // as neutrino: 255/15 per step). Listens to the events "zap", "volume",
 // "standby" and "playback"; the colour display asks the services "epg" and
@@ -15,11 +18,12 @@
 //
 // Settings (frontpanel.json): mode "name" | "number" | "clock",
 // brightness, standbyBrightness. API: GET|PUT /settings/frontpanel,
-// GET /frontpanel/image (colour: what it shows, PNG).
+// POST /frontpanel/show {what}, GET /frontpanel/image (colour: what it shows, PNG).
 #include "module.h"
 #include "evo/services/epg.h"
 #include "evo/services/playback.h"
 #include "lcd.h"
+#include "line.h"
 
 #include <algorithm>
 #include <atomic>
@@ -134,6 +138,9 @@ public:
 		tokens_[0] = ctx.events().subscribe("zap", [this](const Json::Value &e) {
 			const Json::Value &c = e["current"]["channel"];
 			std::lock_guard<std::mutex> l(m_);
+			// "zap" also tells of a change on the same channel (scrambled)
+			if (channelId_ != c.get("id", "").asString())
+				clockWanted_ = false;
 			channelId_ = c.get("id", "").asString();
 			channelLogo_ = c.get("logo", "").asString();
 			channelName_ = c.get("name", "").asString();
@@ -148,14 +155,19 @@ public:
 			std::lock_guard<std::mutex> l(m_);
 			muted_ = e.get("muted", false).asBool();
 			volume_ = e.get("volume", 0).asInt();
-			temp_ = muted_ ? "Ton aus" : "Lautst. " + std::to_string(e.get("volume", 0).asInt());
-			tempUntil_ = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+			if (width_ < 8)
+				temp_ = muted_ ? "mute" : evo::frontpanel::digits(volume_, width_);
+			else
+				temp_ = muted_ ? "Ton aus" : "Lautst. " + std::to_string(volume_);
+			clockWanted_ = false;
+			tempUntil_ = Clock::now() + std::chrono::seconds(3);
 			changed_ = true;
 			cv_.notify_all();
 		});
 		tokens_[2] = ctx.events().subscribe("standby", [this](const Json::Value &e) {
 			std::lock_guard<std::mutex> l(m_);
 			standby_ = e.get("on", false).asBool(); // the system module: {on}
+			clockWanted_ = false;
 			temp_.clear();
 			changed_ = true;
 			cv_.notify_all();
@@ -168,6 +180,16 @@ public:
 		});
 
 		color_ = color_ || lcd_.open(device_);
+		if (!color_) {
+			for (const char *m : {"hd60", "hd61", "h7", "bre2ze4k", "osmini4k", "osmio4k"})
+				if (model_ == m)
+					width_ = 4;
+			colon_ = model_ != "hd61";
+			// the driver runs a text in one direction only: the module does it
+			driverScroll_ = readLine(kDriverScroll);
+			if (!driverScroll_.empty())
+				procPut(kDriverScroll, "0");
+		}
 		guide_ = ctx.services().get<evo::services::Guide>("epg");
 		playback_ = ctx.services().get<evo::services::Playback>("playback");
 		routes(ctx.http());
@@ -180,7 +202,7 @@ public:
 		running_ = true;
 		worker_ = std::thread([this] { run(); });
 		ctx.log().info("Display " + (model_.empty() ? std::string("?") : model_) + ", " +
-			       (color_ ? std::to_string(lcd_.width()) + "x" + std::to_string(lcd_.height()) : std::to_string(width()) + " Zeichen"));
+			       (color_ ? std::to_string(lcd_.width()) + "x" + std::to_string(lcd_.height()) : std::to_string(width_) + " Zeichen"));
 		return true;
 	}
 
@@ -200,14 +222,17 @@ public:
 			symbol(s, false);
 		if (color_)
 			drawIdle(clock(), true);
-		else
-			write(clock());
+		else {
+			write(clockLine());
+			if (!driverScroll_.empty())
+				procPut(kDriverScroll, driverScroll_);
+		}
 		ctx_ = nullptr;
 	}
 
 private:
-	/** characters of the display: the hd51 family shows 16 */
-	int width() const { return 16; }
+	using Clock = std::chrono::steady_clock;
+	static constexpr const char *kDriverScroll = "/proc/stb/lcd/scroll_repeats";
 
 	int setting(const char *key, int def)
 	{
@@ -230,20 +255,48 @@ private:
 		return b;
 	}
 
+	/** the clock as the text display shows it */
+	std::string clockLine() const
+	{
+		const std::string t = clock();
+		return evo::frontpanel::clockLine(atoi(t.c_str()), atoi(t.c_str() + 3), width_, colon_);
+	}
+
 	/** the text to show now (under m_) */
 	std::string text()
 	{
+		const Clock::time_point now = Clock::now();
 		if (!temp_.empty()) {
-			if (std::chrono::steady_clock::now() < tempUntil_)
+			if (now < tempUntil_)
 				return temp_;
 			temp_.clear();
 		}
-		std::string mode = setting("mode", "name");
-		if (standby_ || mode == "clock" || channelName_.empty())
-			return clock();
-		if (mode == "number" && channelNumber_ > 0)
-			return std::to_string(channelNumber_);
-		return channelName_;
+		if (color_) // draws a picture of its own
+			return "";
+		const std::string mode = setting("mode", "name");
+		std::string label = channelName_;
+		if (width_ < 8)
+			label = channelNumber_ > 0 ? evo::frontpanel::digits(channelNumber_, width_) : "";
+		else if (mode == "number" && channelNumber_ > 0)
+			label = std::to_string(channelNumber_);
+		if (standby_ || mode == "clock" || label.empty()) {
+			clockOn_ = true;
+			return clockLine();
+		}
+		if (clockWanted_ && clockOn_)
+			return clockLine();
+		if (clockOn_ || label != label_) {
+			clockOn_ = false;
+			label_ = label;
+			labelSince_ = now;
+		}
+		const int64_t ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - labelSince_).count();
+		// a long name is shown to its end first
+		if (clockWanted_ && ms >= evo::frontpanel::seenAfter(label, width_)) {
+			clockOn_ = true;
+			return clockLine();
+		}
+		return evo::frontpanel::window(label, width_, ms);
 	}
 
 	/* ------------------------------------------------- colour display */
@@ -419,7 +472,9 @@ private:
 		int lastBrightness = -1;
 		std::unique_lock<std::mutex> l(m_);
 		while (running_) {
-			cv_.wait_for(l, std::chrono::seconds(1));
+			// a running text: a look at every step
+			const bool runs = !color_ && !clockOn_ && evo::frontpanel::hidden(label_, width_) > 0;
+			cv_.wait_for(l, std::chrono::milliseconds(runs ? evo::frontpanel::kStepMs / 2 : 1000), [this] { return changed_ || !running_; });
 			if (!running_)
 				break;
 			std::string t = text();
@@ -439,7 +494,7 @@ private:
 			s.logo = channelLogo_;
 			changed_ = false;
 			l.unlock();
-			// only when it changed: writing again starts the scrolling anew
+			// only when it changed
 			if (color_)
 				draw(s);
 			else if (t != shown_)
@@ -463,6 +518,7 @@ private:
 		ssize_t n = ::write(fd, t.data(), t.size());
 		(void)n;
 		::close(fd);
+		std::lock_guard<std::mutex> l(shownM_);
 		shown_ = t;
 	}
 
@@ -495,6 +551,16 @@ private:
 				r.raw = lcd_.png();
 			return r.raw.empty() ? Response::error(404, "no-image", "Das Display zeigt nur Text") : r;
 		});
+		http.add("POST", "/frontpanel/show", [this](const Request &r) {
+			const std::string what = r.body.isObject() && r.body["what"].isString() ? r.body["what"].asString() : "";
+			if (what != "clock" && what != "channel")
+				return Response::error(400, "bad-value", "what: clock | channel");
+			std::lock_guard<std::mutex> l(m_);
+			clockWanted_ = what == "clock";
+			changed_ = true;
+			cv_.notify_all();
+			return Response::json(Json::Value(Json::objectValue));
+		});
 		http.add("GET", "/settings/frontpanel", [this](const Request &) { return Response::json(settingsJson()); });
 		http.add("PUT", "/settings/frontpanel", [this](const Request &r) {
 			{
@@ -522,9 +588,13 @@ private:
 		Json::Value j;
 		j["model"] = model_;
 		j["kind"] = color_ ? "color" : "text";
-		j["width"] = color_ ? lcd_.width() : width();
+		j["width"] = color_ ? lcd_.width() : width_;
 		if (color_)
 			j["height"] = lcd_.height();
+		else {
+			std::lock_guard<std::mutex> t(shownM_);
+			j["text"] = shown_;
+		}
 		j["mode"] = settings_.get("mode", "name").asString();
 		j["brightness"] = settings_.get("brightness", 10).asInt();
 		j["standbyBrightness"] = settings_.get("standbyBrightness", 3).asInt();
@@ -558,9 +628,21 @@ private:
 	bool radio_ = false, scrambled_ = false, muted_ = false, standby_ = false;
 	std::string temp_;
 	std::chrono::steady_clock::time_point tempUntil_;
+	/** the interface asked for the clock; until a zap, the volume or its next word */
+	bool clockWanted_ = false;
+	/** text: the name or number shown, since when, or the clock in its place */
+	std::string label_;
+	Clock::time_point labelSince_;
+	bool clockOn_ = false;
 	std::thread worker_;
 
-	// the display as written, worker thread only
+	// text display, set at the start
+	int width_ = 16;
+	bool colon_ = true;
+	std::string driverScroll_;
+
+	// the display as written: by the worker, read by it and GET /settings/frontpanel
+	std::mutex shownM_;
 	std::string shown_;
 	std::map<std::string, bool> symbols_;
 };

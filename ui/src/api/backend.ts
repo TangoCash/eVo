@@ -85,6 +85,10 @@ export interface Backend {
 	/** ends what an HbbTV application played, the live picture whole again (module player) */
 	hbbtvStop(): Promise<void>;
 
+	/** the front display (module frontpanel): text or a picture */
+	frontpanel(): Promise<{ kind: 'text' | 'color' }>;
+	/** what a text display shows: the clock without a key for a while, else the channel */
+	frontpanelShow(what: 'clock' | 'channel'): Promise<void>;
 	// boot slots (module multiboot)
 	multiboot(): Promise<MultibootStatus>;
 	/** what starts next; the restart itself is system('reboot') */

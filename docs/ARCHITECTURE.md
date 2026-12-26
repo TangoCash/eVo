@@ -1612,14 +1612,25 @@ login, a key press without it 401, after the login 204; a POST with
 
 ### Front display: the frontpanel module
 modules/frontpanel drives the hd51's display as neutrino's
-simple_display.cpp does: text on `/dev/dbox/oled0` (16 characters, longer
-text scrolls in the driver; written only on change, as each write restarts
-the scrolling), brightness 0–15 as `255/15 × n` in
+simple_display.cpp does: text on `/dev/dbox/oled0`, brightness 0–15 as `255/15 × n` in
 `/proc/stb/lcd/oled_brightness`, symbols in `/proc/stb/lcd/symbol_*`. It
 shows the channel name (or number, or the clock: `mode`), the volume for 3 s
-and the clock in standby, and sets the TV, mute and scrambled symbols —
-from the events `zap`, `volume`, `standby` alone. Without a display it does
-not start. A colour display (`/proc/stb/lcd/xres`, `yres`,
+and the clock in standby, and sets the TV, mute and scrambled symbols, from
+the events `zap`, `volume`, `standby`. Without a display it does not start.
+
+A name longer than the 16 characters of the hd51 runs to its end and back, a
+character every 250 ms, a second's rest at both ends (`line.h`). The module
+writes the part to be seen: the driver runs a text in one direction only, its
+`scroll_repeats` is 0 meanwhile and put back on stop. hd60, hd61, h7,
+bre2ze4k, osmini4k and osmio4k have four digits: the channel number, the
+volume, the clock. The interface says when the clock takes the channel's place
+(`ui/src/lib/frontClock.ts`: live TV without a menu, list or dialog, and no key,
+zap or change of the volume for 5 s) and when the channel comes back (the next key): `POST /api/frontpanel/show`. evod
+sees no keys itself, the browser grabs the input devices. A long name is shown
+to its end before the clock comes; a zap or the volume ends the clock without
+being told.
+
+A colour display (`/proc/stb/lcd/xres`, `yres`,
 `bpp` = 32, numbers in hex: Vu+ 4K) takes whole BGRA frames after the ioctl
 LCD_MODE_BIN; lcd.cpp draws them with FreeType and libpng, only when
 something shown changed. The display of the AXAS E4HD 4K Ultra and the Protek

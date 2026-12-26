@@ -109,6 +109,8 @@ export function createClient(base = '', token = ''): Backend {
 		setCec: (change) => put(b('/api/settings/cec'), change),
 		cecVolume: (action) => post(b(`/api/cec/volume/${action}`)),
 		setTheme: (change) => put(b('/api/settings/theme'), change),
+		frontpanel: () => get(b('/api/settings/frontpanel')),
+		frontpanelShow: (what) => post(b('/api/frontpanel/show'), { what }),
 		multiboot: () => get(b('/api/multiboot')),
 		selectSlot: (slot, mode) => post(b('/api/multiboot/select'), { slot, mode }),
 		listUpdate: () => get(b('/api/listupdate')),

@@ -142,7 +142,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache, XMLTV (gzip, tvg-id/name matching) | |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
 | `ca-ci` | CI slots, the EN 50221 stack (CAM name, CAIDs, menus and questions), live TV descrambled through the CAM (auto/always/off), CI+ with the host's certificates — hd51 with a HD+ module: RTL HD, SAT.1 HD, on its own and on a lent tuner | recordings and PIP through the CAM |
-| `frontpanel` | hd51 OLED text and LCD brightness, the colour display of the Vu+ 4K | other boxes' displays |
+| `frontpanel` | hd51 text (long names run to and fro, clock after 5 s of TV without a key) and brightness, four-digit displays, the colour display of the Vu+ 4K | other boxes' displays |
 | `system` | standby, reboot/shutdown, time from the TDT, the HDMI video mode (720p to 2160p at 24 to 60 Hz, those the TV reports marked; auto from the TV; optional automatic frame rate during playback, 30 s to confirm a change; evo-browser follows with 1920x1080 at 1080i/p) | the plane map at 1080p unmeasured |
 | `recordings` | DVB and IPTV recordings (IPTV remuxed with libavformat) and timers (also from EPG entries), neutrino's recordings with their .xml, playback with resume, recordings sharing tuners with live TV and PIP; timeshift (PLAY/PAUSE: live TV paused into a buffer on the disk, played delayed) | timeshift for IPTV, a buffer that drops its oldest part (it grows until stopped); cutting; following a moved programme by its event id |
 | `media` | files on the mounted drives, playback | – |
@@ -187,7 +187,8 @@ Astra 19.2E, OSCam), and what is still missing.
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
 `epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `waipu_test` (tokens, stations, grid),
 `lists_test` (the repository of the ready-made lists),
-`multiboot_test` (STARTUP files of the box families, boxmode, image names), `meta_test` (title
+`multiboot_test` (STARTUP files of the box families, boxmode, image names),
+`frontpanel_test` (the running text of the front display), `meta_test` (title
 matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting), `spectrum_test` (the bands of the decoded PCM) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
 channels, ready-made lists) and `routes_test` (from the sources: every API call of the
