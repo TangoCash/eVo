@@ -1432,7 +1432,11 @@ authenticated with the certificates (Diffie-Hellman, about 15 s) and the
 pairing kept in `/etc/ci_auth_slot_<n>.bin`, libstb-hal's file; a known
 one takes the pairing. Over the secured channel come the keys under which
 the module scrambles its stream back to the box; they go with the
-service's PIDs to `/dev/ciplus_ca0`, again after each new CA PMT. Without
+service's PIDs to `/dev/ciplus_ca0`, again after each new CA PMT. Drivers
+without it (hd61) have a CI+ device per slot, `/dev/ciplus<n>`: one request
+with program number, parity, key and IV, no PIDs, as libstb-hal's
+descrambler.cpp; with EMI 0 in the usage rules (sent in the clear)
+descrambling is stopped there. Not tried on such a box. Without
 the certificates a CI+ CAM runs as plain CI or refuses.
 
 Descrambling, live TV only: from the dvb module's `pmt` event, when the

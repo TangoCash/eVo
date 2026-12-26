@@ -64,6 +64,7 @@ public:
 	std::function<void(const std::string &)> log;            // optional, info text
 
 	std::function<void(const CiPlusKey &)> streamKey;        // CI+: a new key for the box's descrambler
+	std::function<void(int emi)> usageRules;                 // CI+: ContentControl::usage
 
 	/** offer CI+ with these certificates, while they are complete */
 	void setCiPlus(const CiPlusFiles &files) { plus_ = files; }

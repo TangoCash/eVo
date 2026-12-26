@@ -103,12 +103,14 @@ struct Module {
 	ContentControl cc;
 	std::vector<std::pair<uint32_t, Bytes>> out;
 	std::vector<CiPlusKey> keys;
+	std::vector<int> emi;
 	Bytes sek, sak;
 
 	explicit Module(const CiPlusFiles &f) : cc(f)
 	{
 		cc.send = [this](uint32_t t, const Bytes &b) { out.emplace_back(t, b); };
 		cc.key = [this](const CiPlusKey &k) { keys.push_back(k); };
+		cc.usage = [this](int e) { emi.push_back(e); };
 		apdu(kOpenReq, {});
 		CHECK(out.size() == 1 && out[0].first == kOpenCnf && out[0].second == Bytes{1});
 		out.clear();
@@ -239,6 +241,9 @@ static void testContentControl(const CiPlusFiles &files, const Cert &root, const
 		Bytes uri(8, 0x22);
 		s = m.askSealed(3, {{UriMessage, uri}, {ProgramNumber, {0, 1}}}, {UriConfirm});
 		CHECK(s[UriConfirm] == digest(EVP_sha256(), {uri, digest(EVP_sha256(), {m.sak})}));
+		CHECK(m.emi == std::vector<int>{2});
+		m.askSealed(5, {{UriMessage, Bytes(8)}}, {UriConfirm});
+		CHECK(m.emi == (std::vector<int>{2, 0}));
 
 		// one bit wrong: no answer, no key
 		Bytes bad = m.seal(4, request({{KeyPrecursor, kp}, {KeyRegister, {0}}}, {Status}));

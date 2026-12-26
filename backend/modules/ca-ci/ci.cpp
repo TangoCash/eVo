@@ -24,7 +24,10 @@
 // A CI+ module (the host's certificates in /etc/ssl/certs, see ciplus.h)
 // scrambles what it gives back; its keys go with the service's PIDs to the
 // box's descrambler /dev/ciplus_ca0 (CA_SET_PID, CA_SET_DESCR_DATA), as
-// libstb-hal's descrambler.cpp.
+// libstb-hal's descrambler.cpp. Drivers without it (hd61) have a CI+ device
+// per slot, /dev/ciplus<n>, that takes program number, key and IV in one
+// request and finds the PIDs itself; there the key is taken off again when
+// the usage rules say that the module sends in the clear (EMI 0).
 //
 // Another box's tuner (tunershare) is a vtuner to the driver:
 // ci<n>_input = VTUNER<m>; the event "ci-pids" {frontend, caids, ecm} tells
@@ -33,7 +36,8 @@
 // The inputs are never set while a zap runs (from the event "zapping" to
 // "zap"): the hd51 driver oopses when ci<n>_input is set to a vtuner whose
 // service is being torn down. Those events are published by the zap itself,
-// so its start waits here for a write under way.
+// so its start waits here for a write under way. Nor without the frontend
+// (another box's tuner that is gone): that write is an oops there too.
 //
 // Settings (ca-ci.json): mode "auto" | "always" | "off".
 //
@@ -110,13 +114,19 @@ std::string readProc(const std::string &path)
 	return s;
 }
 
-/** the tuner's own stream on its input again, when it is on a CI. Not
- *  without the frontend (another box's tuner that is gone): that write is an
- *  oops in the hd51 driver; tunershare puts the input back itself. */
+/** a tuner's input is only set while its frontend is there: with another
+ *  box's tuner that is gone, the write is an oops in the hd51 driver */
+bool frontendThere(int frontend)
+{
+	return access(("/dev/dvb/adapter0/frontend" + std::to_string(frontend)).c_str(), F_OK) == 0;
+}
+
+/** the tuner's own stream on its input again, when it is on a CI; for a
+ *  vtuner that is gone tunershare does it */
 void inputBack(int frontend)
 {
 	std::string in = "/proc/stb/tsmux/input" + std::to_string(frontend);
-	if (readProc(in).rfind("CI", 0) == 0 && access(("/dev/dvb/adapter0/frontend" + std::to_string(frontend)).c_str(), F_OK) == 0)
+	if (readProc(in).rfind("CI", 0) == 0 && frontendThere(frontend))
 		writeProc(in, std::string(1, (char)('A' + frontend)));
 }
 
@@ -172,11 +182,24 @@ class Descrambler {
 public:
 	~Descrambler()
 	{
+		for (int i = 0; i < kSlots; i++)
+			stop(i);
 		if (fd_ >= 0)
 			::close(fd_);
 	}
-	bool set(int slot, const std::vector<uint16_t> &pids, const evo::ci::CiPlusKey &k)
+	/** emi: the module's usage rules, -1: none yet */
+	bool set(int slot, uint16_t sid, const std::vector<uint16_t> &pids, const evo::ci::CiPlusKey &k, int emi)
 	{
+		if (ownDevice(slot)) {
+			SlotKey x;
+			x.program = sid;
+			x.clear = emi == 0;
+			if (!x.clear) {
+				x.parity = (uint32_t)k.parity;
+				std::copy(k.data.begin(), k.data.end(), x.keyIv);
+			}
+			return ::ioctl(slotFd_[slot], kSetSlotKey, &x) >= 0;
+		}
 		// not in every linux/dvb/ca.h
 		struct Pid { unsigned pid; int index; };
 		struct Data { unsigned index; int parity, type; unsigned length; uint8_t *data; };
@@ -198,8 +221,43 @@ public:
 		return ::ioctl(fd_, SET_DATA, &iv) == 0 && ok;
 	}
 
+	/** the module is gone: the slot's own device stops descrambling */
+	void stop(int slot)
+	{
+		if (slot < 0 || slot >= kSlots || slotFd_[slot] < 0)
+			return;
+		SlotKey x;
+		x.clear = 1;
+		::ioctl(slotFd_[slot], kSetSlotKey, &x);
+		::close(slotFd_[slot]);
+		slotFd_[slot] = -1;
+	}
+
+	/** the slot has a CI+ device of its own, and it is the one to use:
+	 *  hd51 and its relatives have both, there the common one is right */
+	bool ownDevice(int slot)
+	{
+		if (slot < 0 || slot >= kSlots)
+			return false;
+		if (slotFd_[slot] < 0 && access("/dev/ciplus_ca0", F_OK) != 0)
+			slotFd_[slot] = ::open(("/dev/ciplus" + std::to_string(slot)).c_str(), O_RDWR | O_CLOEXEC);
+		return slotFd_[slot] >= 0;
+	}
+
 private:
+	static constexpr int kSlots = 2;
+	/** the slot device's one request (libstb-hal's descrambler.cpp) */
+	struct SlotKey {
+		uint32_t program = 0;
+		uint32_t clear = 0;  // 1: stop descrambling
+		uint32_t parity = 0; // 0 even, 1 odd
+		uint32_t cipher = 2; // AES
+		uint8_t keyIv[32] = {};
+	};
+	static constexpr unsigned long kSetSlotKey = 0;
+
 	int fd_ = -1;
+	int slotFd_[kSlots] = {-1, -1};
 };
 
 struct Slot {
@@ -217,6 +275,8 @@ struct Slot {
 	std::vector<uint16_t> pids;           // of the routed service
 	bool haveKey = false;                 // CI+: the module's last key
 	evo::ci::CiPlusKey key;
+	uint16_t sid = 0;                     // of the routed service
+	int emi = -1;                         // CI+: the module's usage rules
 };
 
 class CiModule : public evo::Module {
@@ -266,6 +326,12 @@ public:
 				s.key = k;
 				s.haveKey = true;
 				if (s.routedFrontend >= 0)
+					descramble(s, s.pids);
+			};
+			s.stack.usageRules = [this, &s](int emi) {
+				// they decide whether the slot's own device gets a key
+				s.emi = emi;
+				if (s.haveKey && s.routedFrontend >= 0 && descrambler_.ownDevice(s.index))
 					descramble(s, s.pids);
 			};
 			s.fd = ::open(s.dev.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
@@ -367,6 +433,8 @@ private:
 		if (s.routedFrontend != v.frontend ||
 		    readProc("/proc/stb/tsmux/input" + std::to_string(v.frontend)) != "CI" + std::to_string(s.index)) {
 			unroute(s);
+			if (!frontendThere(v.frontend))
+				return;
 			int vt = vtunerOf(v.frontend);
 			std::string from = vt >= 0 ? "VTUNER" + std::to_string(vt) : std::string(1, (char)('A' + v.frontend));
 			bool ok = writeProc("/proc/stb/tsmux/ci" + std::to_string(s.index) + "_input", from) &&
@@ -389,6 +457,7 @@ private:
 			s.stack.sendCaPmt(apdu);
 			s.sentPmt = apdu;
 			s.pids = streamPids(v.pmt);
+			s.sid = v.sid;
 			// the module keeps its key over a change of the service
 			if (s.haveKey)
 				descramble(s, s.pids);
@@ -403,8 +472,16 @@ private:
 	/** CI+: the module's key (and the service's PIDs) to the descrambler */
 	void descramble(Slot &s, const std::vector<uint16_t> &pids)
 	{
-		if (!descrambler_.set(s.index, pids, s.key))
-			ctx_->log().warn("CI " + std::to_string(s.index) + ": /dev/ciplus_ca0 nimmt den Schlüssel nicht");
+		if (!descrambler_.set(s.index, s.sid, pids, s.key, s.emi))
+			ctx_->log().warn("CI " + std::to_string(s.index) + ": " + (descrambler_.ownDevice(s.index) ? "/dev/ciplus" + std::to_string(s.index) : "/dev/ciplus_ca0") + " nimmt den Schlüssel nicht");
+	}
+
+	/** the module is gone or starts anew */
+	void forgetKey(Slot &s)
+	{
+		s.haveKey = false;
+		s.emi = -1;
+		descrambler_.stop(s.index);
 	}
 
 	/** event "ci-pids", published by run() without m_ */
@@ -479,7 +556,7 @@ private:
 							s.present = false;
 							unroute(s);
 							s.stack.reset();
-							s.haveKey = false;
+							forgetKey(s);
 							s.out.clear(); // nothing goes to an empty slot
 							changed_ = true;
 							ctx_->log().info("CI " + std::to_string(s.index) + ": Modul gezogen");
@@ -642,7 +719,7 @@ private:
 				Slot &s = *slots_[i];
 				unroute(s);
 				s.stack.reset();
-				s.haveKey = false;
+				forgetKey(s);
 				s.out.clear();
 				s.present = false;
 				s.quiet = 0;

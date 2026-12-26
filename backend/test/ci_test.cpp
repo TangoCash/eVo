@@ -316,6 +316,9 @@ static void testApduParsing()
 	d.st.receive(junk, 1);
 	const uint8_t trunc[] = {0x90, 0x02, 0x00, 0x01, 0x9F, 0x80, 0x31, 0x82, 0xFF};
 	d.st.receive(trunc, sizeof trunc);
+	const uint8_t huge[] = {0x90, 0x84, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x01}; // wraps around in 32 bits
+	d.st.receive(huge, sizeof huge);
+	CHECK(d.take().empty());
 }
 
 int main()

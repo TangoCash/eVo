@@ -47,6 +47,7 @@ public:
 
 	std::function<void(uint32_t tag, const std::vector<uint8_t> &body)> send; // an APDU to the module
 	std::function<void(const CiPlusKey &)> key;                               // a new key
+	std::function<void(int emi)> usage;                                       // the usage rules came; EMI 0: copy freely, the module sends in the clear
 	std::function<void(const std::string &)> log;                             // optional
 
 	/** an APDU of the session */

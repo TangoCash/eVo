@@ -551,6 +551,8 @@ struct ContentControl::Impl {
 		case ProgramNumber:
 			if (has(UriMessage) && !sak.empty())
 				set(UriConfirm, digest(EVP_sha256(), {item(UriMessage), digest(EVP_sha256(), {sak})}));
+			if (id == UriMessage && q.usage)
+				q.usage(item(UriMessage)[1] >> 4 & 3);
 			break;
 		default:
 			break;

@@ -298,7 +298,7 @@ void Stack::receive(const uint8_t *data, size_t len)
 	uint8_t tag = data[0];
 	size_t hlen;
 	size_t ll = parseLength(data + 1, len - 1, hlen);
-	if (!ll || 1 + ll + hlen > len) {
+	if (!ll || hlen > len - 1 - ll) { // not a sum: hlen may be 0xffffffff, size_t has 32 bits
 		info("CI: SPDU " + hex(tag, 2) + " mit ungültiger Länge");
 		return;
 	}
@@ -435,6 +435,10 @@ void Stack::started(uint16_t nb)
 		cc_->key = [this](const CiPlusKey &k) {
 			if (streamKey)
 				streamKey(k);
+		};
+		cc_->usage = [this](int emi) {
+			if (usageRules)
+				usageRules(emi);
 		};
 		cc_->log = [this](const std::string &m) { info(m); };
 		break;
