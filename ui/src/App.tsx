@@ -237,18 +237,30 @@ function VideoModeConfirm() {
 
 /* the eVo splash of index.html (public/splash.css): fades out once the
  * first state is there (what plays), but not before it stood 2.5 s since
- * the page began (else it only flashes up); at the latest after 8 s */
+ * the page began (else it only flashes up); without a state after 8 s.
+ * In any case the V finishes its turn first */
 const SPLASH_MIN_MS = 2500;
 function useSplashOut(ready: boolean) {
 	useEffect(() => {
 		const el = document.getElementById('splash');
 		if (!el) return;
+		let stopped = false;
 		const out = () => {
+			if (stopped) return;
 			el.classList.add('splash--out');
 			setTimeout(() => el.remove(), 500);
 		};
-		const t = setTimeout(out, ready ? Math.max(0, SPLASH_MIN_MS - performance.now()) : 8000);
-		return () => clearTimeout(t);
+		const t = setTimeout(
+			() => {
+				const turns = el.querySelector('.splash__v')?.getAnimations() ?? [];
+				Promise.all(turns.map((a) => a.finished)).then(out, out);
+			},
+			ready ? Math.max(0, SPLASH_MIN_MS - performance.now()) : 8000,
+		);
+		return () => {
+			stopped = true;
+			clearTimeout(t);
+		};
 	}, [ready]);
 }
 

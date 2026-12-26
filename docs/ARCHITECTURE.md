@@ -576,19 +576,18 @@ hd51: SLEEP, OK takes the end of the programme, the infobar shows it; a
 timer 70 s ahead warned, then the box went to standby (and CEC the
 television) and the timer was gone.
 ### Start: the eVo splash
-One look from the browser's start to live TV (ui/public/splash.css): the
-wordmark "eVo" (Inter 800, the V in the accent gradient) with a running bar,
-on a transparent screen (the video plane shows through: boot picture, live
-TV or black) with a dark patch fading out at its edges only around the
-logo; the interface (`#root`) stays hidden until
-the splash fades. evo-browser shows it at once as its waiting page (and again
-whenever evod does not answer), with splash.css and the Inter font read
-from `/usr/share/evo/ui/` and put into the page — a font from a `file://`
-URL is blocked as cross-origin and the text stayed invisible. The
-interface's index.html carries the same markup, so loading app.js changes
-nothing on screen; the app fades it out once it knows what plays, not
-before 2.5 s after the page began (else it only flashed up), at the latest
-after 8 s. Before the browser's first frame (~3 s after a
+The interface's index.html shows it while app.js loads (ui/public/splash.css):
+the wordmark "eVo" (Inter 800, the V in the accent gradient) in solid letters
+as a face: e and o the eyes, the V lower between them the nose, the progress
+bar a smiling mouth with a light swinging in it; on a transparent screen (the video plane shows through:
+boot picture, live TV or black) with a dark patch fading out at its edges only
+around the logo; the interface (`#root`) stays hidden until the splash fades.
+The V turns once: a stack of 17 layers in CSS 3D, turned as one by a transform
+animation, which the browser's compositor runs on while app.js is parsed. e and
+o stand still: one layer each, their side drawn as text shadows in the
+direction the V's depth has at rest. The app fades the splash out once it
+knows what plays, not before 2.5 s after the page began (else it only flashed
+up), without an answer after 8 s; in any case the V finishes its turn first. Before the browser's first frame (~3 s after a
 restart) the screen is still black; an MPEG-2 I-frame for `showiframe`, as
 neutrino's bootlogo.mvi, could fill that — not done.
 

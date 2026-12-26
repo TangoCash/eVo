@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>evo</title>
+<!-- the splash's letters, else its mouth stands alone until the font is there -->
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Inter (SIL OFL 1.1), variable weight; fonts/LICENSE-Inter.txt */
 @font-face { font-family: 'Inter Variable'; font-style: normal; font-display: block; font-weight: 100 900;
@@ -18,7 +20,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="splash" class="splash"><div class="splash__mark">e<span>V</span>o</div><div class="splash__bar"></div></div>
+<div id="splash" class="splash"><div class="splash__mark"><b data-c="e">e</b><span class="splash__v">V<i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i><i>V</i></span><b data-c="o">o</b></div><div class="splash__mouth"><svg viewBox="-11 7 22 8"><path d="M-10.01 8.85A13.36 13.36 0 0 0 10.01 8.85"/></svg><svg class="splash__light" viewBox="-11 7 22 8"><linearGradient id="splash-light"><stop offset="0" stop-color="#7cc4ff"/><stop offset="1" stop-color="#b49cff"/></linearGradient><path d="M-3.23 12.96A13.36 13.36 0 0 0 3.23 12.96"/></svg></div></div>
 <div id="root"></div>
 <script src="app.js"></script>
 </body>

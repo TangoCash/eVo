@@ -1,12 +1,13 @@
-/* The eVo splash: evo-browser shows it from its start while evod does not
- * answer (it reads this file and the font from /usr/share/evo/ui/ and puts
- * them into its waiting page), the interface's index.html while app.js
- * loads; the app fades it out once it knows what plays, not before 2.5 s.
+/* The eVo splash: the interface's index.html shows it while app.js loads;
+ * the app fades it out once it knows what plays, not before 2.5 s and the
+ * V's turn. The letters are solid: e and o one layer with their depth as
+ * shadows, the V a stack of layers in space, as it turns once. Together a
+ * face: e and o the eyes, the V a little lower the nose, the bar the mouth.
  * The screen stays transparent (boot picture, live TV or black show
  * through); only around the logo a dark patch with fading borders.
  * Sizes in vh: the same at the browser's 1280x720 and on a PC. */
 
-/* Inter (SIL OFL 1.1), as in index.html: the waiting page has no other */
+/* Inter (SIL OFL 1.1), as in index.html */
 @font-face { font-family: 'Inter Variable'; font-style: normal; font-display: block; font-weight: 100 900;
   src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
   unicode-range: U+0000-00FF; }
@@ -44,7 +45,7 @@
 }
 
 .splash__mark,
-.splash__bar {
+.splash__mouth {
 	position: relative;
 }
 
@@ -63,44 +64,120 @@
 	margin-top: -2vh;
 }
 
-.splash__mark span {
-	background: linear-gradient(160deg, #7cc4ff 10%, #b49cff 90%);
+.splash__mark b {
+	position: relative;
+	display: inline-block;
+	font-weight: inherit;
+	transform: rotateX(14deg) rotateY(-20deg);
+	color: #aab3c2;
+	/* the side, 0.17em deep, darker to the back */
+	text-shadow:
+		0.0056em 0.0036em 0 #868fa0,
+		0.0112em 0.0072em 0 #7e8898,
+		0.0169em 0.0109em 0 #778091,
+		0.0225em 0.0145em 0 #707889,
+		0.0281em 0.0181em 0 #687181,
+		0.0337em 0.0217em 0 #616979,
+		0.0394em 0.0253em 0 #596271,
+		0.0450em 0.0290em 0 #525a69,
+		0.0506em 0.0326em 0 #4b5262,
+		0.0562em 0.0362em 0 #434b5a,
+		0.0619em 0.0398em 0 #3c4352;
+}
+
+/* the face, on top of the side */
+.splash__mark b::after {
+	content: attr(data-c);
+	position: absolute;
+	left: 0;
+	top: 0;
+	text-shadow: none;
+	background: linear-gradient(165deg, #ffffff 25%, #c3cbd8 85%);
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
-	padding: 0 0.01em;
 }
 
-.splash__bar {
+.splash__v {
 	position: relative;
-	width: 18vh;
-	height: 0.45vh;
-	border-radius: 1vh;
-	background: rgba(255, 255, 255, 0.10);
-	overflow: hidden;
+	top: 0.2em; /* the nose: between the eyes and below them */
+	color: transparent; /* its own V only makes the room */
+	display: inline-block;
+	transform-style: preserve-3d;
+	transform: perspective(6em) rotateX(14deg) rotateY(-20deg);
+	animation: splash-turn 1.5s cubic-bezier(0.45, 0, 0.2, 1) 0.4s 1 both;
 }
 
-.splash__bar::after {
-	content: '';
+.splash__v i {
 	position: absolute;
+	left: 0;
 	top: 0;
-	bottom: 0;
-	width: 40%;
-	border-radius: inherit;
-	background: linear-gradient(90deg, transparent, #7cc4ff, #b49cff, transparent);
-	animation: splash-run 1.4s ease-in-out infinite;
+	font-style: normal;
+	background: linear-gradient(160deg, #35608a 10%, #54468a 90%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
 }
 
-@keyframes splash-run {
-	from { left: -40%; }
-	to { left: 100%; }
+/* the two faces */
+.splash__v i:first-child,
+.splash__v i:last-child {
+	background-image: linear-gradient(160deg, #8fd0ff 10%, #b49cff 90%);
 }
 
-html.splash-page,
-html.splash-page body {
-	margin: 0;
+.splash__v i:nth-child(1) { transform: translateZ(-0.0850em); }
+.splash__v i:nth-child(2) { transform: translateZ(-0.0744em); }
+.splash__v i:nth-child(3) { transform: translateZ(-0.0638em); }
+.splash__v i:nth-child(4) { transform: translateZ(-0.0531em); }
+.splash__v i:nth-child(5) { transform: translateZ(-0.0425em); }
+.splash__v i:nth-child(6) { transform: translateZ(-0.0319em); }
+.splash__v i:nth-child(7) { transform: translateZ(-0.0213em); }
+.splash__v i:nth-child(8) { transform: translateZ(-0.0106em); }
+.splash__v i:nth-child(9) { transform: translateZ(0.0000em); }
+.splash__v i:nth-child(10) { transform: translateZ(0.0106em); }
+.splash__v i:nth-child(11) { transform: translateZ(0.0213em); }
+.splash__v i:nth-child(12) { transform: translateZ(0.0319em); }
+.splash__v i:nth-child(13) { transform: translateZ(0.0425em); }
+.splash__v i:nth-child(14) { transform: translateZ(0.0531em); }
+.splash__v i:nth-child(15) { transform: translateZ(0.0638em); }
+.splash__v i:nth-child(16) { transform: translateZ(0.0744em); }
+.splash__v i:nth-child(17) { transform: translateZ(0.0850em); }
+
+@keyframes splash-turn {
+	from { transform: perspective(6em) rotateX(14deg) rotateY(-20deg); }
+	to { transform: perspective(6em) rotateX(14deg) rotateY(340deg); }
+}
+
+/* the mouth: an arc of a circle whose centre lies 7vh above the box; the
+ * light in it swings around that centre (a transform: the compositor runs it
+ * on while app.js is parsed) */
+.splash__mouth {
+	width: 22vh;
+	height: 8vh;
+}
+
+.splash__mouth svg {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
 	height: 100%;
-	background: transparent;
+	overflow: visible;
+	fill: none;
+	stroke: rgba(255, 255, 255, 0.16);
+	stroke-width: 1;
+	stroke-linecap: round;
+}
+
+.splash__mouth .splash__light {
+	stroke: url(#splash-light);
+	transform-origin: 50% -7vh;
+	animation: splash-swing 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes splash-swing {
+	from { transform: rotate(34.5deg); }
+	to { transform: rotate(-34.5deg); }
 }
 
 /* index.html: the interface stays hidden while the splash stands (it has

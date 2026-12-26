@@ -6,8 +6,9 @@
   1280x720 or 1920x1080 after the video mode.
 - Grabs every input device and hands the keys to the interface; devices
   plugged in later are picked up.
-- Shows the eVo splash while evod starts, and again whenever it does not
-  answer.
+- Loads the interface, and again every 2 s while evod does not answer; the
+  eVo splash stands while the interface starts: a face of solid letters, its
+  nose, the V, turns once.
 - Opens HbbTV applications in a second view (see [HbbTV](ait.md)).
 
 ## evo-grab
