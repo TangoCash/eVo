@@ -81,6 +81,7 @@ Rules:
 | `dvb` | player, channels | epg | `live-tv`, `tuners`, `scan`, `sat`, `unicable`, `positioner`, `fbc` | pugixml (frontend.conf, satellites.xml); lib demux, psi, eit (SDT texts) |
 | `iptv` | player, channels | dvb, logos | `iptv` | libcurl; lib fetch, storage |
 | `waiputv` | player, channels | dvb, epg, logos | `waiputv` | libcurl, zlib; lib fetch, storage; libeplayer3's DRM handler |
+| `listupdate` | channels | – | `list-update` | libcurl (channel lists on GitHub); lib fetch |
 | `epg` | – | channels, storage | `epg` | own cache file; lib demux, eit, storage |
 | `ca-softcam` | dvb | – | `softcam` | – (CA PMT over /tmp/camd.socket, DVBAPI v3; /tmp/ecm.info; keys to the ca devices for dmxcsa); lib capmt, demux, psi |
 | `ca-ci` | dvb | – | `ci` | – (EN 50221 stack after libstb-hal's libdvbci, /proc/stb/tsmux routing); lib capmt |
@@ -136,6 +137,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `dvb` | DVB-S/S2 tuning: DiSEqC 1.0/1.1/1.2, USALS, tone burst, Unicable (EN 50494), JESS (EN 50607), FBC sets; tuner settings (neutrino's frontend.conf taken over); zap; tuners lent to recordings, PIP and the EPG; satellite channel scan (satellites.xml of OpenPLi, fetched on every build, + NIT, SDT): Astra 19.2E with one tuner in 200 s, 86 of 112 transponders, 846 TV and 125 radio services, live TV on the other tuner untouched; cable and terrestrial scan (cables.xml / terrestrial.xml networks and regions or the whole band, NIT, DVB-T2 then DVB-T, antenna power) | cable and terrestrial scan untested on a box; neutrino's `encoding.conf` exceptions for SDT texts; DVB-C/T/T2 frontends are known to the tuning code but untested and not announced |
 | `iptv` | M3U/M3U8 playlists (tvg-id, tvg-name, tvg-logo, group-title, VLC/Kodi options), logos cached, playback, zap between IPTV and DVB, XMLTV addresses to the epg module | neutrino's webtv XML lists |
 | `waiputv` | waipu.tv account: login with a code or password, stations, logos, stream addresses at zap time (service `stream:waiputv`), DASH with Google's CDM or the user's `.wvd`, guide from waipu's grid | – |
+| `listupdate` | ready-made channel lists per satellite (horsti58/lua-data), chosen in Settings → Empfang, added to evo's lists or in place of those satellites' channels (`applyLists`), newer lists shown per satellite | installing by itself |
 | `epg` | EIT now/next and schedule, background pass over the transponders with a free tuner, own cache, XMLTV (gzip, tvg-id/name matching) | |
 | `ca-softcam` | OSCam (DVBAPI v3), CA PMT for live TV, PIP and recordings, ECM info, softcam start/stop; CSA-ALT (Sky) through dmxcsa: the keys from the socket to the ca devices — ZDF HD, RTL HD, Sky Sci-Fi in all combinations of live TV, PIP, swap and recordings | NCam/DOSCam untested |
 | `ca-ci` | CI slots, the EN 50221 stack (CAM name, CAIDs, menus and questions), live TV descrambled through the CAM (auto/always/off), CI+ with the host's certificates — hd51 with a HD+ module: RTL HD, SAT.1 HD, on its own and on a lent tuner | recordings and PIP through the CAM |
@@ -146,7 +148,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `pip` | second video decoder: start, change, swap, positions and sizes, tuner sharing, scrambled channels; window matched to the interface's frame | IPTV and radio channels |
 | `tunershare` | boxes find each other (UDP broadcast heartbeat, 5 s, gone after 15 s), pairing by PIN (an API token of the other box), lending tuners (TS of the PIDs asked for over TCP, below everything the lending box does itself), using them through a virtual frontend behind the own tuners (live TV, recordings, PiP, softcam); vtuner data path checked on the hd51 | a test between two boxes; a box without virtual tuners (/dev/misc/vtuner*) only lends; recordings on a remote tuner end without data when its box takes it back; channel lists of the other box |
 | `theme` | seven themes (eVo, Glut, Nordlicht; Cupertino, Borg and Neutrino also with their own layout, Borg, Steampunk and Neutrino with their own fonts, Borg and Steampunk with ornaments; Neutrino after the box's NI neutrino), switched at once, kept for the next start; text and title sizes per theme (80–140 %) with a live preview (INFO) | layouts that need other components (only CSS; Neutrino: no footer button hints in settings, no mini TV in the channel list) |
-| `help` | HELP explains the place the user is at (40 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
+| `help` | HELP explains the place the user is at (41 topics: live TV and its overlays, channel list and its modes, every screen, settings sections, dialogs, keyboard), German and English, own texts per topic | – |
 | `ait` | HbbTV applications of the live channel from its AIT (names, URLs, autostart/present), event and infobar badge | DSMCC object carousels (the applications run in evo-browser's HbbTV view, ARCHITECTURE.md) |
 | `metadata` | TMDB: posters, backdrops, cast, episode stills | TheTVDB untested (no key); `autoRecordings` is a setting only |
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
@@ -181,10 +183,11 @@ Astra 19.2E, OSCam), and what is still missing.
 
 `make test` (backend/) runs on the host: `core_test` (module host),
 `sec_test`, `fbc_test`, `devices_test`, `dvb_test` (tuner settings, PSI),
-`epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `waipu_test` (tokens, stations, grid), `meta_test` (title
+`epg_test`, `ca_test` (CA PMT), `iptv_test` (M3U), `waipu_test` (tokens, stations, grid),
+`lists_test` (the repository of the ready-made lists), `meta_test` (title
 matching), `logos_test` (logo names), `ait_test` (AIT sections), `videomode_test` (the video mode from the setting), `spectrum_test` (the bands of the decoded PCM) and `channels_test` (the channels
 module with a zapit directory: first import, merge, overwrite, a scan's
-channels) and `routes_test` (from the sources: every API call of the
+channels, ready-made lists) and `routes_test` (from the sources: every API call of the
 interface has a route in evod, every `WEBIF_ROUTES` entry names one, and
 `ui/src/webif/apidoc.ts` documents each route with its parameter names and
 nothing else; the example module's routes are left out). `dvb_test` also covers the scan's SDT, NIT and satellites.xml
@@ -200,6 +203,7 @@ asks once at start and again on the `modules` event:
 | `live-tv`, `iptv` and `waiputv` | no TV picture, Home starts on the media/recordings tiles |
 | `iptv` | no IPTV row in Settings → Empfang; with `waiputv` also missing no IPTV tile |
 | `waiputv` | section "waipu.tv" hidden |
+| `list-update` | no "Senderlisten aus dem Internet" row in Settings → Empfang |
 | `epg` | no TV-Programm tile, no programme in banner/lists, section hidden |
 | `recordings` / `timers` | no Aufnahmen tile/tab, no record buttons and keys |
 | `media` | no Mediathek tile/tab |

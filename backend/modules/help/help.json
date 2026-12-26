@@ -1599,7 +1599,7 @@
 			},
 			"settings/reception": {
 				"title": "Empfang",
-				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, IPTV-Playlists und die Übernahme von Neutrino.",
+				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, fertige Senderlisten aus dem Internet, IPTV-Playlists und die Übernahme von Neutrino.",
 				"keys": [
 					{
 						"keys": [
@@ -2308,6 +2308,42 @@
 							"back"
 						],
 						"text": "abbrechen"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "diese Hilfe"
+					}
+				]
+			},
+			"settings/reception/lists": {
+				"title": "Senderlisten aus dem Internet",
+				"text": "Fertige Senderlisten je Satellit von horsti58 (GitHub), ohne Suchlauf. Satelliten wählen, dann »Listen laden«. Neue Sender und Anbieterlisten werden ergänzt; mit »Bisherige Sender ersetzen« fallen die alten Sender dieser Satelliten weg. Favoriten und eigene Listen bleiben. Neuere Listen zeigt evo hier an, geladen werden sie nur von Hand.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "Zeile wählen"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "ein- / ausschalten"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "ausführen"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "schließen"
 					},
 					{
 						"keys": [
@@ -4237,7 +4273,7 @@
 			},
 			"settings/reception": {
 				"title": "Reception",
-				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, IPTV playlists and the import from Neutrino.",
+				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, ready-made channel lists from the internet, IPTV playlists and the import from Neutrino.",
 				"keys": [
 					{
 						"keys": [
@@ -4946,6 +4982,42 @@
 							"back"
 						],
 						"text": "cancel"
+					},
+					{
+						"keys": [
+							"help"
+						],
+						"text": "this help"
+					}
+				]
+			},
+			"settings/reception/lists": {
+				"title": "Channel lists from the internet",
+				"text": "Ready-made channel lists per satellite by horsti58 (GitHub), without a scan. Choose the satellites, then “Load lists”. New channels and provider lists are added; with “Replace existing channels” the old channels of these satellites go. Favourites and your own lists stay. evo shows newer lists here, they are only loaded by hand.",
+				"keys": [
+					{
+						"keys": [
+							"updown"
+						],
+						"text": "choose a row"
+					},
+					{
+						"keys": [
+							"leftright"
+						],
+						"text": "switch on / off"
+					},
+					{
+						"keys": [
+							"ok"
+						],
+						"text": "carry out"
+					},
+					{
+						"keys": [
+							"back"
+						],
+						"text": "close"
 					},
 					{
 						"keys": [

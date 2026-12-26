@@ -5,9 +5,10 @@
  * copied: that file pulls in the TV interface's dialogs and styles. */
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/backend';
-import type { LnbConfig, NeutrinoImportPart, Playlist, PlaylistInput, Satellite, ScanRequest, ScanStatus, SwitchType, Tuner, TunerConfig } from '../../api/types';
+import type { ListUpdateStatus, LnbConfig, NeutrinoImportPart, Playlist, PlaylistInput, Satellite, ScanRequest, ScanStatus, SwitchType, Tuner, TunerConfig } from '../../api/types';
 import { dayLabel, hhmm } from '../../lib/format';
 import { t } from '../../lib/i18n';
+import { listDate, listPositionHint, listUpdateHint, listUpdateResult } from '../../lib/listUpdate';
 import { Card, Field, Loading, Modal, SelectField, TextField, ToggleField, useLoad, type Opt, type SP } from './common';
 
 const STATE: Record<Tuner['state'], string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
@@ -22,6 +23,9 @@ export function ReceptionSection(p: SP) {
 	const info = useLoad(() => (has('channel-lists') ? api.neutrinoImportInfo() : Promise.resolve(null)), [api]);
 	const ii = info.data;
 	const list = tuners.data ?? [];
+	const [listing, setListing] = useState(false);
+	const lists = useLoad(() => (has('list-update') ? api.listUpdate() : Promise.resolve(null)), [api]);
+	useEffect(() => api.subscribe((e) => e.type === 'listupdate' && lists.reload()), [api]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return (
 		<>
@@ -66,6 +70,13 @@ export function ReceptionSection(p: SP) {
 							</button>
 						</Field>
 					)}
+					{has('list-update') && (
+						<Field label={t('Senderlisten aus dem Internet')} hint={listUpdateHint(lists.data)}>
+							<button onClick={() => setListing(true)} disabled={!lists.data}>
+								{t('Auswählen …')}
+							</button>
+						</Field>
+					)}
 					{has('channel-lists') && (
 						<Field
 							label={t('Von Neutrino übernehmen')}
@@ -101,6 +112,7 @@ export function ReceptionSection(p: SP) {
 				/>
 			)}
 			{scan && tuners.data && <ScanModal p={p} tuners={tuners.data} sats={sats.data ?? []} onClose={() => setScan(false)} />}
+			{listing && lists.data && <ListUpdateModal p={p} s={lists.data} set={lists.set} sats={sats.data ?? []} onClose={() => setListing(false)} />}
 			{importing && (
 				<ImportModal
 					p={p}
@@ -680,6 +692,54 @@ function ImportModal({ p, onClose, onDone }: { p: SP; onClose: () => void; onDon
 					})}
 				</ul>
 			)}
+		</Modal>
+	);
+}
+
+/* ------------------------------------------------- lists from the net */
+
+function ListUpdateModal({ p, s, set, sats, onClose }: { p: SP; s: ListUpdateStatus; set: (s: ListUpdateStatus) => void; sats: Satellite[]; onClose: () => void }) {
+	const { api } = p;
+	const run = (f: () => Promise<ListUpdateStatus>) => f().then(set, p.fail);
+	const chosen = s.positions.filter((x) => x.selected).map((x) => x.id);
+	const installing = s.busy === 'install';
+	return (
+		<Modal
+			title={t('Senderlisten aus dem Internet')}
+			onClose={onClose}
+			footer={
+				<>
+					<button onClick={onClose}>{t('Schließen')}</button>
+					<button className="primary" disabled={!chosen.length || !!s.busy} onClick={() => run(() => api.installListUpdate())}>
+						{installing ? t('Lädt …') : t('Listen laden')}
+					</button>
+				</>
+			}
+		>
+			<p className="dim">
+				{s.busy && !s.positions.length ? t('Sieht nach, welche Listen es gibt …') : t('Fertige Listen von {source}', { source: s.source })}
+				{s.date && ` · ${t('Stand {date}', { date: listDate(s.date) })}`}
+			</p>
+			{s.positions.map((x) => (
+				<ToggleField
+					key={x.id}
+					label={x.position === undefined ? x.id : satName(sats, x.position)}
+					hint={listPositionHint(x)}
+					value={x.selected}
+					disabled={installing}
+					onChange={(on) => run(() => api.setListUpdate({ positions: on ? [...chosen, x.id] : chosen.filter((c) => c !== x.id) }))}
+				/>
+			))}
+			{!!s.positions.length && (
+				<ToggleField
+					label={t('Bisherige Sender ersetzen')}
+					hint={t('nur die der gewählten Satelliten; sonst werden neue ergänzt. Favoriten und eigene Listen bleiben')}
+					value={s.mode === 'replace'}
+					disabled={installing}
+					onChange={(on) => run(() => api.setListUpdate({ mode: on ? 'replace' : 'merge' }))}
+				/>
+			)}
+			{s.error ? <p>{s.error}</p> : installing ? <p>{t('Die Senderlisten werden geladen …')}</p> : s.result && <p>{listUpdateResult(s.result)}</p>}
 		</Modal>
 	);
 }

@@ -23,7 +23,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/events': {
 		summary: 'Server-sent event stream (text/event-stream) of everything published on evod\'s event bus.',
 		answer: 'event stream: "event: <type>\\ndata: <JSON>"',
-		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), waiputv (waipu.tv changed: reload GET /api/waiputv), storage (as GET /api/settings/storage), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
+		note: 'Starts with "retry: 2000", a keepalive comment every 15 s without events; a stalled reader keeps the newest 256 events. Types the UI uses (ServerEvent): zap, epg, volume, recordings, timers, playlist, scan, signal, video, videomode, weather, theme, message ({text, seconds?: how long the TV shows it, key?: replaces the message with the same key}), standby, ca, ait, modules, playback, pip, tunershare (tuner sharing changed: reload GET /api/tunershare), waiputv (waipu.tv changed: reload GET /api/waiputv), listupdate (the ready-made channel lists were looked at or installed: reload GET /api/listupdate), storage (as GET /api/settings/storage), spectrum ({bands: 32 numbers 0..100, low to high, 40 Hz to 16 kHz}, every 40 ms while a playback without video plays, files or streams; for the moment heard). Internal bus events go out too (e.g. channels, logos, ci, update, tuned, pmt, ca-service, zapping {channelId} (a zap or standby begins), zap-request, time, remote-tuners, remote-tuner-lost, share-lost, recording-tuner-lost {tuner}: a remote tuner under a recording went, the recordings module moves it).',
 	},
 	'GET /api/login': {
 		summary: 'Who is logged in to the web interface (session cookie evo_session).',
@@ -420,6 +420,31 @@ export const ROUTES: Record<string, RouteDoc> = {
 		summary: 'Play a video or audio file from a medium.',
 		body: { path: 'string, required', start: 'number, optional, seconds (default: last position)' },
 		answer: '204; 404 no file, 415 not playable',
+	},
+
+	/* ------------------------------------------------------- listupdate */
+	'GET /api/listupdate': {
+		summary: 'Ready-made channel lists per satellite from the net: what there is, chosen and installed.',
+		answer: 'ListUpdateStatus {source, mode, checked, busy "" | "check" | "install", date?, error?, result? {added, updated, removed, listsAdded}, positions [{id, position?, selected, installed?, date?, update}]}',
+		note: 'Looks at the repository (GitHub, horsti58/lua-data) in the background when that was over an hour ago. update: other lists there than the installed ones. Event "listupdate" on every change.',
+	},
+	'PUT /api/listupdate': {
+		summary: 'Choose the satellites and what happens to the channels there are.',
+		body: {
+			positions: 'string[], optional: ids of positions, e.g. "19.2E"',
+			mode: '"merge" | "replace", optional: add to evo\'s lists, or in place of the chosen satellites\' channels',
+		},
+		answer: 'ListUpdateStatus; 400 bad-value',
+		note: 'Saved in listupdate.json. Without a choice: the satellites evo has channels of. replace keeps favourites and the user\'s own lists with their channels.',
+	},
+	'POST /api/listupdate/check': {
+		summary: 'Look at the repository again.',
+		answer: 'ListUpdateStatus',
+	},
+	'POST /api/listupdate/install': {
+		summary: 'Load the lists of the chosen satellites and put them into evo\'s.',
+		answer: 'ListUpdateStatus; 400 nothing-chosen, 409 busy',
+		note: 'Runs in the background, see busy and result; also publishes event "channels".',
 	},
 
 	/* ---------------------------------------------------------- waiputv */
@@ -927,6 +952,7 @@ export const GROUPS: Record<string, string> = {
 	player: 'Playback & volume',
 	media: 'Media files',
 	pip: 'Picture in picture',
+	listupdate: 'Channel lists from the net',
 	waiputv: 'waipu.tv',
 	tunershare: 'Tuner sharing',
 	iptv: 'IPTV',

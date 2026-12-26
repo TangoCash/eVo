@@ -734,6 +734,78 @@ private:
 		return true;
 	}
 
+	/** "s192" of "s192-1-3fb-283d" (west: "s-300-…") */
+	static std::string idPrefix(const std::string &id)
+	{
+		size_t n = id.size();
+		for (int i = 0; i < 3 && n != std::string::npos && n; i++)
+			n = id.rfind('-', n - 1);
+		return n == std::string::npos ? "" : id.substr(0, n);
+	}
+
+	/** ChannelList::applyLists (the listupdate module) */
+	bool applyLists(const std::string &dir, bool replace, evo::services::ScanResult &res, std::string &err) override
+	{
+		std::lock_guard<std::mutex> op(importM_);
+		Stored n;
+		if (!readZapit(dir, n, err))
+			return false;
+		if (n.chans.empty() || n.lists.empty()) {
+			err = "Die Senderlisten sind leer";
+			return false;
+		}
+		Stored st;
+		std::set<std::string> keep; // the user's own
+		{
+			std::lock_guard<std::mutex> l(m_);
+			st = stored_;
+			keep.insert(favorites_.begin(), favorites_.end());
+		}
+		for (auto &kv : n.chans) {
+			auto old = st.chans.find(kv.first);
+			if (old != st.chans.end() && !kv.second.number)
+				kv.second.number = old->second.number;
+		}
+		if (replace) {
+			std::set<std::string> prefixes;
+			for (const auto &kv : n.chans)
+				prefixes.insert(idPrefix(kv.first));
+			for (auto &l : st.lists) {
+				if (l.kind == "user") {
+					keep.insert(l.channels.begin(), l.channels.end());
+					continue;
+				}
+				// emptied here, filled by merge(): id and place stay
+				l.channels.erase(std::remove_if(l.channels.begin(), l.channels.end(), [&](const std::string &id) { return prefixes.count(idPrefix(id)) > 0; }),
+						 l.channels.end());
+			}
+			for (auto it = st.chans.begin(); it != st.chans.end();)
+				if (prefixes.count(idPrefix(it->first)) && !n.chans.count(it->first) && !keep.count(it->first)) {
+					it = st.chans.erase(it);
+					res.removed++;
+				} else
+					++it;
+		}
+		Json::Value r = merge(st, n);
+		st.lists.erase(std::remove_if(st.lists.begin(), st.lists.end(), [](const StoredList &l) { return l.channels.empty(); }), st.lists.end());
+		res.added = r["channelsAdded"].asInt();
+		res.updated = r["channelsUpdated"].asInt();
+		res.listsAdded = r["listsAdded"].asInt();
+		if (!writeStore(st, err))
+			return false;
+		apply(std::move(st));
+		Json::Value j;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			j["channels"] = (Json::UInt64)dvbChannels_.size();
+			j["lists"] = (Json::UInt64)stored_.lists.size();
+		}
+		ctx_->log().info("Fertige Listen: " + std::to_string(res.added) + " Sender neu, " + std::to_string(res.updated) + " geändert, " +
+				 std::to_string(res.removed) + " entfernt");
+		ctx_->events().publish("channels", j);
+		return true;
+	}
+
 	/** the DVB lists and what other modules contribute, as one (m_ held) */
 	void rebuildLocked()
 	{

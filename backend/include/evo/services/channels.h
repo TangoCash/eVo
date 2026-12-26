@@ -62,7 +62,7 @@ struct TransponderInfo {
 	int channels = 0;
 };
 
-/** what applyScan changed */
+/** what applyScan and applyLists changed */
 struct ScanResult {
 	int added = 0, updated = 0, removed = 0, listsAdded = 0;
 };
@@ -93,6 +93,12 @@ public:
 	 *  lists too. Written to evo's files; false with `err` when that fails */
 	virtual bool applyScan(const std::vector<Channel> &found, const std::vector<std::string> &replace, ScanResult &result,
 			       std::string &err) = 0;
+	/** ready-made lists: zapit's services.xml and bouquets.xml in `dir`,
+	 *  added to evo's (numbers stay, lists of the same name grow). `replace`:
+	 *  the provider lists hold only the new channels of the satellites and
+	 *  networks in there, their other channels go — except those in the
+	 *  user's own lists or favourites */
+	virtual bool applyLists(const std::string &dir, bool replace, ScanResult &result, std::string &err) = 0;
 };
 
 } // namespace services

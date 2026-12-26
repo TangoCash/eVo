@@ -450,6 +450,34 @@ export interface TunerShareBox {
 	tuners?: { tuner: number; name?: string; types?: TunerType[]; satellites: number[]; free: boolean; inUse: boolean }[];
 }
 
+/** ready-made channel lists from the net (module listupdate): GET /api/listupdate */
+export interface ListUpdateStatus {
+	/** GitHub repository the lists come from */
+	source: string;
+	/** added to evo's lists, or in place of the chosen satellites' channels */
+	mode: 'merge' | 'replace';
+	/** when the repository was looked at, 0 = not yet */
+	checked: number;
+	busy: '' | 'check' | 'install';
+	/** the lists' date, "2026-12-01" */
+	date?: string;
+	error?: string;
+	/** of the last installation since evod runs */
+	result?: { added: number; updated: number; removed: number; listsAdded: number };
+	positions: {
+		/** "19.2E" */
+		id: string;
+		/** tenths of a degree; missing: not a satellite */
+		position?: number;
+		selected: boolean;
+		/** when it was installed, and the date of those lists */
+		installed?: number;
+		date?: string;
+		/** other lists there than the installed ones */
+		update: boolean;
+	}[];
+}
+
 /** waipu.tv (module waiputv): GET /api/waiputv; never holds the login */
 export interface WaipuStatus {
 	hasUser: boolean;
@@ -648,7 +676,9 @@ export type ServerEvent =
 	/** tuner sharing changed (boxes, pairing, leases): GET /api/tunershare again */
 	| { type: 'tunershare' }
 	/** waipu.tv changed (login, channels, guide): GET /api/waiputv again */
-	| { type: 'waiputv' };
+	| { type: 'waiputv' }
+	/** the ready-made channel lists changed (looked at, installed): GET /api/listupdate again */
+	| { type: 'listupdate' };
 
 /** what neutrino's lists are, and when evo last took them (GET /channels/import) */
 export interface NeutrinoImportInfo {

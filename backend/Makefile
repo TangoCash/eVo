@@ -93,7 +93,7 @@ install: all
 
 # ---------------------------------------------------------------- host tests
 
-TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/waipu_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/ait_test $(B)/test/videomode_test $(B)/test/channels_test $(B)/test/ci_test $(B)/test/ciplus_test $(B)/test/routes_test $(B)/test/spectrum_test
+TESTS := $(B)/test/core_test $(B)/test/sec_test $(B)/test/fbc_test $(B)/test/devices_test $(B)/test/dvb_test $(B)/test/epg_test $(B)/test/ca_test $(B)/test/iptv_test $(B)/test/waipu_test $(B)/test/lists_test $(B)/test/meta_test $(B)/test/logos_test $(B)/test/ait_test $(B)/test/videomode_test $(B)/test/channels_test $(B)/test/ci_test $(B)/test/ciplus_test $(B)/test/routes_test $(B)/test/spectrum_test
 
 $(B)/test/core_test: $(B)/test/core_test.o $(CORE_OBJS) $(B)/modules/example.so
 	$(CXX) -rdynamic -o $@ $(B)/test/core_test.o $(CORE_OBJS) $(JSONCPP_LIBS) $(MHD_LIBS) -ldl -lpthread
@@ -121,6 +121,9 @@ $(B)/test/iptv_test: $(B)/test/iptv_test.o $(B)/modules/iptv/m3u.o
 	$(CXX) -o $@ $^
 
 $(B)/test/waipu_test: $(B)/test/waipu_test.o $(B)/modules/waiputv/waipu.o
+	$(CXX) -o $@ $^ $(JSONCPP_LIBS)
+
+$(B)/test/lists_test: $(B)/test/lists_test.o $(B)/modules/listupdate/lists.o
 	$(CXX) -o $@ $^ $(JSONCPP_LIBS)
 
 $(B)/test/meta_test: $(B)/test/meta_test.o $(B)/modules/metadata/match.o $(B)/modules/metadata/cache.o $(B)/lib/storage.o
@@ -162,6 +165,7 @@ test: $(TESTS)
 	@echo "== ca"; $(B)/test/ca_test
 	@echo "== iptv"; $(B)/test/iptv_test
 	@echo "== waipu"; $(B)/test/waipu_test
+	@echo "== lists"; $(B)/test/lists_test
 	@echo "== meta"; $(B)/test/meta_test
 	@echo "== logos"; $(B)/test/logos_test
 	@echo "== ait"; $(B)/test/ait_test

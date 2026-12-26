@@ -10,6 +10,8 @@
   lists, all channels) and **Anbieter** (provider lists of the scan).
 - Senderverwaltung: rename, reorder and remove the user's lists, move and
   remove their channels; favourites added, removed and moved.
+- [Ready-made lists](listupdate.md) per satellite from the internet, added
+  or in place of the satellite's channels.
 - A scan's channels are merged in (numbers kept), IPTV playlists add their
   groups as lists.
 - Channel logos come from the [logos](logos.md) module.

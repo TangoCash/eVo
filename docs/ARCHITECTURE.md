@@ -42,7 +42,7 @@ application shown by `evo-browser`. They talk only through the HTTP API, so:
 ### Modules
 evod is a small core (HTTP/SSE, event bus, settings, service registry,
 module host) and one module per feature — `player`, `channels`, `dvb`,
-`iptv`, `waiputv`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
+`iptv`, `waiputv`, `listupdate`, `epg`, `ca-softcam`, `ca-ci`, `recordings`, `media`, `metadata`,
 `weather`, `network`, `storage`, `update`. A module is a shared object in
 `/usr/lib/evo/modules/` (or linked in with `STATIC=1`); adding or removing
 it adds or removes the feature, `/var/tuxbox/evo/modules.json` switches one
@@ -1032,6 +1032,26 @@ file through service `playback` (kind `media`) from where it was stopped
 last (`positions.json`, the newest 300 files; played to the end = from the
 start next time). Pictures are not shown yet.
 
+### Ready-made channel lists: the listupdate module
+What neutrino's plugin "Settings Updater" loads: github.com/horsti58/lua-data
+has a directory per orbital position (`19.2E/`) with `services.xml` and
+`bouquets.xml` in zapit's format, without the `<zapit>` element. One request
+for the repository's tree gives the positions and the hashes of their files,
+which are the version of a position's lists; it is made when the settings
+are opened, at most once an hour. The date shown is the comment in
+`start/services.xml`. Reading that is in `modules/listupdate/lists.cpp`, on its own for
+the host test.
+
+`POST /api/listupdate/install` loads the files of the chosen positions (all
+or none), puts them together in a directory in `/tmp` and calls
+`ChannelList::applyLists(dir, replace)`. The channels module reads them with
+the code of the neutrino import and merges them: numbers stay, lists of the
+same name grow — the names are those a scan gives its provider lists. With
+`replace` the channels of the satellites in the new lists are taken out of
+the provider lists first, and those not there any more are removed unless a
+favourite or one of the user's lists has them. `satellites.xml` is not
+taken, evo has its own (see "Channel scan").
+
 ### waipu.tv: the waiputv module
 The stations of an account come from user-stations (what the account has,
 favourites, hidden and locked ones) and station-config (names, logos,
@@ -1588,7 +1608,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
   core/           module API (module.h), module host, routes, events, settings
   modules/<name>/ one directory per feature module (module.mk + sources):
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
-                  media, metadata, network, pip, player, recordings, system,
+                  listupdate, media, metadata, network, pip, player, recordings, system,
                   storage, update, waiputv, weather
   lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
                   CA PMT, HTTP(S) GET (fetch), media and moving files (storage)

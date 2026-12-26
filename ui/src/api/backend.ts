@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
+import type { ListUpdateStatus, AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -85,6 +85,13 @@ export interface Backend {
 	/** ends what an HbbTV application played, the live picture whole again (module player) */
 	hbbtvStop(): Promise<void>;
 
+	// ready-made channel lists (module listupdate)
+	listUpdate(): Promise<ListUpdateStatus>;
+	setListUpdate(change: { positions?: string[]; mode?: ListUpdateStatus['mode'] }): Promise<ListUpdateStatus>;
+	/** looks at the repository again */
+	checkListUpdate(): Promise<ListUpdateStatus>;
+	/** loads the chosen positions; runs on, see status.busy and .result */
+	installListUpdate(): Promise<ListUpdateStatus>;
 	// waipu.tv (module waiputv)
 	waipu(): Promise<WaipuStatus>;
 	setWaipu(change: WaipuChange): Promise<WaipuStatus>;

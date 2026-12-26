@@ -109,6 +109,10 @@ export function createClient(base = '', token = ''): Backend {
 		setCec: (change) => put(b('/api/settings/cec'), change),
 		cecVolume: (action) => post(b(`/api/cec/volume/${action}`)),
 		setTheme: (change) => put(b('/api/settings/theme'), change),
+		listUpdate: () => get(b('/api/listupdate')),
+		setListUpdate: (c) => put(b('/api/listupdate'), c),
+		checkListUpdate: () => post(b('/api/listupdate/check')),
+		installListUpdate: () => post(b('/api/listupdate/install')),
 		waipu: () => get(b('/api/waiputv')),
 		setWaipu: (c) => put(b('/api/waiputv'), c),
 		waipuLogin: () => post(b('/api/waiputv/login')),
@@ -184,7 +188,7 @@ export function createClient(base = '', token = ''): Backend {
 		subscribe(fn) {
 			const es = new EventSource(b('/api/events'));
 			// every type of ServerEvent: EventSource only hands over named events listened to
-			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep', 'ci', 'spectrum', 'tunershare', 'waiputv'];
+			const names: ServerEvent['type'][] = ['zap', 'epg', 'volume', 'recordings', 'timers', 'playlist', 'scan', 'signal', 'video', 'videomode', 'weather', 'theme', 'standby', 'ca', 'ait', 'modules', 'playback', 'pip', 'message', 'cec', 'sleep', 'ci', 'spectrum', 'tunershare', 'waiputv', 'listupdate'];
 			const handlers = names.map((type) => {
 				const h = (m: MessageEvent) => {
 					try {

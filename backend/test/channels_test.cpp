@@ -280,6 +280,39 @@ int main(int argc, char **argv)
 		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66")).status == 404);
 		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a")).status == 200);
 		CHECK(exists(data + "/services.json"));
+
+		/* ---- ready-made lists (listupdate: ChannelList::applyLists) */
+		const std::string dir = data + "/ready";
+		mkdir(dir.c_str(), 0755);
+		auto lists = [&dir](const std::string &services, const std::string &bouquets) {
+			std::ofstream(dir + "/services.xml") << "<zapit api=\"4\"><sat name=\"19.2E Astra\" position=\"192\"><TS id=\"03f3\" on=\"0001\" frq=\"11362\" inv=\"2\" sr=\"22000\" fec=\"3\" pol=\"0\" mod=\"2\" sys=\"1\">"
+							     << services << "</TS></sat></zapit>";
+			std::ofstream(dir + "/bouquets.xml") << "<zapit api=\"4\">" << bouquets << "</zapit>";
+		};
+		auto listed = [&routes](const std::string &name) {
+			for (const auto &x : routes.dispatch(req("GET", "/api/bouquets")).body)
+				if (x["name"].asString() == name)
+					return true;
+			return false;
+		};
+		const int number = routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a")).body["number"].asInt();
+		lists("<S i=\"2b66\" n=\"ZDF HD\" t=\"19\"/><S i=\"2b7a\" n=\"ZDFinfo neu\" t=\"19\"/>",
+		      "<Bouquet name=\"[E019.2] Neu\"><S i=\"2b66\" t=\"3f3\" on=\"1\" s=\"192\" frq=\"11362\" n=\"ZDF HD\"/><S i=\"2b7a\" t=\"3f3\" on=\"1\" s=\"192\" frq=\"11362\" n=\"ZDFinfo neu\"/></Bouquet>");
+		sr = evo::services::ScanResult();
+		CHECK(list->applyLists(dir, false, sr, err) && sr.added == 1 && sr.updated == 1 && sr.removed == 0 && sr.listsAdded == 1);
+		r = routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a"));
+		CHECK(r.body["name"].asString() == "ZDFinfo neu" && r.body["number"].asInt() == number);
+		CHECK(listed("[E019.2] Neu") && listed("[E019.2] ZDFvision"));
+		// replace: what the new lists lack goes, with the lists it empties
+		lists("<S i=\"2b66\" n=\"ZDF HD\" t=\"19\"/>", "<Bouquet name=\"[E019.2] Neu\"><S i=\"2b66\" t=\"3f3\" on=\"1\" s=\"192\" frq=\"11362\" n=\"ZDF HD\"/></Bouquet>");
+		sr = evo::services::ScanResult();
+		CHECK(list->applyLists(dir, true, sr, err) && sr.removed == 1 && sr.added == 0 && sr.listsAdded == 0);
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b7a")).status == 404);
+		CHECK(listed("[E019.2] Neu") && !listed("[E019.2] ZDFvision"));
+		// nothing in them: nothing changes
+		lists("", "");
+		CHECK(!list->applyLists(dir, true, sr, err) && !err.empty());
+		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66")).status == 200);
 	}
 
 	host.stopAll();

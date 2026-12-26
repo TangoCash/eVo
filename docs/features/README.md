@@ -8,7 +8,7 @@ hides it. Settings are in `/var/tuxbox/evo/<module>.json`, secrets in
 | Area | Pages |
 |---|---|
 | Interface | [interface](interface.md), [web interface and API](webif.md), [help](help.md), [themes](theme.md), [browser and screenshots](browser.md) |
-| Live TV | [tuners, zap and scan (dvb)](dvb.md), [channel lists](channels.md), [decoders and playback (player)](player.md), [picture in picture](pip.md), [tuner sharing](tunershare.md) |
+| Live TV | [tuners, zap and scan (dvb)](dvb.md), [channel lists](channels.md), [lists from the internet](listupdate.md), [decoders and playback (player)](player.md), [picture in picture](pip.md), [tuner sharing](tunershare.md) |
 | Guide | [EPG](epg.md) |
 | Recordings and media | [recordings and timers](recordings.md), [media files](media.md) |
 | IPTV | [IPTV](iptv.md), [waipu.tv](waiputv.md) |

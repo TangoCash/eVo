@@ -1,6 +1,6 @@
 /* Empfang: tuners, channel scan, IPTV. */
 import { useEffect, useRef, useState } from 'react';
-import { Cable, FolderInput, ListVideo, Radar, Radio, Satellite as SatIcon, Tv, TowerControl } from 'lucide-react';
+import { Cable, Download, FolderInput, ListVideo, Radar, Radio, Satellite as SatIcon, Tv, TowerControl } from 'lucide-react';
 import type { ScanRequest, ScanStatus, Tuner } from '../../api/types';
 import { useApp } from '../../lib/store';
 import { useAsync } from '../../lib/hooks';
@@ -10,6 +10,8 @@ import { Group } from '../../components/Nav';
 import { Badge, Progress } from '../../components/display';
 import { TunerSettings, describe, satName } from './TunerSettings';
 import { NeutrinoImportDialog } from './NeutrinoImport';
+import { ListUpdateDialog } from './ListUpdate';
+import { listUpdateHint } from '../../lib/listUpdate';
 import { dayLabel, hhmm } from '../../lib/format';
 import { SGroup, SectionLoad } from './common';
 import { t } from '../../lib/i18n';
@@ -25,6 +27,9 @@ export function ReceptionSettings() {
 	const [importing, setImporting] = useState(false);
 	const importInfo = useAsync(() => (app.has('channel-lists') ? app.api.neutrinoImportInfo() : Promise.resolve(null)), [app.api]);
 	const ii = importInfo.data;
+	const [listing, setListing] = useState(false);
+	const lists = useAsync(() => (app.has('list-update') ? app.api.listUpdate() : Promise.resolve(null)), [app.api]);
+	useEffect(() => app.api.subscribe((e) => e.type === 'listupdate' && lists.reload()), [app.api]); // eslint-disable-line react-hooks/exhaustive-deps
 
 	return (
 		<Group id="set-reception" className="sbody">
@@ -57,6 +62,7 @@ export function ReceptionSettings() {
 
 			<SGroup title={t('Sender')}>
 				{app.has('scan') && <Row id="scan" icon={Radar} label={t('Sendersuchlauf')} hint={t('Satellit, Kabel oder Antenne nach Sendern durchsuchen')} chevron onOk={() => setScan(true)} />}
+				{app.has('list-update') && <Row id="list-update" icon={Download} label={t('Senderlisten aus dem Internet')} hint={listUpdateHint(lists.data)} chevron onOk={() => setListing(true)} />}
 				{app.has('iptv') && <Row id="go-iptv" icon={ListVideo} label={t('IPTV-Playlists')} hint={t('M3U/M3U8 hinzufügen und verwalten')} chevron autoFocus={!app.has('tuners')} onOk={() => app.go({ name: 'iptv' })} />}
 				{app.has('channel-lists') && (
 					<Row
@@ -88,6 +94,7 @@ export function ReceptionSettings() {
 					}}
 				/>
 			)}
+			{listing && <ListUpdateDialog sats={sats.data} onClose={() => setListing(false)} />}
 			{importing && (
 				<NeutrinoImportDialog
 					onClose={() => setImporting(false)}

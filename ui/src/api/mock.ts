@@ -31,6 +31,7 @@ import type {
 	PipState,
 	TunerShareStatus,
 	WaipuStatus,
+	ListUpdateStatus,
 	Playlist,
 	Recording,
 	ScanStatus,
@@ -471,6 +472,7 @@ const MODULE_TABLE: [string, string, string[], string[], string[]][] = [
 	['stbproc', 'Bild & Ton der Box (/proc/stb)', [], [], ['stbproc']],
 	['tunershare', 'Tuner-Sharing im Heimnetz', ['dvb'], ['channels'], ['tunershare']],
 	['waiputv', 'waipu.tv', ['player', 'channels'], ['dvb', 'epg', 'logos'], ['waiputv']],
+	['listupdate', 'Senderlisten aus dem Internet', ['channels'], [], ['list-update']],
 	['help', 'Hilfe', [], [], ['help']],
 	['network', 'Netzwerk', [], [], ['network']],
 	['update', 'Updates', [], [], ['update']],
@@ -538,6 +540,22 @@ let playlists: Playlist[] = [
 ];
 
 /* ----------------------------------------------------------- tuner sharing */
+
+let listUpdate: ListUpdateStatus = {
+	source: 'horsti58/lua-data',
+	mode: 'merge',
+	checked: now(),
+	busy: '',
+	date: '2026-12-01',
+	positions: [
+		{ id: '9.0E', position: 90, selected: false, update: false },
+		{ id: '13.0E', position: 130, selected: true, installed: now() - 40 * 24 * HOUR, date: '2026-11-01', update: true },
+		{ id: '16.0E', position: 160, selected: false, update: false },
+		{ id: '19.2E', position: 192, selected: true, installed: now() - 3 * 24 * HOUR, date: '2026-12-01', update: false },
+		{ id: '23.5E', position: 235, selected: false, update: false },
+		{ id: '28.2E', position: 282, selected: false, update: false },
+	],
+};
 
 let waipu: WaipuStatus = {
 	hasUser: false,
@@ -885,6 +903,25 @@ export function createMock(): Backend {
 		neutrinoImportInfo: () => delay({ from: '/var/tuxbox/config/zapit', available: true, modified: now() - 86400, imported: now() - 3 * 86400, mode: 'first', channels: channels.length, lists: 12 }),
 		importFromNeutrino: (part, mode) => delay(part === 'channels' ? { mode, channels: channels.length, lists: 12, channelsAdded: mode === 'merge' ? 3 : 0 } : { mode }, 400),
 
+		listUpdate: () => delay(listUpdate),
+		async setListUpdate({ positions, mode }) {
+			listUpdate = { ...listUpdate, mode: mode ?? listUpdate.mode, positions: listUpdate.positions.map((p) => (positions ? { ...p, selected: positions.includes(p.id) } : p)) };
+			return delay(listUpdate);
+		},
+		checkListUpdate: () => delay(listUpdate),
+		async installListUpdate() {
+			listUpdate = { ...listUpdate, busy: 'install', result: undefined };
+			setTimeout(() => {
+				listUpdate = {
+					...listUpdate,
+					busy: '',
+					result: { added: 214, updated: 37, removed: listUpdate.mode === 'replace' ? 58 : 0, listsAdded: 3 },
+					positions: listUpdate.positions.map((p) => (p.selected ? { ...p, installed: now(), date: listUpdate.date, update: false } : p)),
+				};
+				emit({ type: 'listupdate' });
+			}, 2000);
+			return delay(listUpdate);
+		},
 		waipu: () => delay(waipu),
 		async setWaipu({ user, password, ...c }) {
 			waipu = { ...waipu, ...c };

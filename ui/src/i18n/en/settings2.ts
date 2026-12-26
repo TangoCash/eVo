@@ -389,6 +389,23 @@ const en: Record<string, string> = {
 	'Zugang entziehen': 'Revoke access',
 	'Entziehen': 'Revoke',
 	'{name} kann die Tuner dieser Box nicht mehr nutzen, bis sie neu gekoppelt wird.': '{name} can no longer use this box\'s tuners until it is paired again.',
+
+	// ListUpdate.tsx, lib/listUpdate.ts (TV and web interface)
+	'Senderlisten aus dem Internet': 'Channel lists from the internet',
+	'Neue Listen verfügbar': 'New lists available',
+	'Geladen: {list}': 'Loaded: {list}',
+	'Fertige Listen je Satellit laden, ohne Suchlauf': 'Load ready-made lists per satellite, without a scan',
+	'geladen, Stand {date}': 'loaded, as of {date}',
+	'neue Liste verfügbar': 'new list available',
+	'{n} entfernt': '{n} removed',
+	'Lädt …': 'Loading …',
+	'Listen laden': 'Load lists',
+	'Die Senderlisten werden geladen …': 'Loading the channel lists …',
+	'Sieht nach, welche Listen es gibt …': 'Looking up which lists there are …',
+	'Fertige Listen von {source}': 'Ready-made lists by {source}',
+	'Stand {date}': 'as of {date}',
+	'Auswählen …': 'Choose …',
+	'nur die der gewählten Satelliten; sonst werden neue ergänzt. Favoriten und eigene Listen bleiben': 'only those of the chosen satellites; otherwise new ones are added. Favourites and your own lists stay',
 };
 
 export default en;
