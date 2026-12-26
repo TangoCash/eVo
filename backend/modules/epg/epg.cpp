@@ -15,6 +15,10 @@
 // - a watchdog (every 10 min) drops what ended over an hour ago and what
 //   lies beyond `days`; the next save writes the cache without it.
 //
+// - on the way the SDT of each transponder visited, and of the live one:
+//   after a pass the channels module brings its lists up to date with them
+//   (ChannelList::updateFromBroadcast).
+//
 // Only channels of the channel list are kept, `days` ahead. Each section
 // version is taken once.
 //
@@ -37,6 +41,7 @@
 
 #include "demux.h"
 #include "eit.h"
+#include "sdt.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
 #include "evo/services/storage.h"
@@ -137,7 +142,7 @@ std::string tpText(const evo::services::Transponder &tp)
 
 /* the EIT filters on one demux */
 struct Filters {
-	evo::dvb::DemuxFilter pf, sched, other;
+	evo::dvb::DemuxFilter pf, sched, other, sdt;
 
 	bool open(int adapter, int demux, bool otherSchedule, std::string &err)
 	{
@@ -158,6 +163,9 @@ struct Filters {
 			err = "schedule other: " + other.error();
 			return false;
 		}
+		// 0x42: the services of this TS; the guide works without it
+		if (sdt.open(adapter, demux) && !sdt.sections(0x11, 0x42, 0xff))
+			sdt.close();
 		return true;
 	}
 
@@ -166,6 +174,7 @@ struct Filters {
 		pf.close();
 		sched.close();
 		other.close();
+		sdt.close();
 	}
 
 	bool isOpen() const { return pf.isOpen(); }
@@ -173,9 +182,9 @@ struct Filters {
 	/** waits up to `ms` and hands each section read to `fn` */
 	void read(int ms, const std::function<void(const uint8_t *, size_t)> &fn)
 	{
-		struct pollfd p[3];
+		struct pollfd p[4];
 		int n = 0;
-		for (auto *f : {&pf, &sched, &other})
+		for (auto *f : {&pf, &sched, &other, &sdt})
 			if (f->isOpen())
 				p[n++] = {f->fd(), POLLIN, 0};
 		if (::poll(p, n, ms) <= 0)
@@ -228,6 +237,7 @@ public:
 			target_.adapter = e.get("adapter", -1).asInt();
 			target_.demux = e.get("demux", 0).asInt();
 			target_.prefix = e.get("idPrefix", "").asString();
+			target_.channel = e.get("channelId", "").asString();
 			liveOnid_ = e.get("onid", 0).asUInt();
 			liveTsid_ = e.get("tsid", 0).asUInt();
 			int tuner = e.get("tuner", -1).asInt();
@@ -362,7 +372,7 @@ private:
 
 	struct Target {
 		int adapter = -1, demux = 0;
-		std::string prefix;
+		std::string prefix, channel;
 	};
 
 	bool setting(const char *key, bool def) { std::lock_guard<std::mutex> l(sm_); return settings_.get(key, def).asBool(); }
@@ -388,6 +398,7 @@ private:
 			ctx_->log().info("Cache: " + std::to_string(n) + " Sendungen aus " + cachePath());
 		Filters f;
 		Target cur;
+		evo::dvb::SdtTable services;
 		unsigned seen = 0;
 		auto lastFlush = Clock::now(), lastSave = lastFlush;
 		for (;;) {
@@ -398,6 +409,7 @@ private:
 				if (gen_ != seen) {
 					seen = gen_;
 					cur = target_;
+					services = evo::dvb::SdtTable();
 					f.close();
 					std::string err;
 					if (cur.adapter >= 0 && !cur.prefix.empty() && !f.open(cur.adapter, cur.demux, setting("otherSchedule", true), err))
@@ -408,7 +420,13 @@ private:
 					continue;
 				}
 			}
-			f.read(500, [&](const uint8_t *s, size_t len) { section(s, len, cur.prefix); });
+			f.read(500, [&](const uint8_t *s, size_t len) {
+				evo::services::Channel c;
+				if (s[0] != 0x42)
+					section(s, len, cur.prefix);
+				else if (services.add(s, len) && channels_ && channels_->find(cur.channel, c))
+					noteServices(cur.prefix, c.tp, services);
+			});
 			auto t = Clock::now();
 			if (t - lastFlush >= std::chrono::seconds(2)) {
 				lastFlush = t;
@@ -471,11 +489,61 @@ private:
 				ctx_->log().info("EIT-Durchlauf: " + std::to_string(lent) + " Transponder, " + std::to_string(store_.events()) + " Sendungen, " +
 						 std::to_string(store_.channels()) + " Sender");
 				saveCache();
+				updateChannels();
 				if (!sleepFor(std::chrono::hours(std::max(1, setting("updateHours", 24)))))
 					return;
-			} else if (!sleepFor(std::chrono::minutes(10))) // no tuner free: later again
-				return;
+			} else {
+				// no tuner free: later again; what live TV saw meanwhile
+				if (Clock::now() - lastUpkeep_ >= std::chrono::hours(1))
+					updateChannels();
+				if (!sleepFor(std::chrono::minutes(10)))
+					return;
+			}
 		}
+	}
+
+	/** the services a transponder carries, kept for updateChannels() */
+	void noteServices(const std::string &prefix, const evo::services::Transponder &tp, const evo::dvb::SdtTable &t)
+	{
+		// another transponder than tuned (switch, wrong list): no word on this one
+		if (t.onid() != tp.onid || t.tsid() != tp.tsid)
+			return;
+		evo::services::SeenTransponder s;
+		s.idPrefix = prefix;
+		s.tp = tp;
+		for (const auto &x : t.services()) {
+			evo::services::SeenService v;
+			v.sid = x.sid;
+			v.type = x.type;
+			v.name = x.name;
+			v.provider = x.provider;
+			v.encrypted = x.scrambled;
+			s.services.push_back(v);
+		}
+		std::lock_guard<std::mutex> l(servicesM_);
+		services_[prefix + "/" + tpText(tp)] = std::move(s);
+	}
+
+	/** the channel lists brought up to date with what was read since the last
+	 *  time; not before the clock is right (channels go after days) */
+	void updateChannels()
+	{
+		if (!clockOk())
+			return;
+		std::vector<evo::services::SeenTransponder> seen;
+		{
+			std::lock_guard<std::mutex> l(servicesM_);
+			for (auto &kv : services_)
+				seen.push_back(std::move(kv.second));
+			services_.clear();
+		}
+		if (seen.empty())
+			return;
+		lastUpkeep_ = Clock::now();
+		evo::services::ScanResult r;
+		std::string err;
+		if (!channels_->updateFromBroadcast(seen, r, err))
+			ctx_->log().warn("Senderpflege: " + err);
 	}
 
 	/** reads one transponder on a lent tuner until nothing new comes
@@ -488,6 +556,7 @@ private:
 			preempted_ = false;
 		}
 		Filters f;
+		evo::dvb::SdtTable services;
 		std::string err;
 		int got = 0;
 		if (!f.open(lease.adapter, lease.demux, setting("otherSchedule", true), err))
@@ -501,7 +570,10 @@ private:
 						break;
 				}
 				f.read(500, [&](const uint8_t *s, size_t len) {
-					if (section(s, len, ti.idPrefix)) {
+					if (s[0] == 0x42) {
+						if (services.add(s, len))
+							noteServices(ti.idPrefix, ti.tp, services);
+					} else if (section(s, len, ti.idPrefix)) {
 						got++;
 						lastNew = Clock::now();
 					}
@@ -1047,6 +1119,10 @@ private:
 	std::atomic<bool> running_{false};
 	Target target_;
 	unsigned liveOnid_ = 0, liveTsid_ = 0;
+
+	std::mutex servicesM_;
+	std::map<std::string, evo::services::SeenTransponder> services_;
+	Clock::time_point lastUpkeep_ = Clock::now(); // background thread only
 	unsigned gen_ = 0;
 	int bgTuner_ = -1;
 	bool preempted_ = false;

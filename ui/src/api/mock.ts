@@ -26,6 +26,7 @@ import type {
 	MetaSettings,
 	StorageSettings,
 	EpgEvent,
+	ChannelSettings,
 	EpgSettings,
 	NetworkConfig,
 	PipState,
@@ -677,6 +678,7 @@ let system: SystemSettings = {
 // a CAM in slot 1 (mock): its menu and a PIN question
 let ciSlots: CiSlot[] = [{ slot: 0, present: true, ready: true, name: 'AlphaCrypt Classic', caids: ['0500', '1702'] }];
 let ciSettings: CiSettings = { mode: 'auto' };
+let channelSettings: ChannelSettings = { autoUpdate: true, autoRemove: false, gone: 1, last: { at: now() - 5 * HOUR, transponders: 86, added: 2, updated: 3, moved: 0, removed: 0 } };
 let epgSettings: EpgSettings = { sources: { dvb: true, xmltv: true }, xmltvUrls: ['https://example.invalid/epg.xml.gz'], days: 7, updateHours: 12, updated: now() - 3 * HOUR };
 
 let network: NetworkConfig = { interface: 'eth0', dhcp: true, address: '192.168.178.65', netmask: '255.255.255.0', gateway: '192.168.178.1', dns: ['192.168.178.1'], hostname: 'hd51', mac: '00:1D:EC:0C:4A:22', connected: true };
@@ -1231,6 +1233,11 @@ export function createMock(): Backend {
 		async setSystemSettings(s) {
 			system = { ...system, ...s };
 			return delay(system, 80);
+		},
+		channelSettings: () => delay(channelSettings),
+		async setChannelSettings(s) {
+			channelSettings = { ...channelSettings, ...s };
+			return delay(channelSettings, 80);
 		},
 		epgSettings: () => delay(epgSettings),
 		async setEpgSettings(s) {

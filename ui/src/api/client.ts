@@ -177,6 +177,8 @@ export function createClient(base = '', token = ''): Backend {
 		systemSettings: () => get(b('/api/settings/system')),
 		setSystemSettings: (s) => put(b('/api/settings/system'), s),
 		resolution: (action) => post(b(`/api/settings/system/resolution/${action}`), {}),
+		channelSettings: () => get(b('/api/settings/channels')),
+		setChannelSettings: (s) => put(b('/api/settings/channels'), s),
 		epgSettings: () => get(b('/api/settings/epg')),
 		setEpgSettings: (s) => put(b('/api/settings/epg'), s),
 		refreshEpg: () => post(b('/api/epg/refresh')),

@@ -5,7 +5,8 @@
   send their whole bouquet's).
 - **Background pass**: a tuner live TV does not use visits the transponders
   of the channel list, most channels first, and repeats the pass every few
-  hours.
+  hours. On the way it reads their services for the
+  [channel upkeep](channels.md).
 - **XMLTV** for IPTV channels: the playlists' guides (url-tvg) and own
   addresses (`.xml`, `.xml.gz`), matched by tvg-id or name.
 - Texts in German first, genres, parental rating; character sets of the

@@ -11,6 +11,7 @@
 #include <fstream>
 #include <iostream>
 #include <sys/stat.h>
+#include <ctime>
 #include <unistd.h>
 
 static int failures = 0;
@@ -23,6 +24,18 @@ static int failures = 0;
 	} while (0)
 
 using namespace evo;
+
+/* the clock of this program and of the module, to be put forward */
+static time_t ahead = 0;
+extern "C" time_t time(time_t *t) noexcept
+{
+	struct timespec ts;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	time_t now = ts.tv_sec + ahead;
+	if (t)
+		*t = now;
+	return now;
+}
 
 static std::string tempDir()
 {
@@ -313,6 +326,136 @@ int main(int argc, char **argv)
 		lists("", "");
 		CHECK(!list->applyLists(dir, true, sr, err) && !err.empty());
 		CHECK(routes.dispatch(req("GET", "/api/channels/s192-1-3f3-2b66")).status == 200);
+	}
+
+	/* ---- the upkeep (epg: ChannelList::updateFromBroadcast) */
+	if (list) {
+		using evo::services::SeenService;
+		using evo::services::SeenTransponder;
+		auto tp = [](uint16_t tsid, uint32_t f) {
+			evo::services::Transponder t;
+			t.delivery = evo::services::Transponder::Delivery::DvbS2;
+			t.orbitalPosition = 192;
+			t.frequency = f;
+			t.symbolRate = 22000000;
+			t.tsid = tsid;
+			t.onid = 1;
+			return t;
+		};
+		const auto A = tp(0x500, 11000000), B = tp(0x501, 11100000);
+		std::vector<evo::services::Channel> all;
+		auto put = [&all](const evo::services::Transponder &t, uint16_t sid, const char *name) {
+			evo::services::Channel c;
+			c.tp = t;
+			c.sid = sid;
+			c.serviceType = 0x19;
+			c.name = name;
+			c.provider = "P";
+			all.push_back(c);
+		};
+		put(A, 1, "Eins");
+		put(A, 2, "Zwei");
+		put(A, 3, "Drei");
+		put(B, 9, "Neun");
+		evo::services::ScanResult sr;
+		std::string err;
+		CHECK(list->applyScan(all, {}, sr, err) && sr.added == 4);
+		auto sv = [](uint16_t sid, const char *name, bool enc = false, int type = 0x19) {
+			SeenService s;
+			s.sid = sid;
+			s.type = type;
+			s.name = name;
+			s.provider = "P";
+			s.encrypted = enc;
+			return s;
+		};
+		auto pass = [&](std::vector<SeenTransponder> seen) {
+			sr = evo::services::ScanResult();
+			err.clear();
+			CHECK(list->updateFromBroadcast(seen, sr, err));
+		};
+		auto get = [&routes](const std::string &id) { return routes.dispatch(req("GET", "/api/channels/s192-1-" + id)); };
+		auto names = [&routes](const std::string &list) {
+			std::string s;
+			for (const auto &c : routes.dispatch(req("GET", "/api/bouquets/" + list + "/channels")).body)
+				s += c["name"].asString() + ",";
+			return s;
+		};
+		auto put_ = [&routes](const char *key, bool on) {
+			Json::Value v;
+			v[key] = on;
+			return routes.dispatch(req("PUT", "/api/settings/channels", v)).body;
+		};
+		r = routes.dispatch(req("GET", "/api/settings/channels"));
+		CHECK(r.body["autoUpdate"].asBool() && !r.body["autoRemove"].asBool() && r.body["gone"].asInt() == 0 && !r.body.isMember("last"));
+		const int two = get("500-2").body["number"].asInt();
+
+		// off: nothing
+		put_("autoUpdate", false);
+		pass({{"s192", A, {sv(1, "Eins neu"), sv(2, "Zwei"), sv(3, "Drei")}}});
+		CHECK(get("500-1").body["name"].asString() == "Eins");
+		put_("autoUpdate", true);
+
+		// a name, a new channel; not the encrypted one (the list has none), no data service
+		pass({{"s192", A, {sv(1, "Eins neu"), sv(2, "Zwei"), sv(3, "Drei"), sv(4, "Vier"), sv(5, "Pay", true), sv(6, "Daten", false, 0x0c)}}});
+		CHECK(sr.updated == 1 && sr.added == 1 && sr.moved == 0 && sr.removed == 0);
+		CHECK(get("500-1").body["name"].asString() == "Eins neu" && get("500-4").status == 200 && get("500-5").status == 404 && get("500-6").status == 404);
+		CHECK(names("new-tv") == "Vier,");
+		CHECK(routes.dispatch(req("GET", "/api/settings/channels")).body["last"]["added"].asInt() == 1);
+		// the same onid/tsid on another frequency says nothing about these
+		auto twin = A;
+		twin.frequency = 12000000;
+		pass({{"s192", twin, {sv(77, "X")}}});
+		CHECK(sr.added == 0 && get("500-4d").status == 404);
+
+		// Zwei moves to B, as a favourite and with its number
+		Json::Value fav;
+		fav["channels"].append("s192-1-500-2");
+		fav["channels"].append("s192-1-500-3");
+		CHECK(routes.dispatch(req("PUT", "/api/favorites", fav)).status < 300);
+		CHECK(names("fav") == "Zwei,Drei,");
+		pass({{"s192", A, {sv(1, "Eins neu"), sv(3, "Drei"), sv(4, "Vier")}}, {"s192", B, {sv(9, "Neun"), sv(12, "ZWEI ")}}});
+		CHECK(sr.moved == 1 && sr.added == 0 && sr.removed == 0);
+		CHECK(get("500-2").status == 404 && get("501-c").body["number"].asInt() == two);
+		CHECK(names("fav") == "ZWEI ,Drei," && names("new-tv") == "Vier,");
+
+		// Eins and Drei (a favourite) are missing: gone after three passes and seven days
+		const std::vector<SeenTransponder> without = {{"s192", A, {sv(4, "Vier")}}};
+		put_("autoRemove", true);
+		for (int i = 0; i < 4; i++) {
+			pass(without);
+			CHECK(sr.removed == 0 && !get("500-1").body.isMember("gone"));
+			ahead += 86400;
+		}
+		// there again: counted anew
+		pass({{"s192", A, {sv(1, "Eins neu"), sv(4, "Vier")}}});
+		ahead += 4 * 86400;
+		// a pass that did not see the transponder counts nothing
+		pass({{"s192", B, {sv(9, "Neun"), sv(12, "ZWEI ")}}});
+		CHECK(sr.removed == 0 && get("500-1").status == 200);
+		put_("autoRemove", false);
+		pass(without);
+		CHECK(get("500-3").body["gone"].asBool() && !get("500-1").body.isMember("gone"));
+		ahead += 8 * 86400;
+		pass(without);
+		CHECK(!get("500-1").body.isMember("gone")); // long enough, but two passes only
+		pass(without);
+		CHECK(sr.removed == 0 && get("500-1").body["gone"].asBool());
+		CHECK(routes.dispatch(req("GET", "/api/settings/channels")).body["gone"].asInt() == 2);
+		// the marks are in the file
+		host.stopAll();
+		host.startAll();
+		list = services.get<evo::services::ChannelList>("channels");
+		CHECK(list && get("500-1").body["gone"].asBool());
+		if (list) {
+			put_("autoRemove", true);
+			pass(without);
+			CHECK(sr.removed == 1 && get("500-1").status == 404 && get("500-3").body["gone"].asBool()); // the favourite stays
+			ahead += 31 * 86400;
+			pass({{"s192", A, {sv(3, "Drei"), sv(4, "Vier")}}});
+			CHECK(!get("500-3").body.isMember("gone"));
+			CHECK(names("new-tv").empty()); // 30 days
+		}
 	}
 
 	host.stopAll();

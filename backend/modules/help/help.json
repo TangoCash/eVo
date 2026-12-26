@@ -571,7 +571,7 @@
 			},
 			"clist": {
 				"title": "Senderliste",
-				"text": "Links die Listen, in der Mitte die Sender, rechts das Programm des markierten Senders. Die Liste öffnet dort, wo sie zuletzt verlassen wurde.",
+				"text": "Links die Listen, in der Mitte die Sender, rechts das Programm des markierten Senders. Die Liste öffnet dort, wo sie zuletzt verlassen wurde. »Neue Sender« zeigt 30 Tage lang, was automatisch dazukam; »nicht mehr gefunden« steht bei Sendern, die seit einer Woche fehlen.",
 				"keys": [
 					{
 						"keys": [
@@ -1629,7 +1629,7 @@
 			},
 			"settings/reception": {
 				"title": "Empfang",
-				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, fertige Senderlisten aus dem Internet, IPTV-Playlists und die Übernahme von Neutrino.",
+				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, fertige Senderlisten aus dem Internet, IPTV-Playlists und die Übernahme von Neutrino. »Sender automatisch aktualisieren« hält die Listen im EPG-Durchlauf aktuell: Namen, neue und umgezogene Sender. »Verschwundene Sender entfernen« löscht, was eine Woche lang fehlt; Favoriten und Sender eigener Listen bleiben.",
 				"keys": [
 					{
 						"keys": [
@@ -3311,7 +3311,7 @@
 			},
 			"clist": {
 				"title": "Channel list",
-				"text": "Lists on the left, channels in the middle, the highlighted channel's programme on the right. The list opens where it was left.",
+				"text": "Lists on the left, channels in the middle, the highlighted channel's programme on the right. The list opens where it was left. “New channels” shows for 30 days what was added automatically; “no longer found” marks channels that have been missing for a week.",
 				"keys": [
 					{
 						"keys": [
@@ -4369,7 +4369,7 @@
 			},
 			"settings/reception": {
 				"title": "Reception",
-				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, ready-made channel lists from the internet, IPTV playlists and the import from Neutrino.",
+				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, ready-made channel lists from the internet, IPTV playlists and the import from Neutrino. “Update channels automatically” keeps the lists current during the EPG pass: names, new and moved channels. “Remove channels that are gone” deletes what has been missing for a week; favourites and channels of your own lists stay.",
 				"keys": [
 					{
 						"keys": [

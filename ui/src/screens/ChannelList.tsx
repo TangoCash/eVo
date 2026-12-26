@@ -482,7 +482,7 @@ const ChannelRow = memo(function ChannelRow({
 	moving: boolean;
 }) {
 	return (
-		<div className={`crow ${selected ? 'crow--sel' : ''} ${playing ? 'crow--playing' : ''} ${moving ? 'crow--moving' : ''}`}>
+		<div className={`crow ${selected ? 'crow--sel' : ''} ${playing ? 'crow--playing' : ''} ${moving ? 'crow--moving' : ''} ${c.gone ? 'crow--gone' : ''}`}>
 			{editing ? <GripVertical className="crow__grip" /> : <span className="crow__num num">{c.number}</span>}
 			<ChannelLogo channel={c} size="sm" />
 			<span className="crow__text">
@@ -491,7 +491,7 @@ const ChannelRow = memo(function ChannelRow({
 					{favorite && <Star className="crow__star" />}
 					{c.encrypted && <Lock className="crow__lock" />}
 				</span>
-				<span className="crow__now clip">{n ? n.title : c.group ?? ''}</span>
+				<span className="crow__now clip">{c.gone ? t('nicht mehr gefunden') : n ? n.title : c.group ?? ''}</span>
 			</span>
 			{n && <Progress className="crow__progress" value={progress(n.start, n.duration, ts)} />}
 			{playing && <span className="crow__live" />}

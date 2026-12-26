@@ -104,11 +104,12 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/bouquets/{id}/channels': {
 		summary: 'Channels of a list.',
 		answer: 'Channel[]; 404 unknown list',
-		note: 'id from GET /api/bouquets; "all-tv", "all-radio" (DVB) and "all-iptv" (TV and radio streams) are the complete lists.',
+		note: 'id from GET /api/bouquets; "all-tv", "all-radio" (DVB) and "all-iptv" (TV and radio streams) are the complete lists; "new-tv" and "new-radio" what the upkeep (GET /api/settings/channels) added in the last 30 days, listed while there is something.',
 	},
 	'GET /api/channels/{id}': {
 		summary: 'One channel.',
 		answer: 'Channel; 404 unknown channel',
+		note: 'gone: true — missing on its transponder for a week and at least three passes.',
 	},
 	'GET /api/channels/{id}/logo': {
 		summary: 'The channel\'s logo file (its own IPTV logo, else what the logos module finds).',
@@ -248,6 +249,19 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'POST /api/epg/refresh': {
 		summary: 'Read the EPG anew (forgets the table versions seen, reopens the filters, loads the XMLTV guides again).',
 		answer: '204',
+	},
+	'GET /api/settings/channels': {
+		summary: 'The channel upkeep: lists brought up to date by the EPG background pass.',
+		answer: '{ autoUpdate, autoRemove, gone: number of channels no longer found, last?: { at, transponders, added, updated, moved, removed } }',
+		note: 'last: the last pass since evod started. Favourites and channels of the user\'s own lists are never removed.',
+	},
+	'PUT /api/settings/channels': {
+		summary: 'Change the channel upkeep; fields left out stay.',
+		body: {
+			autoUpdate: 'boolean, optional (default true): names, new and moved channels',
+			autoRemove: 'boolean, optional (default false): channels no longer found are removed',
+		},
+		answer: 'as GET',
 	},
 	'GET /api/settings/epg': {
 		summary: 'EPG settings.',

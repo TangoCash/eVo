@@ -13,6 +13,8 @@ export interface Channel {
 	hd?: boolean;
 	uhd?: boolean;
 	encrypted?: boolean;
+	/** its transponder has not carried it for a week and more */
+	gone?: boolean;
 	/** orbital position for sat, e.g. "19.2°E" */
 	position?: string;
 	/** IPTV: playlist, group-title, tvg-id */
@@ -619,6 +621,16 @@ export interface SystemSettings {
 	resolutions?: { mode: string; tv: boolean }[];
 	/** during playback the output follows the video's frame rate (24/50/60 Hz) */
 	autoFrameRate?: boolean;
+}
+
+/** the channel upkeep of the epg module's background pass */
+export interface ChannelSettings {
+	autoUpdate: boolean;
+	autoRemove: boolean;
+	/** channels no longer found (read only) */
+	gone: number;
+	/** the last pass since evod started (read only) */
+	last?: { at: number; transponders: number; added: number; updated: number; moved: number; removed: number };
 }
 
 export interface EpgSettings {

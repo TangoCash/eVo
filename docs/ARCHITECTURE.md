@@ -622,6 +622,22 @@ picture; its state is `scan` and nothing else picks it meanwhile.
   named as neutrino names them (`[E019.2] ARD`), so neutrino's lists grow;
   `clear` removes the scanned satellites' channels that were not found
   again (never when nothing was found). Cancelled: nothing is written.
+- **Upkeep without a scan** (`ChannelList::updateFromBroadcast`,
+  `GET|PUT /settings/channels`): the epg module reads the SDT actual of
+  every transponder its background pass visits and of the live one
+  (`SdtTable`, only complete tables whose onid/tsid are the listed ones)
+  and hands them over after the pass, or hourly while no tuner is free;
+  not before the clock is set. A channel is judged only on the transponder
+  it is listed on, frequency included (some providers reuse onid/tsid).
+  Name, encrypted flag, type and provider follow the broadcast; a new
+  service goes to its provider list and gets `added` (list "Neue Sender",
+  30 days), encrypted ones only when the satellite's list has some. A new
+  service with the kind and name of the one channel missing in the same
+  pass is that channel moved: number, favourite and lists follow. Missing
+  ones count `missed` and keep `missingSince` in services.json; three
+  passes and seven days make them `gone`: marked, with `autoRemove`
+  removed unless a favourite or in a user's list. Transponders without a
+  listed channel are not visited.
 - Cable and terrestrial (untested on a box: the hd51 has DVB-S2 tuners
   only; the parsing is host-tested in `dvb_test`): the tuner's mode must
   be `cable` / `terrestrial`. `region` is a cable network of neutrino's
@@ -1655,7 +1671,7 @@ backend/   evod (C++17, plain Makefile for the buildsystem)
                   ca-ci, ca-softcam, channels, dvb, epg, frontpanel, iptv,
                   listupdate, media, metadata, multiboot, network, pip, player, recordings, system,
                   storage, update, waiputv, weather
-  lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT,
+  lib/            code modules share: demux, decoders, PSI (PAT/PMT), EIT, SDT,
                   CA PMT, HTTP(S) GET (fetch), media and moving files (storage)
   test/           host tests (make test)
 browser/   evo-browser on WPE WebKit (C; package/evo/browser)

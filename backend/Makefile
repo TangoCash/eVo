@@ -108,7 +108,7 @@ $(B)/test/fbc_test: $(B)/test/fbc_test.o $(B)/modules/dvb/fbc.o
 $(B)/test/devices_test: $(B)/test/devices_test.o $(B)/modules/dvb/devices.o
 	$(CXX) -o $@ $^
 
-$(B)/test/dvb_test: $(B)/test/dvb_test.o $(B)/modules/dvb/tunercfg.o $(B)/modules/dvb/sec.o $(B)/modules/dvb/scan.o $(B)/lib/psi.o $(B)/lib/eit.o
+$(B)/test/dvb_test: $(B)/test/dvb_test.o $(B)/modules/dvb/tunercfg.o $(B)/modules/dvb/sec.o $(B)/modules/dvb/scan.o $(B)/lib/psi.o $(B)/lib/eit.o $(B)/lib/sdt.o
 	$(CXX) -o $@ $^ $(JSONCPP_LIBS) $(PUGIXML_LIBS)
 
 $(B)/test/epg_test: $(B)/test/epg_test.o $(B)/lib/eit.o $(B)/modules/epg/store.o

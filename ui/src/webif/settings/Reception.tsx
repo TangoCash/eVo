@@ -5,7 +5,8 @@
  * copied: that file pulls in the TV interface's dialogs and styles. */
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/backend';
-import type { ListUpdateStatus, LnbConfig, NeutrinoImportPart, Playlist, PlaylistInput, Satellite, ScanRequest, ScanStatus, SwitchType, Tuner, TunerConfig } from '../../api/types';
+import type { ChannelSettings, ListUpdateStatus, LnbConfig, NeutrinoImportPart, Playlist, PlaylistInput, Satellite, ScanRequest, ScanStatus, SwitchType, Tuner, TunerConfig } from '../../api/types';
+import { removeHint, upkeepHint } from '../../lib/channelUpkeep';
 import { dayLabel, hhmm } from '../../lib/format';
 import { t } from '../../lib/i18n';
 import { listDate, listPositionHint, listUpdateHint, listUpdateResult } from '../../lib/listUpdate';
@@ -24,6 +25,9 @@ export function ReceptionSection(p: SP) {
 	const ii = info.data;
 	const list = tuners.data ?? [];
 	const [listing, setListing] = useState(false);
+	const upkeep = useLoad(() => (has('channel-lists') && has('epg') ? api.channelSettings() : Promise.resolve(null)), [api]);
+	const up = upkeep.data;
+	const saveUpkeep = (s: Partial<Pick<ChannelSettings, 'autoUpdate' | 'autoRemove'>>) => api.setChannelSettings(s).then(upkeep.set, p.fail);
 	const lists = useLoad(() => (has('list-update') ? api.listUpdate() : Promise.resolve(null)), [api]);
 	useEffect(() => api.subscribe((e) => e.type === 'listupdate' && lists.reload()), [api]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -77,6 +81,8 @@ export function ReceptionSection(p: SP) {
 							</button>
 						</Field>
 					)}
+					{up && <ToggleField label={t('Sender automatisch aktualisieren')} hint={upkeepHint(up)} value={up.autoUpdate} onChange={(autoUpdate) => saveUpkeep({ autoUpdate })} />}
+					{up && <ToggleField label={t('Verschwundene Sender entfernen')} hint={removeHint(up)} value={up.autoUpdate && up.autoRemove} disabled={!up.autoUpdate} onChange={(autoRemove) => saveUpkeep({ autoRemove })} />}
 					{has('channel-lists') && (
 						<Field
 							label={t('Von Neutrino übernehmen')}

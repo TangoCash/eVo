@@ -17,6 +17,7 @@ Module anbieten.
 - DVB-S/S2, DVB-C, DVB-T/T2; DiSEqC 1.0/1.1/1.2, USALS, Unicable, JESS, FBC-Tuner
 - Sendersuchlauf (satellites.xml, NIT, Kabelnetze, terrestrische Regionen)
 - fertige Senderlisten je Satellit aus dem Internet, ohne Suchlauf
+- Sender bleiben von selbst aktuell: Namen, neue und umgezogene Sender
 - TV-, Radio- und IPTV-Listen; Favoriten, eigene und Anbieterlisten
 - Infoleiste mit jetzt/danach, Details und Film-/Serieninfos
 - Bild im Bild, Timeshift, Sleep-Timer, Standby
@@ -84,6 +85,7 @@ feature is a module; the interface shows what the installed modules offer.
 - DVB-S/S2, DVB-C, DVB-T/T2; DiSEqC 1.0/1.1/1.2, USALS, Unicable, JESS, FBC tuners
 - channel scan (satellites.xml, NIT, cable networks, terrestrial regions)
 - ready-made channel lists per satellite from the internet, without a scan
+- channels stay current by themselves: names, new and moved channels
 - TV, radio and IPTV lists; favourites, user and provider lists
 - infobar with now/next, details and film/series info
 - picture in picture, timeshift, sleep timer, standby

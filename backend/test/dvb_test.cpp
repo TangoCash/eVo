@@ -219,6 +219,19 @@ static void testScan()
 	if (sd.services.size() == 1)
 		CHECK(sd.services[0].name == "M+Cine Espa\xc3\xb1");
 	CHECK(!parseSdt(section({0x4e, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8}), sd)); // an EIT
+	{ // a table of two sections, the second one first; then a new version
+		auto part = [](uint8_t version, uint8_t number, uint8_t sid) {
+			return section({0x42, 0, 0, 0x04, 0x22, (uint8_t)(0xc1 | version << 1), number, 1, 0x00, 0x01, 0xff, 0x00, sid, 0xfc, 0x80, 5, 0x48, 3, 0x01, 0, 0});
+		};
+		evo::dvb::SdtTable t;
+		auto add = [&t](const std::vector<uint8_t> &s) { return t.add(s.data(), s.size()); };
+		CHECK(!add(part(3, 1, 2)) && !add(part(3, 1, 2)));
+		CHECK(add(part(3, 0, 1)) && t.tsid() == 0x422 && t.onid() == 1);
+		CHECK(t.services().size() == 2 && t.services()[0].sid == 1 && t.services()[1].sid == 2);
+		CHECK(!add(part(3, 0, 1))); // told once
+		CHECK(!add(part(4, 0, 9)));
+		CHECK(add(part(4, 1, 8)) && t.services()[0].sid == 9);
+	}
 
 	// NIT actual: a DVB-S2 transponder 11743 V 27500 3/4 8PSK at 19.2E
 	std::vector<uint8_t> nit = {0x40, 0, 0, 0x00, 0x01, 0xc1, 0x00, 0x00, 0xf0, 0x00, 0xf0, 19,

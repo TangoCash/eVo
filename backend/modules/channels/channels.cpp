@@ -11,6 +11,11 @@
 // favourites to evo's. Evo's favourites are its own (channels.json).
 // Offers service "channels".
 //
+// Upkeep (updateFromBroadcast, from the epg module's background pass): names,
+// new and moved channels follow the broadcast; what is missing for a week is
+// marked and, with `autoRemove`, removed — never favourites or channels of
+// the user's lists. GET|PUT /settings/channels {autoUpdate, autoRemove}.
+//
 // Other modules contribute channels and lists (setExternal: the iptv
 // module's playlists). They are a mode of their own beside TV and radio:
 // GET /bouquets?mode=tv|radio|iptv (radio=true still means radio) — TV and
@@ -429,6 +434,9 @@ private:
 				c.number = j.get("number", 0).asInt();
 				c.encrypted = j.get("encrypted", false).asBool();
 				c.provider = j.get("provider", "").asString();
+				c.added = j.get("added", 0).asInt64();
+				c.missingSince = j.get("missingSince", 0).asInt64();
+				c.missed = j.get("missed", 0).asInt();
 				finish(c, pos);
 				out.chans[c.id] = c;
 			}
@@ -489,6 +497,11 @@ private:
 			if (c.number) j["number"] = c.number;
 			if (c.encrypted) j["encrypted"] = true;
 			if (!c.provider.empty()) j["provider"] = c.provider;
+			if (c.added) j["added"] = (Json::Int64)c.added;
+			if (c.missed) {
+				j["missingSince"] = (Json::Int64)c.missingSince;
+				j["missed"] = c.missed;
+			}
 			sv["transponders"][it->second]["channels"].append(j);
 		}
 		Json::Value bq;
@@ -540,12 +553,26 @@ private:
 		std::vector<std::string> tv, radio;
 		for (auto *c : sorted)
 			(c->radio ? radio : tv).push_back(c->id);
+		// what the upkeep added lately, the newest first
+		std::vector<std::string> fresh[2];
+		const int64_t since = (int64_t)time(nullptr) - kNewFor;
+		std::stable_sort(sorted.begin(), sorted.end(), [](const Channel *a, const Channel *b) { return a->added != b->added ? a->added > b->added : a->name < b->name; });
+		for (auto *c : sorted)
+			if (c->added && c->added > since)
+				fresh[c->radio].push_back(c->id);
 
 		std::lock_guard<std::mutex> l(m_);
 		dvbChannels_ = st.chans;
 		dvbBouquets_ = std::move(bqs);
 		dvbTv_ = std::move(tv);
 		dvbRadio_ = std::move(radio);
+		for (int r = 0; r < 2; r++) {
+			new_[r].id = r ? "new-radio" : "new-tv";
+			new_[r].name = "Neue Sender";
+			new_[r].kind = "all";
+			new_[r].radio = r;
+			new_[r].channels = std::move(fresh[r]);
+		}
 		stored_ = std::move(st);
 		rebuildLocked();
 		loadFavorites();
@@ -567,7 +594,11 @@ private:
 				if (a.name != b.name || a.number != b.number || a.encrypted != b.encrypted || a.tp.frequency != b.tp.frequency ||
 				    a.tp.symbolRate != b.tp.symbolRate)
 					updated++;
-				it->second = b;
+				Channel c = b;
+				c.added = a.added;
+				c.missingSince = a.missingSince;
+				c.missed = a.missed;
+				it->second = c;
 			}
 		}
 		auto nextId = [&evo](const std::string &prefix) {
@@ -631,6 +662,7 @@ private:
 						}
 			result["favoritesAdded"] = favAdded;
 			if (favAdded) {
+				std::lock_guard<std::mutex> sl(settingsM_);
 				Json::Value s = ctx_->settings().load();
 				if (!s.isObject())
 					s = Json::Value(Json::objectValue);
@@ -656,6 +688,20 @@ private:
 		return true;
 	}
 
+	/** the provider list of a scanned channel, named as neutrino names them
+	 *  ("[E019.2] ARD"): a scan grows those instead of starting its own */
+	static std::string providerList(const Channel &c)
+	{
+		std::string prov = c.provider.empty() ? "Unbekannter Anbieter" : c.provider;
+		if (c.tp.isSat()) {
+			int pos = c.tp.orbitalPosition;
+			char b[24];
+			snprintf(b, sizeof b, "[%c%03d.%d] ", pos < 0 ? 'W' : 'E', (pos < 0 ? -pos : pos) / 10, (pos < 0 ? -pos : pos) % 10);
+			prov = b + prov;
+		}
+		return prov;
+	}
+
 	/** ChannelList::applyScan: a scan's channels merged as an import's are
 	 *  (merge()), the channel numbers kept, provider lists by name */
 	bool applyScan(const std::vector<Channel> &found, const std::vector<std::string> &replace, evo::services::ScanResult &res,
@@ -676,15 +722,7 @@ private:
 			if (old != st.chans.end())
 				c.number = old->second.number;
 			n.chans[c.id] = c;
-			// named as neutrino names its provider lists ("[E019.2] ARD"):
-			// a scan grows those instead of starting lists of its own
-			std::string prov = c.provider.empty() ? "Unbekannter Anbieter" : c.provider;
-			if (c.tp.isSat()) {
-				int pos = c.tp.orbitalPosition;
-				char b[24];
-				snprintf(b, sizeof b, "[%c%03d.%d] ", pos < 0 ? 'W' : 'E', (pos < 0 ? -pos : pos) / 10, (pos < 0 ? -pos : pos) % 10);
-				prov = b + prov;
-			}
+			std::string prov = providerList(c);
 			auto it = byProvider.find(prov);
 			if (it == byProvider.end()) {
 				StoredList l;
@@ -715,6 +753,11 @@ private:
 				       st.lists.end());
 		}
 		Json::Value r = merge(st, n);
+		for (const auto &kv : n.chans) { // there after all
+			Channel &c = st.chans.at(kv.first);
+			c.missingSince = 0;
+			c.missed = 0;
+		}
 		res.added = r["channelsAdded"].asInt();
 		res.updated = r["channelsUpdated"].asInt();
 		res.listsAdded = r["listsAdded"].asInt();
@@ -806,6 +849,262 @@ private:
 		return true;
 	}
 
+	/* ------------------------------------------------------------ upkeep */
+
+	static constexpr int64_t kDay = 86400;
+	/** "Neue Sender" shows a channel for so long */
+	static constexpr int64_t kNewFor = 30 * kDay;
+	/** missing for so long, and in so many passes in a row: gone. Some
+	 *  services are on air only at times (regional windows, sports options) */
+	static constexpr int64_t kGoneAfter = 7 * kDay;
+	static constexpr int kGonePasses = 3;
+
+	static bool gone(const Channel &c, int64_t now) { return c.missed >= kGonePasses && now - c.missingSince >= kGoneAfter; }
+
+	/** a name to compare: lower case, single blanks */
+	static std::string plain(const std::string &s)
+	{
+		std::string r;
+		for (unsigned char c : s) {
+			if (c <= ' ') {
+				if (!r.empty() && r.back() != ' ')
+					r += ' ';
+			} else
+				r += (char)(c < 0x80 ? tolower(c) : c);
+		}
+		while (!r.empty() && r.back() == ' ')
+			r.pop_back();
+		return r;
+	}
+
+	bool option(const char *key, bool def)
+	{
+		std::lock_guard<std::mutex> sl(settingsM_);
+		Json::Value s = ctx_->settings().load();
+		return s.isObject() && s[key].isBool() ? s[key].asBool() : def;
+	}
+
+	/** ChannelList::updateFromBroadcast (the epg module's background pass).
+	 *  A channel is judged only by the transponder it is listed on: some
+	 *  providers use the same onid/tsid on several frequencies. */
+	bool updateFromBroadcast(const std::vector<evo::services::SeenTransponder> &seen, evo::services::ScanResult &res, std::string &err) override
+	{
+		if (seen.empty() || !option("autoUpdate", true))
+			return true;
+		const bool remove = option("autoRemove", false);
+		const int64_t now = time(nullptr);
+		std::lock_guard<std::mutex> op(importM_);
+		Stored st;
+		std::vector<std::string> favs;
+		{
+			std::lock_guard<std::mutex> l(m_);
+			st = stored_;
+			favs = favorites_;
+		}
+		std::set<std::string> own(favs.begin(), favs.end()); // never removed
+		for (const auto &l : st.lists)
+			if (l.kind == "user")
+				own.insert(l.channels.begin(), l.channels.end());
+		// lists without a single encrypted channel are meant so
+		std::set<std::string> payToo;
+		std::map<std::string, std::vector<std::string>> on; // transponder → its channels
+		auto place = [](const std::string &prefix, const Transponder &tp) {
+			return prefix + "/" + hex(tp.onid) + "/" + hex(tp.tsid) + "/" + std::to_string(tp.frequency) + "/" + polName(tp.polarization);
+		};
+		for (const auto &kv : st.chans) {
+			const std::string prefix = idPrefix(kv.first);
+			if (kv.second.encrypted)
+				payToo.insert(prefix);
+			on[place(prefix, kv.second.tp)].push_back(kv.first);
+		}
+
+		bool changed = false, shown = false; // to be written; to be told
+		std::vector<Channel> fresh;
+		std::set<std::string> lost, freshIds;
+		for (const auto &t : seen) {
+			auto here = on.find(place(t.idPrefix, t.tp));
+			if (here == on.end())
+				continue; // changed meanwhile
+			const Channel like = st.chans.at(here->second.front());
+			std::set<std::string> there;
+			for (const auto &sv : t.services) {
+				const std::string id = t.idPrefix + "-" + hex(t.tp.onid) + "-" + hex(t.tp.tsid) + "-" + hex(sv.sid);
+				there.insert(id);
+				const bool usable = isTvOrRadio(sv.type) && !sv.name.empty();
+				auto it = st.chans.find(id);
+				if (it != st.chans.end()) {
+					Channel &c = it->second;
+					if (c.tp.frequency != t.tp.frequency || c.tp.polarization != t.tp.polarization)
+						continue;
+					if (c.missed) {
+						shown |= gone(c, now);
+						c.missed = 0;
+						c.missingSince = 0;
+						changed = true;
+					}
+					if (!usable)
+						continue;
+					if (c.name != sv.name || c.encrypted != sv.encrypted || c.serviceType != sv.type) {
+						c.name = sv.name;
+						c.encrypted = sv.encrypted;
+						c.serviceType = sv.type;
+						finish(c, c.tp.orbitalPosition);
+						res.updated++;
+					}
+					if (!sv.provider.empty() && c.provider != sv.provider) {
+						c.provider = sv.provider;
+						changed = true;
+					}
+					continue;
+				}
+				if (!usable || (sv.encrypted && !payToo.count(t.idPrefix)))
+					continue;
+				Channel c;
+				c.source = like.source;
+				c.tp = like.tp;
+				c.sid = sv.sid;
+				c.serviceType = sv.type;
+				c.name = sv.name;
+				c.provider = sv.provider;
+				c.encrypted = sv.encrypted;
+				c.added = now;
+				finish(c, c.tp.orbitalPosition);
+				if (c.id == id && freshIds.insert(id).second)
+					fresh.push_back(c);
+			}
+			for (const auto &id : here->second) {
+				if (there.count(id) || !lost.insert(id).second)
+					continue;
+				Channel &c = st.chans.at(id);
+				const bool was = gone(c, now);
+				if (!c.missed++)
+					c.missingSince = now;
+				shown |= gone(c, now) != was;
+				changed = true;
+			}
+		}
+
+		// moved to another transponder: the one missing channel of the same
+		// kind and name; its number, lists and favourite go along
+		auto kindAndName = [](const Channel &c) {
+			return idPrefix(c.id) + (c.radio ? "/r" : c.uhd ? "/u" : c.hd ? "/h" : "/s") + "/" + plain(c.name);
+		};
+		std::map<std::string, std::vector<std::string>> missing;
+		std::map<std::string, int> comers;
+		for (const auto &id : lost)
+			missing[kindAndName(st.chans.at(id))].push_back(id);
+		for (const auto &c : fresh)
+			comers[kindAndName(c)]++;
+		std::map<std::string, std::string> moved; // old id → new id
+		for (Channel &c : fresh) {
+			auto m = missing.find(kindAndName(c));
+			if (m == missing.end() || m->second.size() != 1 || comers[m->first] != 1)
+				continue;
+			const std::string &old = m->second.front();
+			c.number = st.chans.at(old).number;
+			c.added = 0;
+			moved[old] = c.id;
+		}
+		for (const auto &kv : moved) {
+			st.chans.erase(kv.first);
+			lost.erase(kv.first);
+		}
+		auto follow = [&moved](std::vector<std::string> &v) {
+			bool any = false;
+			for (auto &id : v) {
+				auto m = moved.find(id);
+				if (m != moved.end()) {
+					id = m->second;
+					any = true;
+				}
+			}
+			return any;
+		};
+		for (auto &l : st.lists)
+			follow(l.channels);
+		res.moved = (int)moved.size();
+
+		if (remove)
+			for (const auto &id : lost)
+				if (gone(st.chans.at(id), now) && !own.count(id)) {
+					st.chans.erase(id);
+					res.removed++;
+				}
+		if (res.removed) {
+			for (auto &l : st.lists)
+				l.channels.erase(std::remove_if(l.channels.begin(), l.channels.end(), [&](const std::string &id) { return lost.count(id) && !st.chans.count(id); }),
+						 l.channels.end());
+			st.lists.erase(std::remove_if(st.lists.begin(), st.lists.end(), [](const StoredList &l) { return l.kind == "provider" && l.channels.empty(); }),
+				       st.lists.end());
+		}
+
+		if (!fresh.empty()) {
+			Stored n;
+			for (const Channel &c : fresh) {
+				n.chans[c.id] = c;
+				// moved: it kept its provider list, if it was in one
+				if (!c.added && std::any_of(st.lists.begin(), st.lists.end(), [&c](const StoredList &l) {
+					    return l.kind == "provider" && std::find(l.channels.begin(), l.channels.end(), c.id) != l.channels.end();
+				    }))
+					continue;
+				const std::string prov = providerList(c);
+				auto it = std::find_if(n.lists.begin(), n.lists.end(), [&prov](const StoredList &l) { return l.name == prov; });
+				if (it == n.lists.end()) {
+					StoredList l;
+					l.name = prov;
+					l.kind = "provider";
+					it = n.lists.insert(n.lists.end(), l);
+				}
+				it->channels.push_back(c.id);
+			}
+			res.listsAdded = merge(st, n)["listsAdded"].asInt();
+			res.added = (int)fresh.size() - res.moved;
+		}
+		shown |= res.added || res.updated || res.removed || res.moved;
+
+		Json::Value j;
+		j["at"] = (Json::Int64)now;
+		j["transponders"] = (Json::UInt64)seen.size();
+		j["added"] = res.added;
+		j["updated"] = res.updated;
+		j["moved"] = res.moved;
+		j["removed"] = res.removed;
+		if (changed || shown) {
+			if (!writeStore(st, err))
+				return false;
+			if (!moved.empty() && follow(favs))
+				editFavorites([&favs](std::vector<std::string> &f) { f = favs; });
+			apply(std::move(st));
+		}
+		{
+			std::lock_guard<std::mutex> l(m_);
+			upkeep_ = j;
+		}
+		if (shown) {
+			ctx_->log().info("Senderpflege: " + std::to_string(seen.size()) + " Transponder, " + std::to_string(res.added) + " Sender neu, " +
+					 std::to_string(res.updated) + " geändert, " + std::to_string(res.moved) + " umgezogen, " + std::to_string(res.removed) +
+					 " entfernt");
+			ctx_->events().publish("channels", j);
+		}
+		return true;
+	}
+
+	Json::Value settingsJson()
+	{
+		Json::Value j;
+		j["autoUpdate"] = option("autoUpdate", true);
+		j["autoRemove"] = option("autoRemove", false);
+		const int64_t now = time(nullptr);
+		int n = 0;
+		std::lock_guard<std::mutex> l(m_);
+		for (const auto &kv : dvbChannels_)
+			n += gone(kv.second, now);
+		j["gone"] = n;
+		if (!upkeep_.isNull())
+			j["last"] = upkeep_;
+		return j;
+	}
+
 	/** the DVB lists and what other modules contribute, as one (m_ held) */
 	void rebuildLocked()
 	{
@@ -895,6 +1194,9 @@ private:
 			fav.channels = favorites_;
 			return &fav;
 		}
+		for (const auto &b : new_)
+			if (b.id == id)
+				return &b;
 		for (const auto &b : bouquets_)
 			if (b.id == id)
 				return &b;
@@ -916,6 +1218,7 @@ private:
 		if (c.hd) j["hd"] = true;
 		if (c.uhd) j["uhd"] = true;
 		if (c.encrypted) j["encrypted"] = true;
+		if (gone(c, time(nullptr))) j["gone"] = true;
 		if (c.source == "sat")
 			j["position"] = positionText(c.tp.orbitalPosition);
 		std::string logo = logoOf(c);
@@ -957,6 +1260,20 @@ private:
 
 	void routes(evo::Context &ctx)
 	{
+		ctx.http().add("GET", "/settings/channels", [this](const Request &) { return Response::json(settingsJson()); });
+		ctx.http().add("PUT", "/settings/channels", [this](const Request &r) {
+			{
+				std::lock_guard<std::mutex> sl(settingsM_);
+				Json::Value s = ctx_->settings().load();
+				if (!s.isObject())
+					s = Json::Value(Json::objectValue);
+				for (const char *k : {"autoUpdate", "autoRemove"})
+					if (r.body.isObject() && r.body[k].isBool())
+						s[k] = r.body[k];
+				ctx_->settings().save(s);
+			}
+			return Response::json(settingsJson());
+		});
 		ctx.http().add("GET", "/sources", [this](const Request &) {
 			std::lock_guard<std::mutex> l(m_);
 			std::map<std::string, int> n;
@@ -993,6 +1310,9 @@ private:
 					a.append(bouquetJson(b.id, b.name, b.kind, b.radio, b.channels.size(), b.source));
 			// "all" last: the long list below the own ones (interface and web interface)
 			a.append(bouquetJson(radio ? "all-radio" : "all-tv", radio ? "Alle Radiosender" : "Alle Sender", "all", radio, radio ? allRadio_.size() : allTv_.size()));
+			// after it: "all" stays the first of its kind
+			if (!new_[radio].channels.empty())
+				a.append(bouquetJson(new_[radio].id, new_[radio].name, "all", radio, new_[radio].channels.size()));
 			return Response::json(a);
 		});
 		ctx.http().add("GET", "/bouquets/{id}/channels", [this](const Request &r) {
@@ -1151,6 +1471,7 @@ private:
 						ids.push_back(v.asString());
 				favorites_ = ids;
 			}
+			std::lock_guard<std::mutex> sl(settingsM_);
 			Json::Value s = ctx_->settings().load();
 			s["favorites"] = Json::Value(Json::arrayValue);
 			for (const auto &id : ids)
@@ -1193,6 +1514,7 @@ private:
 	 *  written and shown; event "channels" */
 	Response edit(const std::function<std::string(Stored &)> &fn)
 	{
+		std::lock_guard<std::mutex> op(importM_); // the upkeep comes by itself
 		Stored st;
 		{
 			std::lock_guard<std::mutex> l(m_);
@@ -1220,6 +1542,7 @@ private:
 			fn(favorites_);
 			f = favorites_;
 		}
+		std::lock_guard<std::mutex> sl(settingsM_);
 		Json::Value s = ctx_->settings().load();
 		if (!s.isObject())
 			s = Json::Value(Json::objectValue);
@@ -1249,8 +1572,11 @@ private:
 	std::map<std::string, Channel> dvbChannels_;
 	std::vector<Bouquet> dvbBouquets_;
 	std::vector<std::string> dvbTv_, dvbRadio_;
+	Bouquet new_[2]; // TV, radio
 	Stored stored_;           // under m_: what the files hold
-	std::mutex importM_;      // one import at a time
+	std::mutex importM_;      // one change of the stored lists at a time
+	std::mutex settingsM_;    // channels.json read, changed and saved
+	Json::Value upkeep_;      // under m_: the last pass (GET /settings/channels)
 	std::map<std::string, std::pair<std::vector<Channel>, std::vector<evo::services::ExternalBouquet>>> external_;
 };
 

@@ -1,6 +1,6 @@
 /* What the interface needs from the box. client.ts implements it against
  * evod (docs/API.md), mock.ts with clearly marked mock data. */
-import type { ListUpdateStatus, MultibootStatus, AitState, Bouquet, ListMode, CaInfo, Channel, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
+import type { ListUpdateStatus, MultibootStatus, AitState, Bouquet, ListMode, CaInfo, Channel, ChannelSettings, CiSettings, CiSlot, Current, TimeshiftState, EpgEvent, EpgSettings, MediaEntry, MetaInfo, MetaProvider, MetaProviderSettings, MetaQuery, MetaSettings, MetaSettingsInput, Modules, NetworkConfig, NeutrinoImportInfo, NeutrinoImportPart, NowNext, PipPosition, PipSize, PipState, PlaybackInfo, Playlist, PlaylistInput, Recording, Satellite, ScanRegion, ScanRequest, ScanStatus, ServerEvent, Softcam, Source, SystemInfo, SystemSettings, HelpTexts, ThemeChange, ThemeSettings, Timer, Tuner, TunerConfig, TunerShareChange, TunerShareStatus, WaipuChange, WaipuStatus, Weather, CecSettings, StbProcSettings, StorageSettings } from './types';
 
 export interface Backend {
 	readonly kind: 'evod' | 'mock';
@@ -187,6 +187,8 @@ export interface Backend {
 	setSystemSettings(s: Partial<SystemSettings>): Promise<SystemSettings>;
 	/** keep the changed resolution, or go back to the one before */
 	resolution(action: 'confirm' | 'revert'): Promise<SystemSettings>;
+	channelSettings(): Promise<ChannelSettings>;
+	setChannelSettings(s: Partial<Pick<ChannelSettings, 'autoUpdate' | 'autoRemove'>>): Promise<ChannelSettings>;
 	epgSettings(): Promise<EpgSettings>;
 	setEpgSettings(s: Partial<EpgSettings>): Promise<EpgSettings>;
 	refreshEpg(): Promise<void>;

@@ -15,3 +15,16 @@
 - A scan's channels are merged in (numbers kept), IPTV playlists add their
   groups as lists.
 - Channel logos come from the [logos](logos.md) module.
+- **Upkeep**: the [epg](epg.md) module's background pass reads the services
+  of every transponder it visits; names, provider and the encrypted flag are
+  brought up to date, new channels added to their provider list and for 30
+  days to **Neue Sender** (encrypted ones only when the satellite's list has
+  some already). A channel that moved to another transponder keeps its
+  number, its favourite and its place in the lists.
+- A channel missing in three passes and for seven days is marked "nicht mehr
+  gefunden"; it is removed only when the setting says so, and never from the
+  favourites or the user's own lists. A transponder without reception
+  counts for nothing.
+- Settings → Empfang: Sender automatisch aktualisieren (on), Verschwundene
+  Sender entfernen (off). Transponders without a listed channel need the
+  scan.

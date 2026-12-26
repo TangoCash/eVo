@@ -390,6 +390,17 @@ const en: Record<string, string> = {
 	'Entziehen': 'Revoke',
 	'{name} kann die Tuner dieser Box nicht mehr nutzen, bis sie neu gekoppelt wird.': '{name} can no longer use this box\'s tuners until it is paired again.',
 
+	// lib/channelUpkeep.ts, the channel list
+	'Sender automatisch aktualisieren': 'Update channels automatically',
+	'Verschwundene Sender entfernen': 'Remove channels that are gone',
+	'Namen, neue und umgezogene Sender aus dem EPG-Durchlauf': 'Names, new and moved channels from the EPG pass',
+	'nichts geändert': 'nothing changed',
+	'{n} umgezogen': '{n} moved',
+	'{n} nicht mehr gefunden': '{n} no longer found',
+	'erst nach einer Woche ohne Signal; Favoriten und eigene Listen bleiben': 'only after a week off the air; favourites and own lists stay',
+	'nicht mehr gefunden': 'no longer found',
+	'Neue Sender': 'New channels',
+
 	// ListUpdate.tsx, lib/listUpdate.ts (TV and web interface)
 	'Senderlisten aus dem Internet': 'Channel lists from the internet',
 	'Neue Listen verfügbar': 'New lists available',

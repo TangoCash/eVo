@@ -1096,6 +1096,7 @@ private:
 			e["onid"] = current_.tp.onid;
 			e["tsid"] = current_.tp.tsid;
 			e["idPrefix"] = current_.id.substr(0, current_.id.find('-'));
+			e["channelId"] = current_.id;
 			ctx_->events().publish("tuned", e);
 		} else if (t.state == "shared")
 			shareLost(pick);
@@ -1335,6 +1336,7 @@ private:
 		e["onid"] = c.tp.onid;
 		e["tsid"] = c.tp.tsid;
 		e["idPrefix"] = c.id.substr(0, c.id.find('-'));
+		e["channelId"] = c.id;
 		ctx_->events().publish("tuned", e);
 	}
 

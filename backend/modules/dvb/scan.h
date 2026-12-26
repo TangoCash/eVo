@@ -1,14 +1,12 @@
 // What the channel scan reads, without the devices (host-tested in
-// dvb_test): the SDT (EN 300 468 5.2.3: the services of a transport stream
-// with name, provider, type, free_CA_mode; texts without a table selector
-// as ISO 8859-1, as neutrino's convertDVBUTF8 reads them — broadcasters on
-// Astra send Latin-1 there, not the standard's ISO 6937), the NIT's
+// dvb_test): the SDT (lib/sdt.h), the NIT's
 // satellite, cable and terrestrial delivery descriptors (6.2.13.2, 6.2.13.1,
 // 6.2.13.4: further transponders) and the transponders of neutrino's
 // satellites.xml, cables.xml and terrestrial.xml (enigma2's format, read
 // where they are).
 #pragma once
 #include "evo/services/channels.h"
+#include "sdt.h"
 
 #include <cstdint>
 #include <string>
@@ -20,20 +18,9 @@ namespace scan {
 
 using evo::services::Transponder;
 
-struct SdtService {
-	uint16_t sid = 0;
-	int type = 0; // service_type of descriptor 0x48, 0 without one
-	std::string name, provider;
-	bool scrambled = false; // free_CA_mode
-};
-
-/** a section of an SDT (table 0x42 actual, 0x46 other) */
-struct SdtSection {
-	uint16_t tsid = 0, onid = 0;
-	int number = 0, last = 0;
-	std::vector<SdtService> services;
-};
-bool parseSdt(const std::vector<uint8_t> &sec, SdtSection &out);
+using evo::dvb::parseSdt; // lib/sdt.h
+using evo::dvb::SdtSection;
+using evo::dvb::SdtService;
 
 /** a section of a NIT (table 0x40 actual, 0x41 other): the transport
  *  streams with a satellite, cable or terrestrial delivery descriptor */
