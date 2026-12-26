@@ -1,0 +1,7 @@
+/* QrCode: a QR code for a phone's camera */
+.qr-code {
+	flex: none;
+	width: 360px;
+	height: 360px;
+	border-radius: 8px;
+}

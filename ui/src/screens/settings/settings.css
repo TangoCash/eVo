@@ -357,6 +357,11 @@
 }
 
 /* waipu.tv: the address and code to confirm on a phone, read from the sofa */
+.wt-qr {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 16px;
+}
 .wt-url {
 	font-size: 1.4em;
 	text-align: center;

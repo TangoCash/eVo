@@ -426,7 +426,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	'GET /api/waiputv': {
 		summary: 'waipu.tv: login state, channels, guide and settings.',
 		answer: 'WaipuStatus',
-		note: 'User name, password and tokens are never in the answer (hasUser, hasPassword, loggedIn). pairing {code, url, expires}: a code login waits for its confirmation. cdm: the Widevine module (CDM) is on the box, no device file needed. busy "channels" | "epg" with done/total while loading. Event "waiputv" on every change.',
+		note: 'User name, password and tokens are never in the answer (hasUser, hasPassword, loggedIn). pairing {code, url, link?, expires}: a code login waits for its confirmation at url; link is the address with the code in it, for a QR code. cdm: the Widevine module (CDM) is on the box, no device file needed. busy "channels" | "epg" with done/total while loading. Event "waiputv" on every change.',
 	},
 	'PUT /api/waiputv': {
 		summary: 'waipu.tv settings, or a login with user and password.',
@@ -443,7 +443,7 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'POST /api/waiputv/login': {
 		summary: 'Log in with a code: asks waipu.tv for one, to be confirmed there.',
-		answer: 'WaipuStatus with pairing {code, url, expires}; 502 waipu.tv not reachable',
+		answer: 'WaipuStatus with pairing {code, url, link?, expires}; 502 waipu.tv not reachable',
 		note: 'The box asks every few seconds whether it was confirmed; then loggedIn is true and the channels are loaded.',
 	},
 	'DELETE /api/waiputv/login': {

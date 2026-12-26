@@ -457,8 +457,9 @@ export interface WaipuStatus {
 	loggedIn: boolean;
 	subscription: string;
 	loginError?: string;
-	/** a login with a code waits for its confirmation at `url` */
-	pairing?: { code: string; url: string; expires: number };
+	/** a login with a code waits for its confirmation at `url`; `link`: the
+	 *  address with the code in it (QR code) */
+	pairing?: { code: string; url: string; link?: string; expires: number };
 	/** Google's Widevine module (CDM) is on the box: no device file needed */
 	cdm: boolean;
 	/** the Widevine device file, and those found on the box */

@@ -22,7 +22,7 @@ export function WaipuSection({ api, fail }: SP) {
 				<Field label={t('Mit Code anmelden')} hint={s.pairing ? `${t('Wartet auf die Bestätigung …')} · ${t('gültig bis {time}', { time: hhmm(s.pairing.expires) })}` : loginText(s)}>
 					{s.pairing ? (
 						<div className="wi-row">
-							<a href={/^https:\/\//.test(s.pairing.url) ? s.pairing.url : undefined} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
+							<a href={[s.pairing.link, s.pairing.url].find((u) => u?.startsWith('https://'))} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>
 								{s.pairing.url}
 							</a>
 							<b style={{ whiteSpace: 'nowrap', fontSize: '1.3em' }}>{s.pairing.code}</b>

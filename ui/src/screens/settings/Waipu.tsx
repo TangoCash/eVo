@@ -10,6 +10,7 @@ import { Row, Select, Toggle } from '../../components/controls';
 import { Group } from '../../components/Nav';
 import { Confirm, Dialog } from '../../components/Dialog';
 import { Keyboard } from '../../components/Keyboard';
+import { QrCode } from '../../components/QrCode';
 import { SGroup, SecretField, SectionLoad } from './common';
 import { t } from '../../lib/i18n';
 
@@ -85,7 +86,12 @@ export function WaipuSettings() {
 
 						{s.pairing && (
 							<Dialog title={t('Bei waipu.tv anmelden')} onClose={() => run(() => app.api.waipuCancelLogin())} narrow help="settings/waiputv">
-								<p>{t('Auf dem Handy oder PC öffnen und diesen Code eingeben. Die Box meldet sich dann von selbst an.')}</p>
+								{s.pairing.link && (
+									<div className="wt-qr">
+										<QrCode text={s.pairing.link} />
+									</div>
+								)}
+								<p>{s.pairing.link ? t('Mit der Kamera des Handys scannen oder die Adresse auf Handy oder PC öffnen und den Code eingeben. Die Box meldet sich dann von selbst an.') : t('Auf dem Handy oder PC öffnen und diesen Code eingeben. Die Box meldet sich dann von selbst an.')}</p>
 								<p className="wt-url">{s.pairing.url.replace(/^https?:\/\//, '')}</p>
 								<p className="wt-code">{s.pairing.code}</p>
 								<Row id="wt-cancel" label={t('Abbrechen')} hint={`${t('Wartet auf die Bestätigung …')} · ${t('gültig bis {time}', { time: hhmm(s.pairing.expires) })}`} autoFocus onOk={() => run(() => app.api.waipuCancelLogin())} />

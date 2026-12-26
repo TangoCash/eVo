@@ -435,6 +435,9 @@ private:
 		p.code = s("user_code");
 		p.deviceCode = s("device_code");
 		p.url = s("verification_uri");
+		p.link = s("verification_uri_complete"); // with the code, for the QR code
+		if (p.link.compare(0, 8, "https://") != 0)
+			p.link.clear();
 		p.expires = now() + std::max(60, std::min(1800, n("expires_in", 300)));
 		p.interval = std::max(3, std::min(30, n("interval", 3)));
 		if (p.code.empty() || p.deviceCode.empty() || p.url.empty()) {
@@ -919,6 +922,8 @@ private:
 		if (!pairing_.code.empty()) {
 			j["pairing"]["code"] = pairing_.code;
 			j["pairing"]["url"] = pairing_.url;
+			if (!pairing_.link.empty())
+				j["pairing"]["link"] = pairing_.link;
 			j["pairing"]["expires"] = (Json::Int64)pairing_.expires;
 		}
 		const std::string wv = settings_.get("wvDevice", "").asString();
@@ -1056,7 +1061,7 @@ private:
 
 	/** a code login waiting to be confirmed */
 	struct Pairing {
-		std::string code, deviceCode, url;
+		std::string code, deviceCode, url, link;
 		int64_t expires = 0, next = 0;
 		int interval = 3;
 	};

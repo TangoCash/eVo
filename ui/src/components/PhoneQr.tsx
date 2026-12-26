@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../lib/store';
 import { useAsync } from '../lib/hooks';
 import { t } from '../lib/i18n';
-import { qrMatrix } from '../lib/qr';
 import { Button } from './controls';
 import { Spinner } from './display';
 import { Dialog } from './Dialog';
+import { QrCode } from './QrCode';
 import './PhoneQr.css';
 
 /** the QR code of the web interface's remote with the phone key: a phone
@@ -36,7 +36,6 @@ export function PhoneQr({ onClose }: { onClose: () => void }) {
 	};
 	const addr = net.data?.address;
 	const url = addr && key ? `http://${addr}/webif/?remote=${key}` : null;
-	const m = url ? qrMatrix(url) : null;
 	return (
 		<Dialog
 			title={t('Handy als Fernbedienung')}
@@ -54,11 +53,8 @@ export function PhoneQr({ onClose }: { onClose: () => void }) {
 			}
 		>
 			<div className="phone-qr">
-				{m ? (
-					<svg className="phone-qr__code" viewBox={`-4 -4 ${m.length + 8} ${m.length + 8}`} shapeRendering="crispEdges" aria-label={url ?? ''}>
-						<rect x={-4} y={-4} width={m.length + 8} height={m.length + 8} fill="#fff" />
-						<path d={m.flatMap((row, y) => row.map((d, x) => (d ? `M${x} ${y}h1v1h-1z` : ''))).join('')} fill="#000" />
-					</svg>
+				{url ? (
+					<QrCode text={url} />
 				) : (
 					<Spinner />
 				)}

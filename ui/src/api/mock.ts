@@ -894,7 +894,7 @@ export function createMock(): Backend {
 			return delay(waipu);
 		},
 		async waipuLogin() {
-			waipu = { ...waipu, pairing: { code: 'ABCD-1234', url: 'https://waipu.tv/code', expires: now() + 300 } };
+			waipu = { ...waipu, pairing: { code: 'ABCD-1234', url: 'https://app.waipu.tv/anmelden', link: 'https://app.waipu.tv/anmelden?user_code=ABCD-1234&utm_source=device-flow-init&utm_medium=qr', expires: now() + 300 } };
 			window.setTimeout(() => {
 				if (!waipu.pairing) return;
 				waipu = { ...waipu, pairing: undefined, loggedIn: true, subscription: 'Perfect Plus', channels: 237, favorites: 24, updated: now(), epgUpdated: now() };

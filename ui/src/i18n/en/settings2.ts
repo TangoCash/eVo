@@ -310,6 +310,7 @@ const en: Record<string, string> = {
 	'Mit Code anmelden': 'Log in with a code',
 	'am Handy oder PC bestätigen, auf der Box wird nichts eingetippt': 'confirm on a phone or PC, nothing is typed on the box',
 	'Bei waipu.tv anmelden': 'Log in to waipu.tv',
+	'Mit der Kamera des Handys scannen oder die Adresse auf Handy oder PC öffnen und den Code eingeben. Die Box meldet sich dann von selbst an.': 'Scan this with the phone\'s camera, or open the address on a phone or PC and enter the code. The box then logs in by itself.',
 	'Auf dem Handy oder PC öffnen und diesen Code eingeben. Die Box meldet sich dann von selbst an.': 'Open this on a phone or PC and enter the code. The box then logs in by itself.',
 	'gültig bis {time}': 'valid until {time}',
 	'Wartet auf die Bestätigung …': 'Waiting for the confirmation …',

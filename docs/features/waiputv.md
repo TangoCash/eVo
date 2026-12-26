@@ -5,8 +5,9 @@
   favourites are those chosen at waipu.tv. Loaded after the login and once
   a day, with their logos; the last list is there at start without the
   network.
-- **Login with a code**: the TV shows an address and a code to confirm on
-  a phone or PC, nothing is typed on the box. User and password work too.
+- **Login with a code**: the TV shows a QR code for the phone's camera, and
+  the address and code to enter on a phone or PC instead; nothing is typed
+  on the box. User and password work too.
 - The address of a stream is asked for at every zap. All channels play as
   DASH, most with Widevine: Google's module (CDM,
   `/var/tuxbox/config/widevine/libwidevinecdm.so`, fetched at boot by the
