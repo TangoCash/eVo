@@ -1629,7 +1629,7 @@
 			},
 			"settings/reception": {
 				"title": "Empfang",
-				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, fertige Senderlisten aus dem Internet, IPTV-Playlists und die Übernahme von Neutrino. »Sender automatisch aktualisieren« hält die Listen im EPG-Durchlauf aktuell: Namen, neue und umgezogene Sender. »Verschwundene Sender entfernen« löscht, was eine Woche lang fehlt; Favoriten und Sender eigener Listen bleiben.",
+				"text": "Tuner und ihre Anlage (LNB, DiSEqC, Unicable), der Sendersuchlauf, fertige Senderlisten aus dem Internet, IPTV-Playlists und die Übernahme von Neutrino. »Sender automatisch aktualisieren« hält die Listen im EPG-Durchlauf aktuell: Namen, neue und umgezogene Sender; einmal pro Woche auch auf bisher leeren Transpondern. »Verschwundene Sender entfernen« löscht, was eine Woche lang fehlt; Favoriten und Sender eigener Listen bleiben.",
 				"keys": [
 					{
 						"keys": [
@@ -4369,7 +4369,7 @@
 			},
 			"settings/reception": {
 				"title": "Reception",
-				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, ready-made channel lists from the internet, IPTV playlists and the import from Neutrino. “Update channels automatically” keeps the lists current during the EPG pass: names, new and moved channels. “Remove channels that are gone” deletes what has been missing for a week; favourites and channels of your own lists stay.",
+				"text": "Tuners and their dish setup (LNB, DiSEqC, Unicable), the channel scan, ready-made channel lists from the internet, IPTV playlists and the import from Neutrino. “Update channels automatically” keeps the lists current during the EPG pass: names, new and moved channels; once a week on transponders that were empty so far, too. “Remove channels that are gone” deletes what has been missing for a week; favourites and channels of your own lists stay.",
 				"keys": [
 					{
 						"keys": [

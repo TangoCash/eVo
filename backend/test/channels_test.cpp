@@ -402,11 +402,22 @@ int main(int argc, char **argv)
 		CHECK(get("500-1").body["name"].asString() == "Eins neu" && get("500-4").status == 200 && get("500-5").status == 404 && get("500-6").status == 404);
 		CHECK(names("new-tv") == "Vier,");
 		CHECK(routes.dispatch(req("GET", "/api/settings/channels")).body["last"]["added"].asInt() == 1);
+		// blanks are tidied, a placeholder is no name
+		pass({{"s192", A, {sv(1, " Eins  neu "), sv(2, "."), sv(3, "No Name"), sv(4, "Vier"), sv(7, ".")}}});
+		CHECK(sr.updated == 0 && sr.added == 0 && get("500-2").body["name"].asString() == "Zwei" && get("500-3").body["name"].asString() == "Drei");
 		// the same onid/tsid on another frequency says nothing about these
 		auto twin = A;
 		twin.frequency = 12000000;
 		pass({{"s192", twin, {sv(77, "X")}}});
 		CHECK(sr.added == 0 && get("500-4d").status == 404);
+
+		// a transponder without a listed channel counts only when marked so
+		const auto C = tp(0x502, 11200000);
+		pass({{"s192", C, {sv(1, "Fünf")}}});
+		CHECK(sr.added == 0 && get("502-1").status == 404);
+		pass({{"s192", C, {sv(1, "Fünf"), sv(2, "Pay", true)}, true}});
+		CHECK(sr.added == 1 && get("502-1").body["position"].asString() == "19.2°E" && get("502-2").status == 404);
+		CHECK(names("new-tv") == "Fünf,Vier,");
 
 		// Zwei moves to B, as a favourite and with its number
 		Json::Value fav;
@@ -417,7 +428,7 @@ int main(int argc, char **argv)
 		pass({{"s192", A, {sv(1, "Eins neu"), sv(3, "Drei"), sv(4, "Vier")}}, {"s192", B, {sv(9, "Neun"), sv(12, "ZWEI ")}}});
 		CHECK(sr.moved == 1 && sr.added == 0 && sr.removed == 0);
 		CHECK(get("500-2").status == 404 && get("501-c").body["number"].asInt() == two);
-		CHECK(names("fav") == "ZWEI ,Drei," && names("new-tv") == "Vier,");
+		CHECK(names("fav") == "ZWEI,Drei," && names("new-tv") == "Fünf,Vier,");
 
 		// Eins and Drei (a favourite) are missing: gone after three passes and seven days
 		const std::vector<SeenTransponder> without = {{"s192", A, {sv(4, "Vier")}}};

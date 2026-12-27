@@ -837,6 +837,16 @@ private:
 		return false;
 	}
 
+	std::vector<Transponder> knownTransponders(int position) override
+	{
+		std::string path;
+		{
+			std::lock_guard<std::mutex> l(zap_);
+			path = satellitesPath();
+		}
+		return evo::dvb::scan::satellitesXml(path, position);
+	}
+
 	void release(const evo::services::TunerLease &lease) override
 	{
 		std::lock_guard<std::mutex> l(zap_);

@@ -636,8 +636,12 @@ picture; its state is `scan` and nothing else picks it meanwhile.
   pass is that channel moved: number, favourite and lists follow. Missing
   ones count `missed` and keep `missingSince` in services.json; three
   passes and seven days make them `gone`: marked, with `autoRemove`
-  removed unless a favourite or in a user's list. Transponders without a
-  listed channel are not visited.
+  removed unless a favourite or in a user's list. After evod's first pass
+  and then weekly the transponders satellites.xml names on the list's
+  satellites and the list has nothing on (`emptytp.h`: 3 MHz apart are
+  one) are tuned for their SDT, up to 8 s each; their services come in as
+  new ones, or as moved. A transponder that changed its frequency and
+  keeps its ids is not followed: that needs the scan.
 - Cable and terrestrial (untested on a box: the hd51 has DVB-S2 tuners
   only; the parsing is host-tested in `dvb_test`): the tuner's mode must
   be `cable` / `terrestrial`. `region` is a cable network of neutrino's

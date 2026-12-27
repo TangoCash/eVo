@@ -57,6 +57,9 @@ public:
 	/** tunes a tuner live TV does not use to `tp`; false + reason when
 	 *  none is free or fits, or it gets no lock */
 	virtual bool lease(const Transponder &tp, TunerLease &out, std::string &error) = 0;
+	/** the transponders satellites.xml names for a position (tenths of a
+	 *  degree, east positive); without onid and tsid */
+	virtual std::vector<Transponder> knownTransponders(int position) = 0;
 	/** the tuner is free again (a no-op when live TV took it back) */
 	virtual void release(const TunerLease &l) = 0;
 	/** a tuner for a recording of `tp`: one already on `tp` (live TV, another

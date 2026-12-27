@@ -87,6 +87,8 @@ struct SeenTransponder {
 	std::string idPrefix;
 	Transponder tp;
 	std::vector<SeenService> services;
+	/** no channel of the list is on it: its tp is satellites.xml's */
+	bool unlisted = false;
 };
 
 class ChannelList {
@@ -121,6 +123,8 @@ public:
 	 *  networks in there, their other channels go — except those in the
 	 *  user's own lists or favourites */
 	virtual bool applyLists(const std::string &dir, bool replace, ScanResult &result, std::string &err) = 0;
+	/** updateFromBroadcast is wanted (setting autoUpdate) */
+	virtual bool followsBroadcast() = 0;
 	/** what the epg module's background pass read on the way: names brought
 	 *  up to date, new channels added, moved ones followed, those gone for
 	 *  long marked or removed — as the settings say. One call per pass */

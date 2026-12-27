@@ -1,6 +1,7 @@
 // EIT parsing (sections built here as a broadcaster sends them), DVB texts,
 // and the programme store.
 #include "../lib/eit.h"
+#include "../modules/epg/emptytp.h"
 #include "../modules/epg/store.h"
 
 #include <cstdio>
@@ -251,12 +252,35 @@ static void cache()
 	CHECK_EQ(b.load(path, 0), -1L);
 }
 
+static void empty()
+{
+	auto tp = [](int pos, uint32_t mhz, bool v) {
+		evo::services::Transponder t;
+		t.orbitalPosition = pos;
+		t.frequency = mhz * 1000;
+		t.polarization = v ? evo::services::Transponder::Pol::V : evo::services::Transponder::Pol::H;
+		return t;
+	};
+	auto on = [&tp](int pos, uint32_t mhz, bool v) {
+		evo::services::TransponderInfo i;
+		i.tp = tp(pos, mhz, v);
+		return i;
+	};
+	// 11362 H is listed as 11361; 11494 only with the other polarisation and on
+	// another satellite; 11694 and 11695 are one
+	auto r = evo::epg::emptyTransponders({tp(192, 11362, false), tp(192, 11494, false), tp(192, 11694, true), tp(192, 11695, true)},
+					     {on(192, 11361, false), on(192, 11494, true), on(130, 11494, false)});
+	CHECK_EQ(r.size(), (size_t)2);
+	CHECK(r.size() == 2 && r[0].frequency == 11494000 && r[1].frequency == 11694000);
+}
+
 int main()
 {
 	texts();
 	eit();
 	store();
 	cache();
+	empty();
 	if (failed)
 		fprintf(stderr, "%d failed\n", failed);
 	else

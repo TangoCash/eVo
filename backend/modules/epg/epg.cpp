@@ -17,7 +17,9 @@
 //
 // - on the way the SDT of each transponder visited, and of the live one:
 //   after a pass the channels module brings its lists up to date with them
-//   (ChannelList::updateFromBroadcast).
+//   (ChannelList::updateFromBroadcast). After the first pass and then
+//   weekly the transponders satellites.xml names and the list has nothing
+//   on are looked at too, for their SDT only: new ones carry new channels.
 //
 // Only channels of the channel list are kept, `days` ahead. Each section
 // version is taken once.
@@ -42,6 +44,7 @@
 #include "demux.h"
 #include "eit.h"
 #include "sdt.h"
+#include "emptytp.h"
 #include "evo/services/channels.h"
 #include "evo/services/epg.h"
 #include "evo/services/storage.h"
@@ -489,6 +492,9 @@ private:
 				ctx_->log().info("EIT-Durchlauf: " + std::to_string(lent) + " Transponder, " + std::to_string(store_.events()) + " Sendungen, " +
 						 std::to_string(store_.channels()) + " Sender");
 				saveCache();
+				lookAtEmpty(*tuners, list);
+				if (!running_)
+					return;
 				updateChannels();
 				if (!sleepFor(std::chrono::hours(std::max(1, setting("updateHours", 24)))))
 					return;
@@ -502,8 +508,90 @@ private:
 		}
 	}
 
+	/** the transponders of the list's satellites without a channel of the
+	 *  list: what they carry, once a week */
+	void lookAtEmpty(evo::services::Tuners &tuners, const std::vector<evo::services::TransponderInfo> &list)
+	{
+		if ((emptyChecked_ && Clock::now() - emptyAt_ < std::chrono::hours(7 * 24 - 1)) || !channels_->followsBroadcast())
+			return;
+		std::map<int, std::string> sats; // position → prefix of its ids
+		for (const auto &ti : list)
+			if (ti.tp.isSat())
+				sats.emplace(ti.tp.orbitalPosition, ti.idPrefix);
+		std::vector<evo::services::TransponderInfo> empty;
+		for (const auto &s : sats)
+			for (const auto &tp : evo::epg::emptyTransponders(tuners.knownTransponders(s.first), list)) {
+				evo::services::TransponderInfo ti;
+				ti.idPrefix = s.second;
+				ti.tp = tp;
+				empty.push_back(ti);
+			}
+		int locked = 0, carrying = 0, n = 0;
+		bool cut = false; // live TV took the tuner
+		for (const auto &ti : empty) {
+			setStatus((int)list.size() + n++, (int)(list.size() + empty.size()), tpText(ti.tp));
+			evo::services::TunerLease lease;
+			std::string err;
+			if (!running_)
+				return;
+			if (!tuners.lease(ti.tp, lease, err))
+				continue; // no lock: nothing there (any more), or no tuner
+			locked++;
+			carrying += visitEmpty(lease, ti);
+			tuners.release(lease);
+			std::lock_guard<std::mutex> l(m_);
+			cut = cut || preempted_;
+		}
+		setStatus((int)(list.size() + empty.size()), (int)(list.size() + empty.size()), "");
+		if (!empty.empty())
+			ctx_->log().info("Transponder ohne Sender: " + std::to_string(empty.size()) + " geprüft, " + std::to_string(locked) + " mit Signal, " +
+					 std::to_string(carrying) + " mit Kennungen");
+		// cut short, or none with a signal (no tuner free?): again after the next pass
+		emptyChecked_ = empty.empty() || (locked && !cut);
+		emptyAt_ = Clock::now();
+	}
+
+	/** the SDT of one transponder (sent every 2 s), at most 8 s */
+	bool visitEmpty(const evo::services::TunerLease &lease, const evo::services::TransponderInfo &ti)
+	{
+		{
+			std::lock_guard<std::mutex> l(m_);
+			bgTuner_ = lease.tuner;
+			preempted_ = false;
+		}
+		evo::dvb::DemuxFilter f;
+		evo::dvb::SdtTable t;
+		bool done = false;
+		if (f.open(lease.adapter, lease.demux) && f.sections(0x11, 0x42, 0xff)) {
+			auto end = Clock::now() + std::chrono::seconds(8);
+			while (!done && Clock::now() < end) {
+				{
+					std::lock_guard<std::mutex> l(m_);
+					if (!running_ || preempted_)
+						break;
+				}
+				struct pollfd p = {f.fd(), POLLIN, 0};
+				if (::poll(&p, 1, 500) <= 0)
+					continue;
+				uint8_t buf[4096];
+				ssize_t n = ::read(f.fd(), buf, sizeof buf);
+				done = n > 0 && t.add(buf, (size_t)n);
+			}
+		}
+		f.close();
+		if (done) {
+			auto tp = ti.tp;
+			tp.onid = t.onid();
+			tp.tsid = t.tsid();
+			noteServices(ti.idPrefix, tp, t, true);
+		}
+		std::lock_guard<std::mutex> l(m_);
+		bgTuner_ = -1;
+		return done;
+	}
+
 	/** the services a transponder carries, kept for updateChannels() */
-	void noteServices(const std::string &prefix, const evo::services::Transponder &tp, const evo::dvb::SdtTable &t)
+	void noteServices(const std::string &prefix, const evo::services::Transponder &tp, const evo::dvb::SdtTable &t, bool unlisted = false)
 	{
 		// another transponder than tuned (switch, wrong list): no word on this one
 		if (t.onid() != tp.onid || t.tsid() != tp.tsid)
@@ -511,6 +599,7 @@ private:
 		evo::services::SeenTransponder s;
 		s.idPrefix = prefix;
 		s.tp = tp;
+		s.unlisted = unlisted;
 		for (const auto &x : t.services()) {
 			evo::services::SeenService v;
 			v.sid = x.sid;
@@ -1123,6 +1212,8 @@ private:
 	std::mutex servicesM_;
 	std::map<std::string, evo::services::SeenTransponder> services_;
 	Clock::time_point lastUpkeep_ = Clock::now(); // background thread only
+	bool emptyChecked_ = false;                   // … as are these
+	Clock::time_point emptyAt_;
 	unsigned gen_ = 0;
 	int bgTuner_ = -1;
 	bool preempted_ = false;

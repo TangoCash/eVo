@@ -877,6 +877,26 @@ private:
 		return r;
 	}
 
+	/** a broadcast name as shown: single blanks, none around it; "" for a
+	 *  placeholder ("." or "No Name", sent while a service is unused) */
+	static std::string tidy(const std::string &s)
+	{
+		std::string r;
+		bool word = false;
+		for (unsigned char c : s) {
+			if (c <= ' ') {
+				if (!r.empty() && r.back() != ' ')
+					r += ' ';
+				continue;
+			}
+			word |= c >= 0x80 || isalnum(c);
+			r += (char)c;
+		}
+		if (!r.empty() && r.back() == ' ')
+			r.pop_back();
+		return word && plain(r) != "no name" ? r : "";
+	}
+
 	bool option(const char *key, bool def)
 	{
 		std::lock_guard<std::mutex> sl(settingsM_);
@@ -884,12 +904,14 @@ private:
 		return s.isObject() && s[key].isBool() ? s[key].asBool() : def;
 	}
 
+	bool followsBroadcast() override { return option("autoUpdate", true); }
+
 	/** ChannelList::updateFromBroadcast (the epg module's background pass).
 	 *  A channel is judged only by the transponder it is listed on: some
 	 *  providers use the same onid/tsid on several frequencies. */
 	bool updateFromBroadcast(const std::vector<evo::services::SeenTransponder> &seen, evo::services::ScanResult &res, std::string &err) override
 	{
-		if (seen.empty() || !option("autoUpdate", true))
+		if (seen.empty() || !followsBroadcast())
 			return true;
 		const bool remove = option("autoRemove", false);
 		const int64_t now = time(nullptr);
@@ -923,14 +945,21 @@ private:
 		std::set<std::string> lost, freshIds;
 		for (const auto &t : seen) {
 			auto here = on.find(place(t.idPrefix, t.tp));
-			if (here == on.end())
+			if (here == on.end() && !t.unlisted)
 				continue; // changed meanwhile
-			const Channel like = st.chans.at(here->second.front());
+			Channel like;
+			if (here != on.end())
+				like = st.chans.at(here->second.front());
+			else {
+				like.source = "sat";
+				like.tp = t.tp;
+			}
 			std::set<std::string> there;
 			for (const auto &sv : t.services) {
 				const std::string id = t.idPrefix + "-" + hex(t.tp.onid) + "-" + hex(t.tp.tsid) + "-" + hex(sv.sid);
 				there.insert(id);
-				const bool usable = isTvOrRadio(sv.type) && !sv.name.empty();
+				const std::string name = tidy(sv.name);
+				const bool usable = isTvOrRadio(sv.type) && !name.empty();
 				auto it = st.chans.find(id);
 				if (it != st.chans.end()) {
 					Channel &c = it->second;
@@ -944,8 +973,8 @@ private:
 					}
 					if (!usable)
 						continue;
-					if (c.name != sv.name || c.encrypted != sv.encrypted || c.serviceType != sv.type) {
-						c.name = sv.name;
+					if (c.name != name || c.encrypted != sv.encrypted || c.serviceType != sv.type) {
+						c.name = name;
 						c.encrypted = sv.encrypted;
 						c.serviceType = sv.type;
 						finish(c, c.tp.orbitalPosition);
@@ -964,7 +993,7 @@ private:
 				c.tp = like.tp;
 				c.sid = sv.sid;
 				c.serviceType = sv.type;
-				c.name = sv.name;
+				c.name = name;
 				c.provider = sv.provider;
 				c.encrypted = sv.encrypted;
 				c.added = now;
@@ -972,6 +1001,8 @@ private:
 				if (c.id == id && freshIds.insert(id).second)
 					fresh.push_back(c);
 			}
+			if (here == on.end())
+				continue;
 			for (const auto &id : here->second) {
 				if (there.count(id) || !lost.insert(id).second)
 					continue;
