@@ -458,7 +458,10 @@ answers.
   certified by TMDB"; TheTVDB's "Metadata provided by TheTVDB").
 
 ### Coexistence with neutrino
-evo is installed beside neutrino. `/etc/init.d/start_evo` (dist/, installed
+Three ways to a box with evo (ni-buildsystem): `make evo image`, evo alone
+(no neutrino, no switch to it; inittab starts `start_evo` itself),
+`make neutrino evo-dual image`, both, and `make evo-update`, which adds evo to
+a neutrino image. In the last two evo is installed beside neutrino. `/etc/init.d/start_evo` (dist/, installed
 by package/evo) runs evod and evo-browser; which one the box boots is chosen
 by `/var/etc/.evo` (present → evo). inittab still starts
 `/etc/init.d/start_neutrino`; before each neutrino start its loop looks for
@@ -645,8 +648,9 @@ picture; its state is `scan` and nothing else picks it meanwhile.
 - Cable and terrestrial (untested on a box: the hd51 has DVB-S2 tuners
   only; the parsing is host-tested in `dvb_test`): the tuner's mode must
   be `cable` / `terrestrial`. `region` is a cable network of neutrino's
-  `cables.xml` or a region of `terrestrial.xml` (enigma2's format, read
-  where they are; on the hd51 38 networks and 105 regions), or "full":
+  `cables.xml` or a region of `terrestrial.xml` (enigma2's format; found as
+  `satellites.xml`: the setting `cablesXml`/`terrestrialXml`, evo's own in
+  `/usr/share/evo`, neutrino's; on the hd51 38 networks and 105 regions), or "full":
   cable 113–858 MHz in 8 MHz steps at 6900 kS/s, terrestrial VHF 5–12
   and UHF 21–69. Terrestrial transponders without a system (region or
   transponder) are tuned as DVB-T2, then DVB-T; bandwidth as given, else
@@ -1199,15 +1203,15 @@ first, a `.svg` under any name wins. The directories, in this order:
 evo's own `/var/tuxbox/evo/logos/` or the storage module's `logos/` (logos
 put there win; the logos fetched by iptv and waiputv are in its `iptv/` and
 `waiputv/`, `Logos::dir()`, event `logos-dir` when it moved), `logos.json`
-`dirs` (neutrino's `logo_hdd_dir`, see "Taken from neutrino") and
-neutrino's `/var/tuxbox/icons/logo` and
+`dirs` (neutrino's `logo_hdd_dir`, see "Taken from neutrino"),
+`/usr/share/evo/logos` (the logos of an image with evo alone) and neutrino's `/var/tuxbox/icons/logo` and
 `/usr/share/tuxbox/neutrino/icons/logo`, read where they are. Event logos
 (neutrino's `events/`) are not used.
 
 The directories are listed once into memory (no file access per channel;
 results cached per channel) and listed again when one's time changes
 (checked at most every 10 s) or on `POST /api/logos/rescan`;
-`GET /api/logos` {dirs: [{path, kind own|user|neutrino, files}], logos},
+`GET /api/logos` {dirs: [{path, kind own|user|image|neutrino, files}], logos},
 event `logos` after a rescan or an import. The module offers service
 `logos` (`include/evo/services/logos.h`); the channels module (`uses`)
 asks it for every channel without a logo of its own (IPTV brings its

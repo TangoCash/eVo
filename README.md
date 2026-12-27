@@ -68,7 +68,8 @@ Die Einzelheiten stehen (auf Englisch) unter
 ### Bauen
 
 Aus ni-buildsystem: `make evo` (evod, Module, Oberfläche), `make evo-browser`,
-`make evo-update` (Update-Paket). Die Oberfläche allein: `npm run build` in
+`make evo-update` (Update-Paket, bringt evo in ein neutrino-Image),
+`make evo image` (Image nur mit evo), `make neutrino evo-dual image` (beide). Die Oberfläche allein: `npm run build` in
 `ui/`; mit den Mock-Daten läuft sie in jedem Browser.
 
 ## English
@@ -135,7 +136,8 @@ feature is a module; the interface shows what the installed modules offer.
 ### Build
 
 From ni-buildsystem: `make evo` (evod, modules, interface), `make evo-browser`,
-`make evo-update` (an update package). The interface on its own: `npm run build`
+`make evo-update` (an update package that adds evo to a neutrino image),
+`make evo image` (an image with evo alone), `make neutrino evo-dual image` (both). The interface on its own: `npm run build`
 in `ui/`; against the mock data it runs in any browser.
 
 ## Layout

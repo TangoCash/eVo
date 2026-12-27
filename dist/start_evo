@@ -1,6 +1,7 @@
 #!/bin/sh
 # start_evo: evo instead of neutrino. Started by /etc/init.d/start_neutrino
-# (inittab "gui") when /var/etc/.evo exists; keeps evod (the backend) and
+# (inittab "gui") when /var/etc/.evo exists, or by inittab itself in an image
+# with evo alone; keeps evod (the backend) and
 # evo-browser (the interface) running, each started again when it ends.
 #
 # Exit actions as neutrino's: a line in /tmp/evo.exit-action —
@@ -103,9 +104,12 @@ while true; do
 				stop_all
 			;;
 			neutrino)
-				stop_all
-				rm -f $EVO_FLAG
-				exec /etc/init.d/start_neutrino
+				# an image with evo alone has none
+				if [ -x /etc/init.d/start_neutrino ]; then
+					stop_all
+					rm -f $EVO_FLAG
+					exec /etc/init.d/start_neutrino
+				fi
 			;;
 		esac
 	fi

@@ -1816,11 +1816,16 @@ private:
 		return paths[1];
 	}
 
-	/** cables.xml / terrestrial.xml (dvb.json: cablesXml, terrestrialXml) */
+	/** cables.xml / terrestrial.xml: dvb.json's cablesXml, terrestrialXml,
+	 *  else as satellites.xml evo's own, else neutrino's */
 	std::string regionsPath(const std::string &kind)
 	{
-		return kind == "cable" ? settings_.get("cablesXml", "/var/tuxbox/config/cables.xml").asString()
-				       : settings_.get("terrestrialXml", "/var/tuxbox/config/terrestrial.xml").asString();
+		const std::string key = kind == "cable" ? "cablesXml" : "terrestrialXml";
+		const std::string file = kind == "cable" ? "cables.xml" : "terrestrial.xml";
+		if (settings_.isMember(key))
+			return settings_[key].asString();
+		const std::string own = "/usr/share/evo/" + file;
+		return access(own.c_str(), R_OK) == 0 ? own : "/var/tuxbox/config/" + file;
 	}
 
 	void scanRun(int i, std::string kind, std::vector<int> positions, evo::dvb::scan::Region region, bool network, bool freeOnly, bool clear,

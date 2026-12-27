@@ -43,8 +43,9 @@ needed):
 - **Satellite**: the transponders of `satellites.xml` (evo's own, fetched
   with every build, else neutrino's) for the chosen satellites, plus those
   the NIT names.
-- **Cable**: a network of `cables.xml` or the whole band.
-- **Terrestrial**: a region of `terrestrial.xml` or the whole band; DVB-T2
+- **Cable**: a network of `cables.xml` (as `satellites.xml` evo's own, else
+  neutrino's) or the whole band.
+- **Terrestrial**: a region of `terrestrial.xml` (likewise) or the whole band; DVB-T2
   then DVB-T; antenna power.
 - Options: network search, free channels only, remove channels not found
   again. New channels are added, known ones brought up to date with their

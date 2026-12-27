@@ -512,6 +512,8 @@ private:
 				continue;
 			if (!supervised_)
 				return Response::error(409, "not-supervised", "evod läuft nicht unter /etc/init.d/start_evo – Ein/Aus geht nur von dort");
+			if (action == "neutrino" && access("/etc/init.d/start_neutrino", X_OK) != 0)
+				return Response::error(409, "no-neutrino", "In diesem Image gibt es kein neutrino");
 			FILE *f = fopen(kActionFile, "w");
 			if (!f || fprintf(f, "%s\n", m.exit) < 0 || fclose(f) != 0)
 				return Response::error(500, "io", std::string(kActionFile) + ": " + strerror(errno));

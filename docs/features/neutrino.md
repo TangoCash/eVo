@@ -1,6 +1,9 @@
 # Living beside neutrino
 
-- evo is installed beside neutrino; `/var/etc/.evo` decides which one
+- An image made with `make evo image` has evo alone, nothing of the below;
+  one made with `make neutrino evo-dual image` has both, and
+  `make evo-update` adds evo to a neutrino image.
+- There evo is installed beside neutrino; `/var/etc/.evo` decides which one
   runs. `start_evo` starts evod and evo-browser and restarts them when one
   ends.
 - In neutrino the plugin "Zu evo wechseln" (service menu) switches to evo;

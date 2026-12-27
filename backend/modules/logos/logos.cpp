@@ -7,6 +7,7 @@
 //   the directories of logos.json "dirs"   neutrino's logo_hdd_dir, taken
 //                                          from neutrino.conf when evo has
 //                                          none and on POST /logos/import
+//   /usr/share/evo/logos                   the image's, where evo runs alone
 //   /var/tuxbox/icons/logo, /usr/share/tuxbox/neutrino/icons/logo
 //                                          neutrino's, read where they are
 // The directories are listed once (a name lookup in memory, no file access
@@ -15,7 +16,7 @@
 // channels module puts the file into its channels ("logo") and sends it on
 // GET /channels/{id}/logo.
 //
-// API: GET /logos {dirs: [{path, kind own|user|neutrino, files}], logos},
+// API: GET /logos {dirs: [{path, kind own|user|image|neutrino, files}], logos},
 // POST /logos/rescan, POST /logos/import {mode: overwrite|merge}; after
 // both event "logos" (as GET /logos).
 #include "module.h"
@@ -42,6 +43,7 @@ using evo::Request;
 using evo::Response;
 using Clock = std::chrono::steady_clock;
 
+const char *const kImageDir = "/usr/share/evo/logos";
 const char *const kNeutrinoDirs[] = {"/var/tuxbox/icons/logo", "/usr/share/tuxbox/neutrino/icons/logo"};
 
 class LogosModule : public evo::Module, public evo::services::Logos, public evo::services::StorageUser {
@@ -142,6 +144,7 @@ private:
 		for (const auto &d : s["dirs"])
 			if (d.isString() && !d.asString().empty())
 				want.push_back({d.asString(), "user"});
+		want.push_back({kImageDir, "image"});
 		for (const char *d : kNeutrinoDirs)
 			want.push_back({d, "neutrino"});
 		std::vector<Dir> dirs;
