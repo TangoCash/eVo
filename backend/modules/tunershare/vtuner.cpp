@@ -1,10 +1,13 @@
 #include "vtuner.h"
 
+#include <cctype>
 #include <cerrno>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <fstream>
 #include <linux/dvb/frontend.h>
+#include <mutex>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -31,6 +34,33 @@ struct Message {
 };
 
 std::string devicePath(int i) { return "/dev/misc/vtuner" + std::to_string(i); }
+
+/** Does a program (this one too) have the device open? The hd51 driver opens
+ *  a vtuner in use once more and then unregisters its frontend twice: a
+ *  kernel oops at the second close. So this is asked before opening one. */
+bool inUse(const std::string &path)
+{
+	DIR *proc = opendir("/proc");
+	if (!proc)
+		return false;
+	bool used = false;
+	while (dirent *p = used ? nullptr : readdir(proc)) {
+		if (!isdigit((unsigned char)p->d_name[0]))
+			continue;
+		std::string dir = std::string("/proc/") + p->d_name + "/fd/";
+		DIR *fds = opendir(dir.c_str());
+		if (!fds)
+			continue;
+		while (dirent *f = used ? nullptr : readdir(fds)) {
+			char target[64];
+			ssize_t n = readlink((dir + f->d_name).c_str(), target, sizeof target);
+			used = n == (ssize_t)path.size() && path.compare(0, path.size(), target, n) == 0;
+		}
+		closedir(fds);
+	}
+	closedir(proc);
+	return used;
+}
 
 /** the NIM socket the driver made for `name`: its frontend device */
 int frontendOf(const std::string &name)
@@ -87,9 +117,13 @@ bool haveVTuners() { return access(devicePath(0).c_str(), F_OK) == 0; }
 bool VTuner::open(const std::string &type, std::string &error)
 {
 	close();
+	static std::mutex openMutex; // one looks for a free one at a time
+	std::lock_guard<std::mutex> lock(openMutex);
 	for (int i = 0; i < 16 && fd_ < 0; i++) {
 		if (access(devicePath(i).c_str(), F_OK) != 0)
 			break;
+		if (inUse(devicePath(i)))
+			continue;
 		fd_ = ::open(devicePath(i).c_str(), O_RDWR | O_CLOEXEC);
 		if (fd_ >= 0)
 			index_ = i;
