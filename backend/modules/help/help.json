@@ -1683,7 +1683,7 @@
 			},
 			"settings/tunershare": {
 				"title": "Tuner-Sharing",
-				"text": "evo-Boxen im Heimnetz leihen sich gegenseitig ihre Tuner. Jede Box meldet sich alle 5 Sekunden im Netz; bleibt eine 15 Sekunden still, verschwinden ihre Tuner. Nicht gekoppelte Boxen, die sich drei Tage nicht melden, verschwinden aus der Liste. Eigene Tuner haben immer Vorrang: der Tuner einer anderen Box wird nur für Live-TV, Aufnahmen oder Bild im Bild genommen, wenn keiner dieser Box den Sender empfängt oder alle belegt sind, und er wird dort freigegeben, sobald er hier nicht mehr gebraucht wird. Braucht die andere Box ihren Tuner selbst, nimmt sie ihn zurück. Live-TV wechselt dann auf einen anderen freien Tuner oder versucht es von selbst wieder, sobald einer frei ist; eine Aufnahme läuft auf einem anderen Tuner in derselben Datei weiter. Eine Box mit einer anderen Version des Tuner-Sharings wird mit dem Hinweis angezeigt, welche Box ein Update braucht. Koppeln: eine Box im Netz wählen, OK – die andere Box zeigt eine sechsstellige PIN auf ihrem Fernseher, die hier eingegeben wird. Unter »Boxen, die diese Box nutzen« lässt sich einer Box der Zugang wieder entziehen.",
+				"text": "evo-Boxen im Heimnetz leihen sich gegenseitig ihre Tuner. Jede Box meldet sich alle 5 Sekunden im Netz; bleibt eine 15 Sekunden still, verschwinden ihre Tuner. Nicht gekoppelte Boxen, die sich drei Tage nicht melden, verschwinden aus der Liste. Eigene Tuner haben immer Vorrang: der Tuner einer anderen Box wird nur für Live-TV, Aufnahmen oder Bild im Bild genommen, wenn keiner dieser Box den Sender empfängt oder alle belegt sind, und er wird dort freigegeben, sobald er hier nicht mehr gebraucht wird. Braucht die andere Box ihren Tuner selbst, nimmt sie ihn zurück. Live-TV wechselt dann auf einen anderen freien Tuner oder versucht es von selbst wieder, sobald einer frei ist; eine Aufnahme läuft auf einem anderen Tuner in derselben Datei weiter. Eine Box mit einer anderen Version des Tuner-Sharings wird mit dem Hinweis angezeigt, welche Box ein Update braucht. Koppeln: eine Box im Netz wählen, OK – die andere Box zeigt eine sechsstellige PIN auf ihrem Fernseher, die hier eingegeben wird. Eine Kopplung gilt in eine Richtung: »gekoppelt <-« heißt, diese Box darf dort Tuner leihen; »gekoppelt ->«: die andere darf hier leihen; »gekoppelt <->«: beides. Unter »Verliehene Tuner« steht, welche Box im Moment einen Tuner dieser Box hat. OK auf einer gekoppelten Box: nutzen oder nicht, Kopplung lösen, ihr den Zugang zu den Tunern dieser Box entziehen. evo und neutrino auf derselben Box sind zwei Einträge, der von neutrino mit dem Zusatz »(neutrino)«; ebenso eine Box nach einem Reset. »Läuft gerade mit ...« heißt, dass die Box an ist, aber mit dem anderen System oder einer neuen Kennung. Einem Eintrag, der nie mehr im Netz ist, kann der Zugang entzogen werden.",
 				"keys": [
 					{
 						"keys": [
@@ -2415,7 +2415,7 @@
 			},
 			"settings/tunershare/box": {
 				"title": "Gekoppelte Box",
-				"text": "Ob die Tuner dieser Box genutzt werden, und die Kopplung lösen (danach braucht es wieder die PIN).",
+				"text": "Ob die Tuner dieser Box genutzt werden, die Kopplung lösen (danach braucht es wieder die PIN) und ihr den Zugang zu den Tunern der eigenen Box entziehen.",
 				"keys": [
 					{
 						"keys": [
@@ -4423,7 +4423,7 @@
 			},
 			"settings/tunershare": {
 				"title": "Tuner sharing",
-				"text": "evo boxes in the home network lend each other their tuners. Every box announces itself in the network every 5 seconds; when one stays silent for 15 seconds, its tuners disappear. Boxes that are not paired leave the list after three days of silence. Own tuners always come first: another box's tuner is only taken for live TV, recordings or picture in picture when none of this box receives the channel or all are busy, and it is freed there as soon as it is not needed here any more. When the other box needs its tuner itself, it takes it back. Live TV then moves to another free tuner or tries again by itself once one is free; a recording goes on on another tuner in the same file. A box with another version of tuner sharing is shown with which box needs an update. Pairing: choose a box in the network, OK – the other box shows a six-digit PIN on its TV, which is entered here. Under »Boxes that use this box« a box's access can be revoked again.",
+				"text": "evo boxes in the home network lend each other their tuners. Every box announces itself in the network every 5 seconds; when one stays silent for 15 seconds, its tuners disappear. Boxes that are not paired leave the list after three days of silence. Own tuners always come first: another box's tuner is only taken for live TV, recordings or picture in picture when none of this box receives the channel or all are busy, and it is freed there as soon as it is not needed here any more. When the other box needs its tuner itself, it takes it back. Live TV then moves to another free tuner or tries again by itself once one is free; a recording goes on on another tuner in the same file. A box with another version of tuner sharing is shown with which box needs an update. Pairing: choose a box in the network, OK – the other box shows a six-digit PIN on its TV, which is entered here. A pairing has a direction: »paired <-« means this box may borrow tuners there; »paired ->«: the other one may borrow here; »paired <->«: both. »Tuners lent to other boxes« shows which box has a tuner of this box at the moment. OK on a paired box: use it or not, unpair, revoke its access to this box's tuners. evo and neutrino on the same box are two entries, neutrino's marked »(neutrino)«, as is a box after a reset. »Now runs ...« means the box is on, but with the other system or a new ID. An entry that is never in the network any more can be revoked.",
 				"keys": [
 					{
 						"keys": [
@@ -5155,7 +5155,7 @@
 			},
 			"settings/tunershare/box": {
 				"title": "Paired box",
-				"text": "Whether this box's tuners are used, and unpairing (pairing again needs the PIN again).",
+				"text": "Whether this box's tuners are used, unpairing (pairing again needs the PIN again) and revoking its access to the own box's tuners.",
 				"keys": [
 					{
 						"keys": [

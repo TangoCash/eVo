@@ -39,10 +39,20 @@ evo boxes in the home network lend each other their tuners.
   about eight are there.
   A virtual tuner some program has open is never opened again: the hd51
   driver allows it, and closing both is a kernel oops.
-- **Settings**: the boxes are listed as "name (evo)" or "name (neutrino)";
+- **Settings**: the boxes are listed as "name", those with neutrino as
+  "name (neutrino)" (in neutrino's menu the evo ones are marked);
   share tuners on/off, which tuners, use other boxes'
   tuners on/off, the name in the network; per paired box: use it or not,
-  unpair; boxes that use this one: revoke access.
+  unpair, revoke its access to this box's tuners. A pairing has a direction,
+  the arrow is the way the tuners go: "paired <-" is a box this one may
+  borrow from, "paired ->" one that may borrow here, "paired <->" both; the
+  tuners lent at the moment have a list of their own. Name, address and system of a paired box follow its
+  announcements and stay while it is off.
+- **One box, two entries**: evo and neutrino on the same box have an id
+  each, as has a box after a reset; each is paired on its own. The one that
+  is not running shows "now runs evo" (or neutrino, or a new ID) while the
+  other is heard at its address (`running` in the API). An entry
+  that is never in the network any more can be revoked.
 - A box without virtual tuners in its driver lends its tuners but does
   not use others'.
 - **Versions**: boxes of different versions work together as long as

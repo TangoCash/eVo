@@ -417,8 +417,9 @@ export interface TunerShareStatus {
 	vtuner: boolean;
 	tuners: { tuner: number; name: string; state: Tuner['state']; offered: boolean; types?: TunerType[]; satellites: number[] }[];
 	boxes: TunerShareBox[];
-	/** boxes that use this one */
-	clients: { id: string; name: string; online: boolean; tuners: number[]; system?: string }[];
+	/** boxes that use this one; address and system as last heard (address
+	 *  from pairing until then), running as in TunerShareBox */
+	clients: { id: string; name: string; online: boolean; tuners: number[]; system?: string; address?: string; running?: string }[];
 	/** boxes that asked to pair; the PIN is shown on the TV only */
 	pairRequests: { id: string; name: string; expires: number }[];
 }
@@ -427,7 +428,10 @@ export interface TunerShareBox {
 	id: string;
 	name: string;
 	online: boolean;
+	/** this box may use its tuners */
 	paired: boolean;
+	/** it may use this box's tuners */
+	client: boolean;
 	/** this box uses its tuners */
 	use: boolean;
 	/** asked to pair: the PIN it shows is wanted */
@@ -439,6 +443,8 @@ export interface TunerShareBox {
 	compatible?: boolean;
 	/** its software: "evo", "neutrino" */
 	system?: string;
+	/** offline, but its address is online with another id: that one's system */
+	running?: string;
 	/** the protocol version both speak, 0 none */
 	protocol?: number;
 	/** its abilities beyond the base protocol */

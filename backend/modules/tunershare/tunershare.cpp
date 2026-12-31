@@ -448,6 +448,7 @@ private:
 
 	int udpFd_ = -1, listenFd_ = -1;
 	std::atomic<bool> quit_{false}, announceNow_{true};
+	bool savedOld_ = false; // news of the paired boxes that is not saved yet
 	std::thread heartbeat_, acceptor_;
 	evo::Events::Token lostToken_ = 0, tunedToken_ = 0, ciToken_ = 0;
 	std::mutex connM_;
@@ -668,6 +669,34 @@ private:
 		}
 	}
 
+	/** m_ held; what is saved of a paired box (in "boxes" or "clients") as
+	 *  its heartbeat has it now: pairing saw it once, name and address
+	 *  change. True: something changed */
+	bool refreshSaved(const char *list, const Peer &p)
+	{
+		const Json::Value &s = settings_;
+		if (!s[list].isMember(p.id))
+			return false;
+		Json::Value &c = settings_[list][p.id];
+		const Json::Value was = c;
+		if (!p.name.empty())
+			c["name"] = p.name;
+		c["address"] = p.address;
+		c["system"] = p.system;
+		return c != was;
+	}
+
+	/** m_ held; the system that answers at the address of a box that is not
+	 *  heard: evo and neutrino on one box have an id each, as has a box
+	 *  after a reset. Empty: nobody is there */
+	std::string runningAt(const std::string &id, const std::string &address) const
+	{
+		for (const auto &kv : peers_)
+			if (kv.first != id && kv.second.online() && !address.empty() && kv.second.address == address)
+				return kv.second.system;
+		return "";
+	}
+
 	void heard(const std::string &msg, uint32_t from)
 	{
 		if (!ts::privateIPv4(from))
@@ -702,6 +731,16 @@ private:
 		p.share = j.get("share", false).asBool();
 		p.tuners = j["tuners"].isArray() ? j["tuners"] : Json::Value(Json::arrayValue);
 		p.seen = Clock::now();
+		if (refreshSaved("boxes", p))
+			savedOld_ = true;
+		if (refreshSaved("clients", p))
+			savedOld_ = true;
+		// written when a box comes only: two boxes with the same id (a
+		// copied configuration) would write the flash every 5 s
+		if (fresh && savedOld_) {
+			savedOld_ = false;
+			ctx_->settings().save(settings_);
+		}
 		for (auto it = lost_.begin(); it != lost_.end();)
 			it = it->first.compare(0, id.size() + 1, id + "/") == 0 ? lost_.erase(it) : std::next(it);
 		if (fresh) {
@@ -1020,6 +1059,9 @@ private:
 			c["name"] = name;
 			c["tokenId"] = t["id"];
 			c["address"] = ipText(addr);
+			auto p = peers_.find(id);
+			if (p != peers_.end())
+				refreshSaved("clients", p->second);
 			ctx_->settings().save(settings_);
 		}
 		ctx_->log().info("Gekoppelt mit " + name + " (" + ipText(addr) + ")");
@@ -1171,10 +1213,12 @@ private:
 			Json::Value b;
 			b["id"] = id;
 			auto p = peers_.find(id);
-			const Json::Value &saved = savedBox(id);
-			b["name"] = p != peers_.end() ? p->second.name : saved.get("name", id).asString();
+			const Json::Value &s = settings_;
+			const Json::Value &saved = savedBox(id), &client = s["clients"][id];
+			b["name"] = p != peers_.end() ? p->second.name : saved.get("name", client.get("name", id)).asString();
 			b["online"] = p != peers_.end() && p->second.online();
 			b["paired"] = tokens_.count(id) > 0;
+			b["client"] = client.isObject(); // it may use this box's tuners
 			b["use"] = saved.get("use", true).asBool();
 			b["pinWanted"] = pairing_.count(id) > 0;
 			if (p != peers_.end()) {
@@ -1201,6 +1245,17 @@ private:
 					tl.append(x);
 				}
 				b["tuners"] = tl;
+			} else { // as last heard
+				for (const char *k : {"address", "system"})
+					if (saved[k].isString())
+						b[k] = saved[k];
+					else if (client[k].isString())
+						b[k] = client[k];
+			}
+			if (!b["online"].asBool() && (b["paired"].asBool() || b["client"].asBool())) {
+				std::string running = runningAt(id, b.get("address", "").asString());
+				if (!running.empty())
+					b["running"] = running;
 			}
 			return b;
 		};
@@ -1210,6 +1265,9 @@ private:
 		for (const auto &id : settings_["boxes"].getMemberNames())
 			if (listed.insert(id).second)
 				j["boxes"].append(boxJson(id));
+		for (const auto &id : settings_["clients"].getMemberNames())
+			if (listed.insert(id).second)
+				j["boxes"].append(boxJson(id));
 		j["clients"] = Json::Value(Json::arrayValue);
 		for (const auto &id : settings_["clients"].getMemberNames()) {
 			Json::Value c;
@@ -1217,8 +1275,16 @@ private:
 			c["name"] = settings_["clients"][id].get("name", id).asString();
 			auto p = peers_.find(id);
 			c["online"] = p != peers_.end() && p->second.online();
-			if (p != peers_.end())
-				c["system"] = p->second.system;
+			// as last heard, or from pairing
+			const Json::Value &saved = settings_["clients"][id];
+			for (const char *k : {"address", "system"})
+				if (saved[k].isString())
+					c[k] = saved[k];
+			if (!c["online"].asBool()) {
+				std::string running = runningAt(id, c.get("address", "").asString());
+				if (!running.empty())
+					c["running"] = running;
+			}
 			Json::Value used(Json::arrayValue);
 			for (const auto &kv : leases_)
 				if (kv.second->from == id)
@@ -1311,6 +1377,7 @@ private:
 				pairing_.erase(p.id);
 				settings_["boxes"][p.id]["name"] = a.get("name", p.name).asString();
 				settings_["boxes"][p.id]["use"] = true;
+				refreshSaved("boxes", p);
 				ctx_->settings().save(settings_);
 			}
 			ctx_->log().info("Gekoppelt mit " + p.name);

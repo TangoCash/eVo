@@ -605,10 +605,10 @@ let tunerShare: TunerShareStatus = {
 		{ tuner: 1, name: 'Tuner B · AVL6211', state: 'idle', offered: true, types: ['DVB-S2'], satellites: [192, 130] },
 	],
 	boxes: [
-		{ id: '0f1e2d3c4b5a6978', name: 'kueche', online: true, paired: true, use: true, pinWanted: false, model: 'hd60', version: '26.12.1', address: '192.168.178.130', share: true, lastSeen: 2, tuners: [{ tuner: 0, name: 'Tuner A · Si2166', types: ['DVB-S2'], satellites: [192, 235], free: true, inUse: false }] },
-		{ id: '99aa88bb77cc66dd', name: 'schlafzimmer', online: true, paired: false, use: true, pinWanted: false, model: 'vusolo4k', version: '26.12.1', address: '192.168.178.140', share: true, lastSeen: 4, tuners: [] },
+		{ id: '0f1e2d3c4b5a6978', name: 'kueche', online: true, paired: true, client: true, use: true, pinWanted: false, model: 'hd60', version: '26.12.1', address: '192.168.178.130', share: true, lastSeen: 2, tuners: [{ tuner: 0, name: 'Tuner A · Si2166', types: ['DVB-S2'], satellites: [192, 235], free: true, inUse: false }] },
+		{ id: '99aa88bb77cc66dd', name: 'schlafzimmer', online: true, paired: false, client: false, use: true, pinWanted: false, model: 'vusolo4k', version: '26.12.1', address: '192.168.178.140', share: true, lastSeen: 4, tuners: [] },
 	],
-	clients: [],
+	clients: [{ id: '0f1e2d3c4b5a6978', name: 'kueche', online: true, tuners: [1], system: 'evo', address: '192.168.178.130' }],
 	pairRequests: [],
 };
 
@@ -1002,7 +1002,7 @@ export function createMock(): Backend {
 			await delay(null);
 		},
 		async revokeClient(id) {
-			tunerShare = { ...tunerShare, clients: tunerShare.clients.filter((c) => c.id !== id) };
+			tunerShare = { ...tunerShare, clients: tunerShare.clients.filter((c) => c.id !== id), boxes: tunerShare.boxes.map((b) => (b.id === id ? { ...b, client: false } : b)) };
 			await delay(null);
 		},
 

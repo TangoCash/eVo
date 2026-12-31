@@ -17,13 +17,24 @@ import { t } from '../../lib/i18n';
 
 const STATE: Record<string, string> = { idle: 'frei', live: 'Live-TV', recording: 'nimmt auf', pip: 'zeigt Bild im Bild', epg: 'liest EPG', scan: 'Suchlauf', shared: 'an andere Box verliehen', off: 'aus' };
 
-/** "name (evo)", "name (neutrino)" */
+/** "name (neutrino)"; evo is not named (neutrino's menu: the other way round) */
 export function boxLabel(b: { name: string; system?: string }) {
-	return b.system ? `${b.name} (${b.system})` : b.name;
+	return b.system && b.system !== 'evo' ? `${b.name} (${b.system})` : b.name;
+}
+
+/** a box that is not heard: off, or on with its other system (or a new id) */
+function offlineText(b: { system?: string; running?: string }) {
+	if (!b.running) return t('nicht im Netz');
+	return b.running === b.system ? t('läuft gerade mit neuer Kennung') : t('läuft gerade mit {system}', { system: b.running });
+}
+
+/** a box that uses this one now: its address and the tuners it has */
+export function clientHint(c: TunerShareStatus['clients'][number]) {
+	return [c.address, t('nutzt Tuner {list}', { list: c.tuners.map((n) => String.fromCharCode(65 + n)).join(', ') })].filter(Boolean).join(' · ');
 }
 
 export function boxHint(b: TunerShareBox) {
-	if (!b.online) return t('nicht im Netz');
+	if (!b.online) return [b.address, offlineText(b)].filter(Boolean).join(' · ');
 	const parts = [b.model, b.address].filter(Boolean) as string[];
 	if (b.compatible === false) return [...parts, b.update === 'this' ? t('diese Box braucht ein Update') : t('{name} braucht ein Update', { name: b.name })].join(' · ');
 	const n = b.tuners?.length ?? 0;
@@ -33,12 +44,19 @@ export function boxHint(b: TunerShareBox) {
 	return parts.join(' · ');
 }
 
+/** a pairing has a direction: the arrow is the way the tuners go, "<-" to
+ *  this box (as in neutrino's menu, whose font has no arrows) */
+export function boxState(b: TunerShareBox) {
+	if (!b.paired && !b.client) return t('nicht gekoppelt');
+	return t('gekoppelt') + (!b.client ? ' <-' : !b.paired ? ' ->' : ' <->');
+}
+
 export function TunerShareSettings() {
 	const app = useApp();
 	const st = useAsync(() => app.api.tunerShare(), [app.api]);
 	const [box, setBox] = useState<TunerShareBox | null>(null);
 	const [pinFor, setPinFor] = useState<TunerShareBox | null>(null);
-	const [revoke, setRevoke] = useState<{ id: string; name: string } | null>(null);
+	const [revoke, setRevoke] = useState<TunerShareBox | null>(null);
 
 	useEffect(() => app.api.subscribe((e) => e.type === 'tunershare' && st.reload()), [app.api]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -88,32 +106,32 @@ export function TunerShareSettings() {
 							</SGroup>
 						)}
 
-						<SGroup title={t('Boxen im Heimnetz')} note={s.boxes.length ? undefined : t('Noch keine andere evo-Box gefunden. Die Boxen melden sich alle 5 Sekunden im Heimnetz.')}>
+						<SGroup title={t('Boxen im Heimnetz')} note={s.boxes.length ? t('<- ihre Tuner sind hier nutzbar, -> eigene Tuner sind für sie freigegeben') : t('Noch keine andere evo-Box gefunden. Die Boxen melden sich alle 5 Sekunden im Heimnetz.')}>
 							{s.boxes.map((b) => (
 								<Row
 									key={b.id}
 									id={`ts-box-${b.id}`}
 									icon={MonitorSmartphone}
-									label={boxLabel(b)}
+									label={b.online ? boxLabel(b) : <span className="dim">{boxLabel(b)}</span>}
 									hint={boxHint(b)}
-									value={<Badge kind={b.paired ? (b.use ? 'ok' : 'plain') : 'plain'}>{b.paired ? (b.use ? t('wird genutzt') : t('gekoppelt')) : b.pinWanted ? t('PIN eingeben') : t('nicht gekoppelt')}</Badge>}
+									value={<Badge kind={b.paired && b.online ? 'ok' : 'plain'}>{!b.paired && b.pinWanted ? t('PIN eingeben') : boxState(b)}</Badge>}
 									chevron
-									onOk={() => (b.paired ? setBox(b) : b.pinWanted ? setPinFor(b) : b.online ? pair(b) : app.toast(t('Die Box ist nicht im Netz'), 'error'))}
+									onOk={() => (!b.paired && b.pinWanted ? setPinFor(b) : b.paired || b.client ? setBox(b) : b.online ? pair(b) : app.toast(t('Die Box ist nicht im Netz'), 'error'))}
 								/>
 							))}
 						</SGroup>
 
-						{(s.clients.length > 0 || s.pairRequests.length > 0) && (
-							<SGroup title={t('Boxen, die diese Box nutzen')} note={s.pairRequests.length ? t('Kopplungsanfrage von {names}: die PIN steht als Nachricht auf dem Fernseher.', { names: s.pairRequests.map((r) => r.name).join(', ') }) : undefined}>
-								{s.clients.map((c) => (
+						{(s.clients.some((c) => c.tuners.length) || s.pairRequests.length > 0) && (
+							<SGroup title={t('Verliehene Tuner')} note={s.pairRequests.length ? t('Kopplungsanfrage von {names}: die PIN steht als Nachricht auf dem Fernseher.', { names: s.pairRequests.map((r) => r.name).join(', ') }) : undefined}>
+								{s.clients.filter((c) => c.tuners.length).map((c) => (
 									<Row
 										key={c.id}
 										id={`ts-client-${c.id}`}
 										icon={Link2}
 										label={boxLabel(c)}
-										hint={c.tuners.length ? t('nutzt Tuner {list}', { list: c.tuners.map((n) => String.fromCharCode(65 + n)).join(', ') }) : c.online ? t('im Netz') : t('nicht im Netz')}
-										value={<span className="dim">{t('OK: Zugang entziehen')}</span>}
-										onOk={() => setRevoke(c)}
+										hint={clientHint(c)}
+										chevron
+										onOk={() => setBox(s.boxes.find((b) => b.id === c.id) ?? null)}
 									/>
 								))}
 							</SGroup>
@@ -123,10 +141,37 @@ export function TunerShareSettings() {
 			</SectionLoad>
 
 			{box && (
-				<Dialog title={box.name} onClose={() => setBox(null)} narrow help="settings/tunershare/box">
+				<Dialog title={boxLabel(box)} onClose={() => setBox(null)} narrow help="settings/tunershare/box">
 					<Group id="ts-box-dlg">
-						<Toggle id="ts-box-use" icon={Network} label={t('Tuner dieser Box nutzen')} hint={boxHint(box)} value={box.use} autoFocus onChange={(use) => run(() => app.api.useBox(box.id, use)).then(() => setBox({ ...box, use }))} />
-						<Row id="ts-box-forget" icon={Link2Off} label={t('Kopplung lösen')} hint={t('neu koppeln braucht wieder die PIN')} onOk={() => run(() => app.api.forgetBox(box.id), t('Kopplung gelöst')).then(() => setBox(null))} />
+						{box.paired ? (
+							<Toggle id="ts-box-use" icon={Network} label={t('Tuner dieser Box nutzen')} hint={boxHint(box)} value={box.use} autoFocus onChange={(use) => run(() => app.api.useBox(box.id, use)).then(() => setBox({ ...box, use }))} />
+						) : (
+							<Row
+								id="ts-box-pair"
+								icon={Link2}
+								label={t('Koppeln')}
+								hint={boxHint(box)}
+								autoFocus
+								onOk={() => {
+									if (!box.online) return app.toast(t('Die Box ist nicht im Netz'), 'error');
+									setBox(null);
+									pair(box);
+								}}
+							/>
+						)}
+						{box.paired && <Row id="ts-box-forget" icon={Link2Off} label={t('Kopplung lösen')} hint={t('neu koppeln braucht wieder die PIN')} onOk={() => run(() => app.api.forgetBox(box.id), t('Kopplung gelöst')).then(() => setBox(null))} />}
+						{box.client && (
+							<Row
+								id="ts-box-revoke"
+								icon={Link2Off}
+								label={t('Zugang entziehen')}
+								hint={t('sie darf die Tuner dieser Box dann nicht mehr nutzen')}
+								onOk={() => {
+									setBox(null);
+									setRevoke(box);
+								}}
+							/>
+						)}
 					</Group>
 				</Dialog>
 			)}
@@ -146,7 +191,7 @@ export function TunerShareSettings() {
 			{revoke && (
 				<Confirm
 					title={t('Zugang entziehen?')}
-					text={t('{name} kann die Tuner dieser Box nicht mehr nutzen, bis sie neu gekoppelt wird.', { name: revoke.name })}
+					text={t('{name} kann die Tuner dieser Box nicht mehr nutzen, bis sie neu gekoppelt wird.', { name: boxLabel(revoke) })}
 					confirm={t('Entziehen')}
 					danger
 					onCancel={() => setRevoke(null)}
