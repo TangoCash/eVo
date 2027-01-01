@@ -155,7 +155,7 @@ Astra 19.2E, OSCam), and what is still missing.
 | `weather` | OpenWeatherMap with a key, Open-Meteo without; place from neutrino.conf or set | – |
 | `multiboot` | the images in the boot slots (names, versions, dates), starting another one, boxmode 1/12 on hd51, h7, bre2ze4k; rules and files as enigma2's MultiBoot.py and neutrino's plugin stb-startup | Vu+ boxes multibooting with enigma2's kexec; flashing or emptying a slot |
 | `network` | DHCP or static (ifupdown) | WLAN |
-| `update` | neutrino's update lists, the evo addon (`make evo-update`; adds the evo check to `start_neutrino` when missing), installs and restarts | – |
+| `update` | neutrino's update lists, the evo addon (`make evo-update`; on images from before start-app also adds the evo check to `start_neutrino` when missing), installs and restarts | – |
 
 ### dvb in detail
 

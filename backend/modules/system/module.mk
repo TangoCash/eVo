@@ -1,4 +1,4 @@
-# standby, power actions (via start_evo), time from the TDT, system info,
+# standby, power actions (via evo.sh), time from the TDT, system info,
 # the HDMI video mode
 system_SRCS   := system.cpp videomode.cpp
 system_SHARED := demux eit

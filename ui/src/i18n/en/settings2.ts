@@ -124,7 +124,7 @@ const en: Record<string, string> = {
 	'Oberfläche neu starten': 'Restart interface',
 	'Receiver neu starten': 'Restart receiver',
 	'Zu Neutrino wechseln': 'Switch to Neutrino',
-	'evo startet wieder, wenn /var/etc/.evo angelegt wird': 'evo starts again when /var/etc/.evo is created',
+	'zurück mit dem Neutrino-Plugin „Zu evo wechseln“': 'back with the neutrino plugin “Zu evo wechseln”',
 	'fest': 'static',
 	'wird gelesen…': 'reading…',
 	'verbunden': 'connected',

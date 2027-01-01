@@ -93,7 +93,7 @@ export function SystemSettingsSection() {
 				<Row id="sys-restart-ui" icon={RotateCcw} label={t('Oberfläche neu starten')} onOk={() => setAsk('restart-ui')} />
 				<Row id="sys-reboot" icon={RefreshCw} label={t('Receiver neu starten')} onOk={() => setAsk('reboot')} />
 				{app.has('multiboot') && <Row id="sys-multiboot" icon={Layers} label="Multiboot" hint={t('ein anderes Image starten')} chevron onOk={() => setBootOpen(true)} />}
-				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} hint={t('evo startet wieder, wenn /var/etc/.evo angelegt wird')} onOk={() => setAsk('neutrino')} />}
+				{info.data?.canSwitch && <Row id="sys-neutrino" icon={ArrowLeftRight} label={t('Zu Neutrino wechseln')} hint={t('zurück mit dem Neutrino-Plugin „Zu evo wechseln“')} onOk={() => setAsk('neutrino')} />}
 				<Row id="sys-shutdown" icon={PowerOff} label={t('Ausschalten')} onOk={() => setAsk('shutdown')} />
 			</SGroup>
 

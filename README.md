@@ -147,6 +147,6 @@ backend/   evod: core/, modules/<name>/, lib/, test/
 browser/   evo-browser (WPE WebKit)
 grab/      evo-grab (screenshots)
 ui/        TV interface and web interface (React, TypeScript)
-dist/      start_evo, neutrino plugin
+dist/      evo.sh, neutrino plugin
 docs/      documentation
 ```

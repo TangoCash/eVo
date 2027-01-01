@@ -793,8 +793,8 @@ export const ROUTES: Record<string, RouteDoc> = {
 	},
 	'POST /api/system/{action}': {
 		summary: 'Power actions. action: standby, wakeup, update, restart-ui, reboot, shutdown, neutrino.',
-		answer: '204; 409 not under start_evo / no update, 404 unknown action',
-		note: 'restart-ui, reboot, shutdown, neutrino are carried out by start_evo. update hands over to the update module. Port 80 allows standby, wakeup, restart-ui, reboot, shutdown.',
+		answer: '204; 409 not under evo.sh / no update, 404 unknown action',
+		note: 'restart-ui, reboot, shutdown, neutrino are carried out by evo.sh. update hands over to the update module. Port 80 allows standby, wakeup, restart-ui, reboot, shutdown.',
 	},
 	'GET /api/settings/system': {
 		summary: 'System settings (language, time zone, video, audio, subtitles, OSD times).',

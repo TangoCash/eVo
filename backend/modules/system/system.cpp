@@ -8,7 +8,7 @@
 //   {on}; the dvb module stops live TV and frees its tuner, the frontpanel
 //   shows the clock, the interface a dark screen
 // - power: POST /system/{restart-ui|reboot|shutdown|neutrino} writes the
-//   exit action for /etc/init.d/start_evo (dist/), which stops evod and
+//   exit action for /usr/bin/evo.sh (dist/), which stops evod and
 //   evo-browser and acts — only when evod runs under it (EVO_SUPERVISED)
 // - time from the broadcast: the TDT (PID 0x14, table 0x70) on the live
 //   demux (event "tuned") sets the system clock and the front RTC while
@@ -22,7 +22,7 @@
 //   back (a mode the TV cannot show leaves a black screen); .../revert goes
 //   back at once. Event "videomode" {mode, pending: seconds left}. When the
 //   interface's size changes with it (720 <-> 1080, evo-browser picks its
-//   size from the mode), the browser is ended and start_evo starts it anew.
+//   size from the mode), the browser is ended and evo.sh starts it anew.
 //   Automatic frame rate (setting "autoFrameRate", off by default): while
 //   the player plays (event "playback"), the decoder's frame rate
 //   (/proc/stb/vmpeg/0/framerate) picks a mode of the TV at the same lines
@@ -60,6 +60,12 @@ using evo::Request;
 using evo::Response;
 
 const char *kActionFile = "/tmp/evo.exit-action";
+
+// the script that runs neutrino; its name in images from before start-app second
+bool hasNeutrino()
+{
+	return access("/usr/bin/neutrino.sh", X_OK) == 0 || access("/etc/init.d/start_neutrino", X_OK) == 0;
+}
 const char *kModeFile = "/proc/stb/video/videomode";
 const int kConfirmSeconds = 30;
 
@@ -250,7 +256,7 @@ private:
 	}
 
 	// the browser picks its size from the mode: a new size needs a new
-	// browser (start_evo starts it again). A moment later, so the answer
+	// browser (evo.sh starts it again). A moment later, so the answer
 	// to the request still arrives. m_ held
 	void restartIfResized(const std::string &before, const std::string &after)
 	{
@@ -511,13 +517,13 @@ private:
 			if (action != m.ui)
 				continue;
 			if (!supervised_)
-				return Response::error(409, "not-supervised", "evod läuft nicht unter /etc/init.d/start_evo – Ein/Aus geht nur von dort");
-			if (action == "neutrino" && access("/etc/init.d/start_neutrino", X_OK) != 0)
+				return Response::error(409, "not-supervised", "evod läuft nicht unter /usr/bin/evo.sh – Ein/Aus geht nur von dort");
+			if (action == "neutrino" && !hasNeutrino())
 				return Response::error(409, "no-neutrino", "In diesem Image gibt es kein neutrino");
 			FILE *f = fopen(kActionFile, "w");
 			if (!f || fprintf(f, "%s\n", m.exit) < 0 || fclose(f) != 0)
 				return Response::error(500, "io", std::string(kActionFile) + ": " + strerror(errno));
-			ctx_->log().info(std::string("Aktion für start_evo: ") + m.exit);
+			ctx_->log().info(std::string("Aktion für evo.sh: ") + m.exit);
 			return Response::noContent();
 		}
 		return Response::error(404, "unknown-action", "Unbekannte Aktion: " + action);
@@ -748,7 +754,7 @@ private:
 		j["standby"] = standby_;
 		if (sleepAt_)
 			j["sleepAt"] = (Json::Int64)sleepAt_;
-		j["canSwitch"] = supervised_ && access("/etc/init.d/start_neutrino", X_OK) == 0;
+		j["canSwitch"] = supervised_ && hasNeutrino();
 		j["supervised"] = supervised_;
 		j["clockSynced"] = clockSynced();
 		return j;

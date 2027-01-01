@@ -144,7 +144,7 @@ private:
 class StderrLog : public Log {
 public:
 	explicit StderrLog(std::string tag, LogLevel min = defaultLevel()) : tag_(std::move(tag)), min_(min) {}
-	/** Info, or Debug with EVO_DEBUG set in the environment (start_evo
+	/** Info, or Debug with EVO_DEBUG set in the environment (evo.sh
 	 * passes it on) */
 	static LogLevel defaultLevel();
 	void write(LogLevel l, const std::string &msg) override;

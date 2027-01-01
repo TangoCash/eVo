@@ -16,7 +16,7 @@
 // as neutrino installs a .bin: download, md5, unpack (temp_inst/, on the
 // root filesystem), ctrl/preinstall.sh, each file of temp_inst/inst/
 // renamed over the old one, ctrl/postinstall.sh; then evod and the
-// browser restart (start_evo's exit action).
+// browser restart (evo.sh's exit action).
 //
 // GET /update → {available, version, description, state, error};
 // state idle | checking | downloading | installing | failed | installed.

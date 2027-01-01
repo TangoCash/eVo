@@ -802,7 +802,7 @@ void ModuleHost::stopAll()
 			e->module->stop();
 		} catch (...) {
 		}
-		// a slow stop delays the next start (start_evo waits 15 s, then kills)
+		// a slow stop delays the next start (evo.sh waits 15 s, then kills)
 		auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
 		if (ms >= 500)
 			log.warn("Modul " + e->status.info.name + " brauchte " + std::to_string(ms) + " ms zum Beenden");

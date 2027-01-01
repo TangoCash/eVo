@@ -668,7 +668,7 @@ export interface SystemInfo {
 	standby?: boolean;
 	/** the sleep timer: standby at (Unix s) */
 	sleepAt?: number;
-	/** evod runs under start_evo and neutrino is installed: "switch to neutrino" works */
+	/** evod runs under evo.sh and neutrino is installed: "switch to neutrino" works */
 	canSwitch?: boolean;
 }
 

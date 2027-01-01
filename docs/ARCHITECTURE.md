@@ -267,11 +267,11 @@ A changed mode waits 30 s for a yes (`POST
 `videoMode` and `resolutionPending`, event `videomode` {mode, pending});
 without one evod goes back to the mode and setting before — a mode the TV
 cannot show would leave a black screen. When the interface's size class
-changes (720 <-> 1080) evod ends evo-browser 1.5 s later and start_evo
-starts it with the new size (only under start_evo); the dialog
+changes (720 <-> 1080) evod ends evo-browser 1.5 s later and evo.sh
+starts it with the new size (only under evo.sh); the dialog
 "Bild in Ordnung?" lives in the app shell, so the new browser asks again.
 At start the mode is set without asking; when that changes the size class
-the browser that start_evo started at the same time is restarted once.
+the browser that evo.sh started at the same time is restarted once.
 Not measured: where the windowed video plane really lies at 1080p (the
 hd51 plane map in lib/decoder.cpp was measured at 720p; evo-grab draws
 where dst_* says, only the HDMI grabber shows the truth).
@@ -459,17 +459,20 @@ answers.
 
 ### Coexistence with neutrino
 Three ways to a box with evo (ni-buildsystem): `make evo image`, evo alone
-(no neutrino, no switch to it; inittab starts `start_evo` itself),
+(no neutrino, no switch to it; `start-app` runs `evo.sh` without any setting),
 `make neutrino evo-dual image`, both, and `make evo-update`, which adds evo to
-a neutrino image. In the last two evo is installed beside neutrino. `/etc/init.d/start_evo` (dist/, installed
+a neutrino image. In the last two evo is installed beside neutrino. `/usr/bin/evo.sh` (dist/, installed
 by package/evo) runs evod and evo-browser; which one the box boots is chosen
-by `/var/etc/.evo` (present → evo). inittab still starts
-`/etc/init.d/start_neutrino`; before each neutrino start its loop looks for
-the file and hands over (`exec start_evo`), so `touch /var/etc/.evo` and a
-restart of neutrino switch over without a reboot. start_evo starts evod or
+by the name in `/var/etc/.start-app` (`evo`; without the file neutrino).
+inittab starts `/etc/init.d/start-app`, which runs `/usr/bin/<name>.sh` in the
+foreground; with `/tmp/.start-app` there it reads the setting again when that
+script ends, so both switch over without a reboot. Images from before
+start-app: `/var/etc/.evo` (present → evo), looked for by `start_neutrino`
+before each start of neutrino; the postinst of evo adds that check and the
+link `/etc/init.d/start_evo` to evo.sh there. evo.sh starts evod or
 the browser again whenever one ends, and reads an exit action from
 `/tmp/evo.exit-action` as neutrino does: `poweroff`, `reboot`, `restart`, or
-`neutrino` — that removes `/var/etc/.evo` and execs start_neutrino.
+`neutrino` — that removes the setting and ends evo.sh, start-app runs neutrino.
 Options in `/var/tuxbox/evo/start.conf` (`EVOD_ARGS`, `EVO_BROWSER_ARGS`,
 default none; `EVO_LOG_MAX_KB`, default 1024; `EVO_DEBUG`, non-empty:
 evod logs its debug messages too). evod and the browser log to
@@ -536,10 +539,11 @@ has the provider lists behind one entry, Senderverwaltung only counts them.
 
 The power actions come from the interface (Settings → System: restart,
 reboot, power off, "Zu Neutrino wechseln"): the system module writes the
-exit action, only when started by start_evo (`EVO_SUPERVISED`, otherwise
+exit action, only when started by evo.sh (`EVO_SUPERVISED`, otherwise
 409). The other way round, the neutrino plugin `evo.lua` (dist/, power
-menu, "Zu evo wechseln") creates `/var/etc/.evo` and restarts neutrino via
-`/control/restart`.
+menu, "Zu evo wechseln") writes `evo` to `/var/etc/.start-app` and ends
+neutrino.sh and neutrino (before start-app: `/var/etc/.evo` and
+`/control/restart`).
 
 ### Standby and the time: the system module
 `POST /api/system/standby|wakeup` publishes `standby` {on}: dvb stops live
@@ -1496,7 +1500,7 @@ Entschlüsselung.
 ### Updates: the update module
 evo updates itself the way neutrino-images ships addons. The buildsystem
 target `evo-update` (`package/evo/backend/evo-update.mk`) packs evod, the modules,
-the interface, evo-browser, evo-grab, start_evo and the neutrino plugin
+the interface, evo-browser, evo-grab, evo.sh and the neutrino plugin
 into `<image>-evo.bin` (`u-update-bin`, type A; `temp_inst/inst` +
 `ctrl/`) and adds its line to the box model's list
 (`update-<boxtype>-<model>.txt`: address, version string
@@ -1693,7 +1697,7 @@ ui/        React + TypeScript app (esbuild)
                   Channels, Epg, Metadata, Decryption, PictureSound, System, Info)
   src/styles/     design tokens, base styles
 docs/      this file, DESIGN.md, API.md
-dist/      start_evo (init script), evo.lua/.cfg (neutrino plugin "Zu evo wechseln")
+dist/      evo.sh (run by start-app), evo.lua/.cfg (neutrino plugin "Zu evo wechseln")
 ```
 
 ## Milestones
